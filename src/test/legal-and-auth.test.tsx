@@ -1,0 +1,559 @@
+import { describe, expect, it, vi, beforeEach } from "vitest";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import React from "react";
+
+// Mock global ResizeObserver for Radix UI in JSDOM
+global.ResizeObserver = class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+
+// Mock @tanstack/react-router
+vi.mock("@tanstack/react-router", async () => {
+  const actual = await vi.importActual("@tanstack/react-router");
+  return {
+    ...actual,
+    Link: ({
+      to,
+      children,
+      activeProps: _activeProps,
+      ...props
+    }: React.AnchorHTMLAttributes<HTMLAnchorElement> & {
+      to?: string;
+      activeProps?: unknown;
+    }) => (
+      <a href={to} {...props}>
+        {children}
+      </a>
+    ),
+    useNavigate: () => vi.fn(),
+    createFileRoute: () => () => (comp: unknown) => comp,
+  };
+});
+
+// Mock @tanstack/react-start useServerFn
+vi.mock("@tanstack/react-start", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@tanstack/react-start")>();
+  return {
+    ...actual,
+    useServerFn: () => vi.fn().mockResolvedValue({ admin: false, suspended: false }),
+  };
+});
+
+// Mock Supabase client
+const mockSignInWithPassword = vi.fn();
+const mockSignUp = vi.fn();
+const mockSignInWithOAuth = vi.fn();
+const mockSignOut = vi.fn();
+
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    auth: {
+      signInWithPassword: (...args: unknown[]) => mockSignInWithPassword(...args),
+      signUp: (...args: unknown[]) => mockSignUp(...args),
+      signInWithOAuth: (...args: unknown[]) => mockSignInWithOAuth(...args),
+      signOut: (...args: unknown[]) => mockSignOut(...args),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: vi.fn() } } }),
+    },
+  },
+}));
+
+import { TermsPage } from "@/routes/terms";
+import { PrivacyPage } from "@/routes/privacy";
+import { RefundPolicyPage } from "@/routes/refund-policy";
+import { CookiePolicyPage } from "@/routes/cookie-policy";
+import { ContactPage } from "@/routes/contact";
+import { CookieConsentBanner, openCookiePreferences } from "@/components/legal/CookieConsentBanner";
+import {
+  AuthShell,
+  PasswordInput,
+  PasswordStrengthMeter,
+  GoogleOAuthButton,
+} from "@/components/AuthShell";
+import { SignIn } from "@/routes/sign-in";
+import { SignUp } from "@/routes/sign-up";
+import { Reset } from "@/routes/reset-password";
+import { MarketingFooter } from "@/components/landing/MarketingNav";
+
+describe("Legal Pages & Statutory Compliance", () => {
+  it("renders Terms of Service with statutory clauses and UPI terms", () => {
+    render(<TermsPage />);
+    expect(screen.getByRole("heading", { name: "Terms of Service", level: 1 })).toBeInTheDocument();
+    expect(screen.getByText(/Direct UPI Payments & Creator Tips/i)).toBeInTheDocument();
+    expect(screen.getByText(/Acceptable Use Policy & Zero Tolerance/i)).toBeInTheDocument();
+    expect(screen.getByText(/Statutory Grievance & Data Protection Officer/i)).toBeInTheDocument();
+    expect(screen.getByText(/grievance@qrslice.com/i)).toBeInTheDocument();
+  });
+
+  it("renders Privacy Policy with DPDP Act 2023, GDPR, and Grievance details", () => {
+    render(<PrivacyPage />);
+    expect(screen.getByRole("heading", { name: "Privacy Policy", level: 1 })).toBeInTheDocument();
+    expect(screen.getByText(/Digital Personal Data Protection Act, 2023/i)).toBeInTheDocument();
+    expect(screen.getByText(/QR Scan Telemetry & Privacy Safeguards/i)).toBeInTheDocument();
+    expect(screen.getByText(/Your Rights under DPDP Act 2023 & GDPR/i)).toBeInTheDocument();
+    expect(screen.getByText(/Zero Password Harvesting/i)).toBeInTheDocument();
+  });
+
+  it("renders Refund & Cancellation Policy with 7-day guarantee & UPI disclaimers", () => {
+    render(<RefundPolicyPage />);
+    expect(
+      screen.getByRole("heading", { name: "Refund & Cancellation Policy", level: 1 }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText(/7-Day Money-Back Guarantee/i).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Direct Bank Settlement Clarification/i)).toBeInTheDocument();
+    expect(screen.getByText(/billing@qrslice.com/i)).toBeInTheDocument();
+  });
+
+  it("renders Cookie Policy with storage classification and GPC support", () => {
+    render(<CookiePolicyPage />);
+    expect(screen.getByRole("heading", { name: "Cookie Policy", level: 1 })).toBeInTheDocument();
+    expect(screen.getByText(/Category 1: Strictly Necessary/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Detailed Storage Inventory Table/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Global Privacy Control \(GPC\)/i).length).toBeGreaterThan(0);
+  });
+
+  it("renders Contact page with Grievance Officer and handles interactive form submission", async () => {
+    render(<ContactPage />);
+    expect(screen.getByText(/We're here to help/i)).toBeInTheDocument();
+    expect(screen.getByText(/Aditi Sharma/i)).toBeInTheDocument();
+    expect(screen.getByText(/grievance@qrslice.com/i)).toBeInTheDocument();
+
+    // Fill contact form
+    const nameInput = screen.getByLabelText(/Your Name/i);
+    const emailInput = screen.getByLabelText(/Email Address/i);
+    const subjectInput = screen.getByLabelText(/Subject/i);
+    const messageInput = screen.getByLabelText(/Message/i);
+    const submitBtn = screen.getByRole("button", { name: /Send Message/i });
+
+    fireEvent.change(nameInput, { target: { value: "Rohan Patel" } });
+    fireEvent.change(emailInput, { target: { value: "rohan@creator.in" } });
+    fireEvent.change(subjectInput, { target: { value: "Dynamic QR help" } });
+    fireEvent.change(messageInput, { target: { value: "How do I link UPI to my dynamic QR?" } });
+
+    fireEvent.click(submitBtn);
+
+    await waitFor(
+      () => {
+        expect(screen.getByText(/Message Received!/i)).toBeInTheDocument();
+        expect(screen.getByText(/Rohan Patel/i)).toBeInTheDocument();
+      },
+      { timeout: 2000 },
+    );
+  });
+});
+
+describe("Cookie Consent Banner & User Preferences", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.clearAllMocks();
+  });
+
+  it("renders cookie banner when no preference is saved in localStorage", async () => {
+    render(<CookieConsentBanner />);
+    // The banner appears after initial mount delay
+    await waitFor(
+      () => {
+        expect(screen.getByText(/Cookie & Privacy Choices/i)).toBeInTheDocument();
+      },
+      { timeout: 2000 },
+    );
+  });
+
+  it("saves preferences when 'Accept All' is clicked", async () => {
+    render(<CookieConsentBanner />);
+    await waitFor(
+      () => {
+        expect(screen.getByText(/Cookie & Privacy Choices/i)).toBeInTheDocument();
+      },
+      { timeout: 2000 },
+    );
+
+    const acceptBtn = screen.getByRole("button", { name: /Accept All/i });
+    fireEvent.click(acceptBtn);
+
+    const stored = JSON.parse(localStorage.getItem("qrslice_cookie_consent_v1") || "{}");
+    expect(stored.necessary).toBe(true);
+    expect(stored.analytics).toBe(true);
+    expect(stored.marketing).toBe(true);
+    expect(stored.timestamp).toBeDefined();
+
+    // Banner should close
+    expect(screen.queryByText(/Cookie & Privacy Choices/i)).not.toBeInTheDocument();
+  });
+
+  it("saves only essential cookies when 'Essential Only' is clicked", async () => {
+    render(<CookieConsentBanner />);
+    await waitFor(
+      () => {
+        expect(screen.getByText(/Cookie & Privacy Choices/i)).toBeInTheDocument();
+      },
+      { timeout: 2000 },
+    );
+
+    const essentialBtn = screen.getByRole("button", { name: /Essential Only/i });
+    fireEvent.click(essentialBtn);
+
+    const stored = JSON.parse(localStorage.getItem("qrslice_cookie_consent_v1") || "{}");
+    expect(stored.necessary).toBe(true);
+    expect(stored.analytics).toBe(false);
+    expect(stored.marketing).toBe(false);
+  });
+
+  it("re-opens when openCookiePreferences helper is called", async () => {
+    localStorage.setItem(
+      "qrslice_cookie_consent_v1",
+      JSON.stringify({
+        necessary: true,
+        analytics: false,
+        marketing: false,
+        timestamp: "2026-11-17",
+      }),
+    );
+    render(<CookieConsentBanner />);
+
+    // Initially not open since stored in localStorage
+    expect(screen.queryByText(/Cookie & Privacy Choices/i)).not.toBeInTheDocument();
+
+    // Trigger helper
+    openCookiePreferences();
+
+    await waitFor(() => {
+      expect(screen.getByText(/Cookie & Privacy Choices/i)).toBeInTheDocument();
+      expect(screen.getByText(/Strictly Necessary/i)).toBeInTheDocument();
+    });
+  });
+
+  it("respects Global Privacy Control (GPC) signal automatically", async () => {
+    // Simulate GPC signal on navigator
+    Object.defineProperty(navigator, "globalPrivacyControl", {
+      value: true,
+      configurable: true,
+      writable: true,
+    });
+
+    render(<CookieConsentBanner />);
+
+    await waitFor(() => {
+      const stored = JSON.parse(localStorage.getItem("qrslice_cookie_consent_v1") || "{}");
+      expect(stored.necessary).toBe(true);
+      expect(stored.analytics).toBe(false);
+      expect(stored.marketing).toBe(false);
+      expect(stored.gpc).toBe(true);
+    });
+
+    // Cleanup GPC property
+    Object.defineProperty(navigator, "globalPrivacyControl", {
+      value: undefined,
+      configurable: true,
+      writable: true,
+    });
+  });
+
+  it("dismissing with 'X' after preferences are saved does not overwrite saved choices", async () => {
+    localStorage.setItem(
+      "qrslice_cookie_consent_v1",
+      JSON.stringify({
+        necessary: true,
+        analytics: true,
+        marketing: true,
+        timestamp: "2026-11-17",
+      }),
+    );
+
+    render(<CookieConsentBanner />);
+    openCookiePreferences();
+
+    await waitFor(() => {
+      expect(screen.getByText(/Cookie & Privacy Choices/i)).toBeInTheDocument();
+    });
+
+    const closeBtn = screen.getByLabelText("Dismiss cookie notice");
+    fireEvent.click(closeBtn);
+
+    const stored = JSON.parse(localStorage.getItem("qrslice_cookie_consent_v1") || "{}");
+    // Analytics and marketing should still be true!
+    expect(stored.analytics).toBe(true);
+    expect(stored.marketing).toBe(true);
+    expect(screen.queryByText(/Cookie & Privacy Choices/i)).not.toBeInTheDocument();
+  });
+});
+
+describe("Enhanced Authentication Components & Flow", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("PasswordInput toggles visibility state with eye button", () => {
+    const handleChange = vi.fn();
+    render(
+      <PasswordInput
+        id="test-pwd"
+        value="Secret123!"
+        onChange={handleChange}
+        placeholder="password"
+      />,
+    );
+
+    const input = screen.getByPlaceholderText("password") as HTMLInputElement;
+    expect(input.type).toBe("password");
+
+    const toggleBtn = screen.getByLabelText("Show password");
+    fireEvent.click(toggleBtn);
+
+    expect(input.type).toBe("text");
+    expect(screen.getByLabelText("Hide password")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByLabelText("Hide password"));
+    expect(input.type).toBe("password");
+  });
+
+  it("PasswordStrengthMeter correctly grades password security levels and displays all 4 criteria", () => {
+    const { rerender } = render(<PasswordStrengthMeter password="weak" />);
+    expect(screen.getByText(/Too weak/i)).toBeInTheDocument();
+    expect(screen.getByText(/8\+ characters/i)).toBeInTheDocument();
+    expect(screen.getByText(/Upper & lower case/i)).toBeInTheDocument();
+    expect(screen.getByText(/Numbers included/i)).toBeInTheDocument();
+    expect(screen.getByText(/Special symbol/i)).toBeInTheDocument();
+
+    rerender(<PasswordStrengthMeter password="Password123" />);
+    expect(screen.getByText(/Good/i)).toBeInTheDocument();
+
+    rerender(<PasswordStrengthMeter password="Super#Secure99!Pass" />);
+    expect(screen.getByText(/Strong/i)).toBeInTheDocument();
+  });
+
+  it("AuthShell in centered mode renders statutory legal links in footer", () => {
+    render(
+      <AuthShell title="Centered Title" mode="centered">
+        <div>Centered content</div>
+      </AuthShell>,
+    );
+
+    expect(screen.getByText("Centered Title")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Terms of Service" })).toHaveAttribute(
+      "href",
+      "/terms",
+    );
+    expect(screen.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute(
+      "href",
+      "/privacy",
+    );
+    expect(screen.getByRole("link", { name: "Refund Policy" })).toHaveAttribute(
+      "href",
+      "/refund-policy",
+    );
+    expect(screen.getByRole("link", { name: "Cookies" })).toHaveAttribute("href", "/cookie-policy");
+    expect(screen.getByRole("link", { name: "Contact" })).toHaveAttribute("href", "/contact");
+  });
+
+  it("GoogleOAuthButton renders with official label and responds to clicks", () => {
+    const handleClick = vi.fn();
+    render(<GoogleOAuthButton onClick={handleClick} text="Sign in with Google" />);
+
+    const btn = screen.getByRole("button", { name: /Sign in with Google/i });
+    expect(btn).toBeInTheDocument();
+    fireEvent.click(btn);
+    expect(handleClick).toHaveBeenCalledTimes(1);
+  });
+
+  it("SignIn component renders split layout, showcases creator proof, and submits credentials", async () => {
+    mockSignInWithPassword.mockResolvedValue({ error: null });
+
+    render(<SignIn />);
+
+    expect(screen.getByRole("heading", { name: "Welcome back", level: 1 })).toBeInTheDocument();
+    expect(
+      screen.getByText(/Turn every scan into fans, tips, and repeat sales/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/qrslice.com\/ananya/i)).toBeInTheDocument();
+    expect(screen.getByText(/0% commission on every plan/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Continue with Google/i })).toBeInTheDocument();
+
+    // Fill form
+    const emailInput = screen.getByLabelText(/Email address/i);
+    const passwordInput = screen.getByPlaceholderText("••••••••");
+    const submitBtn = screen.getByRole("button", { name: /Sign in to Dashboard/i });
+
+    fireEvent.change(emailInput, { target: { value: "creator@qrslice.com" } });
+    fireEvent.change(passwordInput, { target: { value: "MyPassword123!" } });
+
+    fireEvent.click(submitBtn);
+
+    await waitFor(() => {
+      expect(mockSignInWithPassword).toHaveBeenCalledWith({
+        email: "creator@qrslice.com",
+        password: "MyPassword123!",
+      });
+    });
+  });
+
+  it("SignIn displays error when account is suspended", async () => {
+    mockSignInWithPassword.mockResolvedValue({
+      error: { message: "User is banned from system" },
+    });
+
+    render(<SignIn />);
+
+    const emailInput = screen.getByLabelText(/Email address/i);
+    const passwordInput = screen.getByPlaceholderText("••••••••");
+    const submitBtn = screen.getByRole("button", { name: /Sign in to Dashboard/i });
+
+    fireEvent.change(emailInput, { target: { value: "banned@qrslice.com" } });
+    fireEvent.change(passwordInput, { target: { value: "secret123" } });
+    fireEvent.click(submitBtn);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Your account is suspended/i)).toBeInTheDocument();
+    });
+  });
+
+  it("SignUp enforces terms agreement checkbox before allowing submission", async () => {
+    render(<SignUp />);
+
+    expect(
+      screen.getByRole("heading", { name: /Create your creator account/i, level: 1 }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/I agree to the/i)).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: /Terms of Service/i })[0]).toHaveAttribute(
+      "href",
+      "/terms",
+    );
+    expect(screen.getAllByRole("link", { name: /Privacy Policy/i })[0]).toHaveAttribute(
+      "href",
+      "/privacy",
+    );
+
+    // Fill credentials WITHOUT checking agreement
+    const nameInput = screen.getByLabelText(/Your Name or Creator Brand/i);
+    const emailInput = screen.getByLabelText(/Email Address/i);
+    const passwordInput = screen.getByPlaceholderText(/At least 8 characters/i);
+    const submitBtn = screen.getByRole("button", { name: /Claim Your Free Page/i });
+
+    fireEvent.change(nameInput, { target: { value: "Sanya Roy" } });
+    fireEvent.change(emailInput, { target: { value: "sanya@creator.in" } });
+    fireEvent.change(passwordInput, { target: { value: "ValidPassword123!" } });
+
+    fireEvent.click(submitBtn);
+
+    // Validation error must appear and supabase.auth.signUp must NOT be called
+    await waitFor(() => {
+      expect(
+        screen.getByText(/You must agree to the Terms of Service and Privacy Policy to continue/i),
+      ).toBeInTheDocument();
+      expect(mockSignUp).not.toHaveBeenCalled();
+    });
+
+    // Now check the terms agreement checkbox
+    const termsCheckbox = document.getElementById("terms-consent")!;
+    fireEvent.click(termsCheckbox);
+
+    mockSignUp.mockResolvedValue({
+      data: { session: { user: { id: "user-123" } } },
+      error: null,
+    });
+
+    fireEvent.click(submitBtn);
+
+    await waitFor(() => {
+      expect(mockSignUp).toHaveBeenCalledWith({
+        email: "sanya@creator.in",
+        password: "ValidPassword123!",
+        options: {
+          data: {
+            full_name: "Sanya Roy",
+            receive_updates: false,
+          },
+          emailRedirectTo: expect.stringContaining("/dashboard"),
+        },
+      });
+    });
+  });
+
+  it("SignIn validates email syntax before submitting", async () => {
+    render(<SignIn />);
+
+    const emailInput = screen.getByLabelText(/Email address/i);
+    const passwordInput = screen.getByPlaceholderText("••••••••");
+    const submitBtn = screen.getByRole("button", { name: /Sign in to Dashboard/i });
+
+    fireEvent.change(emailInput, { target: { value: "invalid-email" } });
+    fireEvent.change(passwordInput, { target: { value: "secret123" } });
+    fireEvent.click(submitBtn);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Please enter a valid email address/i)).toBeInTheDocument();
+      expect(mockSignInWithPassword).not.toHaveBeenCalled();
+    });
+  });
+
+  it("SignUp clears field errors dynamically as user corrects inputs", async () => {
+    render(<SignUp />);
+
+    const submitBtn = screen.getByRole("button", { name: /Claim Your Free Page/i });
+    fireEvent.click(submitBtn);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Please enter your full name/i)).toBeInTheDocument();
+    });
+
+    const nameInput = screen.getByLabelText(/Your Name or Creator Brand/i);
+    fireEvent.change(nameInput, { target: { value: "Aarav" } });
+
+    // Error for name should disappear immediately upon typing
+    expect(screen.queryByText(/Please enter your full name/i)).not.toBeInTheDocument();
+
+    const termsCheckbox = document.getElementById("terms-consent")!;
+    expect(screen.getByText(/You must agree to the Terms of Service/i)).toBeInTheDocument();
+
+    fireEvent.click(termsCheckbox);
+    // Terms error should disappear immediately upon checking
+    expect(screen.queryByText(/You must agree to the Terms of Service/i)).not.toBeInTheDocument();
+  });
+
+  it("Reset password component renders PasswordInput and PasswordStrengthMeter", async () => {
+    render(<Reset />);
+
+    expect(
+      screen.getByRole("heading", { name: /Set a new password/i, level: 1 }),
+    ).toBeInTheDocument();
+    const pwInput = screen.getByPlaceholderText(/At least 8 characters/i) as HTMLInputElement;
+    expect(pwInput.type).toBe("password");
+
+    const toggleBtn = screen.getByLabelText("Show password");
+    fireEvent.click(toggleBtn);
+    expect(pwInput.type).toBe("text");
+
+    fireEvent.change(pwInput, { target: { value: "StrongPass99!" } });
+    expect(screen.getByText(/Password strength:/i)).toBeInTheDocument();
+    expect(screen.getByText("Strong")).toBeInTheDocument();
+  });
+});
+
+describe("Marketing Footer Legal Organization", () => {
+  it("contains direct clickable links to all legal pages", () => {
+    render(<MarketingFooter />);
+
+    expect(screen.getByRole("link", { name: "Terms of Service" })).toHaveAttribute(
+      "href",
+      "/terms",
+    );
+    expect(screen.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute(
+      "href",
+      "/privacy",
+    );
+    expect(screen.getByRole("link", { name: "Refund & Cancellation" })).toHaveAttribute(
+      "href",
+      "/refund-policy",
+    );
+    expect(screen.getByRole("link", { name: "Cookie Policy" })).toHaveAttribute(
+      "href",
+      "/cookie-policy",
+    );
+    expect(screen.getByRole("link", { name: "Contact & Grievance" })).toHaveAttribute(
+      "href",
+      "/contact",
+    );
+    expect(screen.getByRole("button", { name: "Cookie Preferences" })).toBeInTheDocument();
+  });
+});

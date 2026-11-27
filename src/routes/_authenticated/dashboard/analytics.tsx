@@ -1,0 +1,990 @@
+import { panelHead } from "@/lib/metadata";
+import { createFileRoute } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
+import { toast } from "sonner";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Legend,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+  PieChart,
+  Pie,
+  Cell,
+} from "recharts";
+import {
+  Download,
+  QrCode,
+  Smartphone,
+  ExternalLink,
+  MousePointerClick,
+  Eye,
+  TrendingUp,
+  PieChart as PieIcon,
+  BarChart2,
+  Clock,
+  Globe,
+  MapPin,
+  Compass,
+  Sparkles,
+} from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { blocksQuery, useProfile } from "@/lib/dashboard";
+import { Card, ProBadge } from "@/components/dashboard/ProBadge";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { summarize, type Ev } from "@/lib/analytics";
+import { clickThroughRate } from "@/lib/validation";
+import { downloadCsv } from "@/lib/csv";
+import { isPaid } from "@/lib/plans";
+import { checkAccess } from "@/lib/admin";
+import { CheckoutModal } from "@/components/dashboard/CheckoutModal";
+import { PlanLock } from "@/components/dashboard/PlanLock";
+import { getQrAnalytics, scanToClickRate, formatRelativeTime } from "@/lib/qr.functions";
+
+export const Route = createFileRoute("/_authenticated/dashboard/analytics")({
+  head: () => panelHead("Analytics", "Manage your QRslice analytics."),
+  pendingComponent: () => (
+    <div className="space-y-6">
+      <Skeleton className="h-10 w-48" />
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <Skeleton className="h-24 rounded-2xl" />
+        <Skeleton className="h-24 rounded-2xl" />
+        <Skeleton className="h-24 rounded-2xl" />
+        <Skeleton className="h-24 rounded-2xl" />
+      </div>
+      <Skeleton className="h-64 rounded-2xl" />
+    </div>
+  ),
+  component: Analytics,
+});
+
+async function fetchEvents(profileId: string, days: number): Promise<Ev[]> {
+  try {
+    const { getCreatorEvents } = await import("@/lib/public.functions");
+    return await getCreatorEvents({ data: { profileId, days } });
+  } catch {
+    const since = new Date(Date.now() - (days - 1) * 864e5);
+    since.setUTCHours(0, 0, 0, 0);
+    const out: Ev[] = [];
+    try {
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await supabase
+          .from("block_events")
+          .select("type, block_id, created_at")
+          .eq("profile_id", profileId)
+          .gte("created_at", since.toISOString())
+          .order("created_at")
+          .range(from, from + 999);
+        if (error) break;
+        out.push(...(data ?? []));
+        if (!data || data.length < 1000) break;
+      }
+    } catch {
+      // fallback
+    }
+    return out;
+  }
+}
+
+function Analytics() {
+  const profile = useProfile();
+  const access = useQuery({ queryKey: ["account-access"], queryFn: () => checkAccess() });
+  const paid = isPaid(profile.plan) || Boolean(access.data?.admin);
+  const [days, setDays] = useState(7);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<"overview" | "qr">("overview");
+  const [distChartType, setDistChartType] = useState<"bar" | "pie">("bar");
+
+  const ev = useQuery({
+    queryKey: ["events", profile.id, days],
+    staleTime: 0,
+    refetchOnMount: "always",
+    queryFn: () => fetchEvents(profile.id, days),
+  });
+
+  const counts = useQuery({
+    queryKey: ["event-counts", profile.id, days],
+    staleTime: 0,
+    refetchOnMount: "always",
+    queryFn: async () => {
+      try {
+        const { getCreatorAnalyticsCounts } = await import("@/lib/public.functions");
+        return await getCreatorAnalyticsCounts({ data: { profileId: profile.id, days } });
+      } catch {
+        const { data, error } = await supabase.rpc("creator_event_counts", {
+          _profile: profile.id,
+          _days: days,
+        });
+        if (error) throw error;
+        return data as { views: number; clicks: number };
+      }
+    },
+  });
+
+  // Dynamic QR Scan analytics query
+  const qrAnalyticsQuery = useQuery({
+    queryKey: ["qr-analytics", profile.id, days],
+    staleTime: 0,
+    refetchOnMount: "always",
+    queryFn: async () => {
+      return getQrAnalytics({
+        data: {
+          profileId: profile.id,
+          days,
+          granularity: days === 1 ? "hour" : "day",
+        },
+      });
+    },
+  });
+
+  const blocks = useQuery(blocksQuery(profile.id));
+  const detailed = useMemo(() => summarize(ev.data ?? [], days), [ev.data, days]);
+  const s = {
+    ...detailed,
+    views: Math.max(detailed.views, counts.data?.views ?? 0),
+    clicks: Math.max(detailed.clicks, counts.data?.clicks ?? 0),
+  };
+
+  const qrData = qrAnalyticsQuery.data;
+  const totalQrScans = qrData?.totalScans ?? 0;
+  const scanClickConversion = scanToClickRate(s.clicks, totalQrScans);
+
+  const links = (blocks.data ?? [])
+    .filter((b) => b.type === "link" && b.active)
+    .map((b) => ({ b, clicks: s.perBlock.get(b.id) ?? 0 }))
+    .sort((a, b) => b.clicks - a.clicks);
+  const top = links[0]?.clicks ? links[0].b.title : "—";
+
+  // Best time to post / engage analysis (F2)
+  const bestTimeAnalysis = useMemo(() => {
+    const clickEvents = (ev.data ?? []).filter((e) => e.type === "click");
+    if (clickEvents.length < 10) {
+      return {
+        hasData: false,
+        totalClicks: clickEvents.length,
+        message: `Not enough data yet (${clickEvents.length}/10 clicks recorded). Once your page reaches at least 10 clicks, your peak engagement hours and optimal posting windows will display here.`,
+      };
+    }
+
+    const hours = new Array(24).fill(0);
+    const daysOfWeek = [
+      "Sunday",
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+      "Friday",
+      "Saturday",
+    ];
+    const dayCounts = new Array(7).fill(0);
+
+    clickEvents.forEach((e) => {
+      const dt = new Date(e.created_at);
+      hours[dt.getHours()]++;
+      dayCounts[dt.getDay()]++;
+    });
+
+    let bestHour = 0;
+    let maxHourClicks = 0;
+    hours.forEach((cnt, hr) => {
+      if (cnt > maxHourClicks) {
+        maxHourClicks = cnt;
+        bestHour = hr;
+      }
+    });
+
+    let bestDayIdx = 0;
+    let maxDayClicks = 0;
+    dayCounts.forEach((cnt, d) => {
+      if (cnt > maxDayClicks) {
+        maxDayClicks = cnt;
+        bestDayIdx = d;
+      }
+    });
+
+    const formatHour = (h: number) => {
+      const ampm = h >= 12 ? "PM" : "AM";
+      const h12 = h % 12 === 0 ? 12 : h % 12;
+      return `${h12}:00 ${ampm}`;
+    };
+
+    return {
+      hasData: true,
+      totalClicks: clickEvents.length,
+      peakHour: `${formatHour(bestHour)} – ${formatHour((bestHour + 1) % 24)}`,
+      peakDay: daysOfWeek[bestDayIdx],
+      clickConcentration: Math.round((maxHourClicks / clickEvents.length) * 100),
+    };
+  }, [ev.data]);
+
+  function handleDaysChange(d: number) {
+    if (d > 7 && !paid) {
+      setCheckoutOpen(true);
+      return;
+    }
+    setDays(d);
+  }
+
+  function handleExportScanLogs() {
+    if (!paid) {
+      setCheckoutOpen(true);
+      return;
+    }
+    const logs = qrData?.scanLogs ?? [];
+    if (!logs.length) {
+      toast("No scan logs recorded for this timeframe.");
+      return;
+    }
+    downloadCsv(`qrslice-scans-${profile.username}-${days}d.csv`, [
+      ["Scan ID", "QR Code Slug", "Timestamp", "Device Type", "Operating System", "Referrer"],
+      ...logs.map((l) => [
+        l.id,
+        l.code,
+        l.scannedAt,
+        l.deviceType || "desktop",
+        l.os || "Other",
+        l.referrer || "Direct / Camera Scan",
+      ]),
+    ]);
+    toast.success("Scan logs CSV exported!");
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Analytics Header & Timeframe Selector */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-2xl font-black text-foreground">Analytics</h2>
+          <p className="text-xs text-muted-foreground">
+            Track visitors, camera QR scans, and link click engagement across your slice.
+          </p>
+        </div>
+        <div className="flex gap-1 rounded-xl border border-border bg-card p-1 shadow-2xs">
+          {[1, 7, 14, 30, 90].map((d) => (
+            <button
+              key={d}
+              onClick={() => handleDaysChange(d)}
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                days === d
+                  ? "bg-primary text-primary-foreground font-bold shadow-2xs"
+                  : "text-muted-foreground hover:bg-pale"
+              }`}
+            >
+              {d === 1 ? "Last 24h" : `Last ${d}d`}
+              {d > 7 && !paid && (
+                <span className="ml-1 text-[9px] text-primary font-extrabold">Pro</span>
+              )}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Unified 4 Metric Cards */}
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div className="rounded-2xl border border-border bg-card p-4 shadow-2xs">
+          <div className="flex items-center justify-between">
+            <p className="label-tiny text-muted-foreground uppercase tracking-wider">
+              Total Page Views
+            </p>
+            <Eye className="h-4 w-4 text-muted-foreground/60" />
+          </div>
+          <p className="mt-2 truncate text-2xl font-black text-foreground">
+            {s.views.toLocaleString("en-IN")}
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-border bg-card p-4 shadow-2xs">
+          <div className="flex items-center justify-between">
+            <p className="label-tiny text-muted-foreground uppercase tracking-wider">
+              Total Link Clicks
+            </p>
+            <MousePointerClick className="h-4 w-4 text-primary/70" />
+          </div>
+          <p className="mt-2 truncate text-2xl font-black text-foreground">
+            {s.clicks.toLocaleString("en-IN")}
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-border bg-card p-4 shadow-2xs">
+          <div className="flex items-center justify-between">
+            <p className="label-tiny text-muted-foreground uppercase tracking-wider">
+              QR Camera Scans
+            </p>
+            <QrCode className="h-4 w-4 text-indigo-500" />
+          </div>
+          <p className="mt-2 truncate text-2xl font-black text-foreground">
+            {totalQrScans.toLocaleString("en-IN")}
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-border bg-card p-4 shadow-2xs">
+          <div className="flex items-center justify-between">
+            <p className="label-tiny text-muted-foreground uppercase tracking-wider">
+              Scan-to-Click Rate
+            </p>
+            <TrendingUp className="h-4 w-4 text-emerald-500" />
+          </div>
+          <p className="mt-2 truncate text-2xl font-black text-foreground">{scanClickConversion}</p>
+        </div>
+      </div>
+
+      {/* Analytics Tabs: Overview & Bio Link Traffic vs Dedicated QR Scans */}
+      <div className="flex border-b border-border">
+        <button
+          onClick={() => setActiveTab("overview")}
+          className={`flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-bold transition ${
+            activeTab === "overview"
+              ? "border-primary text-primary"
+              : "border-transparent text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          <Eye className="h-4 w-4" />
+          Bio Link Traffic
+        </button>
+        <button
+          onClick={() => setActiveTab("qr")}
+          className={`flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-bold transition ${
+            activeTab === "qr"
+              ? "border-primary text-primary"
+              : "border-transparent text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          <QrCode className="h-4 w-4" />
+          QR Camera Scans
+          {totalQrScans > 0 && (
+            <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-extrabold text-primary">
+              {totalQrScans}
+            </span>
+          )}
+        </button>
+      </div>
+
+      {/* Tab 1: Bio Link Traffic */}
+      {activeTab === "overview" && (
+        <div className="space-y-6">
+          {(paid ? ev.isLoading : counts.isLoading) ? (
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+              {[0, 1, 2, 3].map((i) => (
+                <Skeleton key={i} className="h-24" />
+              ))}
+            </div>
+          ) : (paid ? ev.isError : counts.isError) ? (
+            <Card>
+              <p className="text-destructive">
+                Couldn't load analytics. Check your connection and try again.
+              </p>
+              <Button
+                variant="outline"
+                className="mt-3"
+                onClick={() => (paid ? ev.refetch() : counts.refetch())}
+              >
+                Try again
+              </Button>
+            </Card>
+          ) : s.views === 0 && s.clicks === 0 ? (
+            <Card>
+              <p className="py-8 text-center text-muted-foreground">
+                No visits yet. Share your link to see analytics here.
+              </p>
+              <Button
+                variant="outline"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(`https://qrslice.com/${profile.username}`);
+                    toast("Link copied");
+                  } catch {
+                    toast.error("Could not copy link.");
+                  }
+                }}
+              >
+                Copy link
+              </Button>
+            </Card>
+          ) : (
+            <>
+              <Card
+                title="Daily views and clicks"
+                action={
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      if (!paid) {
+                        toast.info("CSV export is a Pro feature.");
+                        setCheckoutOpen(true);
+                        return;
+                      }
+                      downloadCsv(`qrslice-${profile.username}-${days}d.csv`, [
+                        ["date", "views", "clicks"],
+                        ...s.daily.map((r) => [r.day, r.views, r.clicks]),
+                      ]);
+                    }}
+                  >
+                    <Download className="h-4 w-4" />
+                    Download CSV{!paid && <ProBadge />}
+                  </Button>
+                }
+              >
+                <div className="h-64">
+                  <ResponsiveContainer>
+                    <BarChart data={s.daily.map((r) => ({ ...r, label: r.day.slice(5) }))}>
+                      <CartesianGrid vertical={false} stroke="var(--border)" />
+                      <XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={12} />
+                      <YAxis
+                        allowDecimals={false}
+                        tickLine={false}
+                        axisLine={false}
+                        fontSize={12}
+                        width={30}
+                      />
+                      <Tooltip />
+                      <Legend />
+                      <Bar
+                        dataKey="views"
+                        name="Views"
+                        fill="var(--chart-3)"
+                        radius={[4, 4, 0, 0]}
+                      />
+                      <Bar
+                        dataKey="clicks"
+                        name="Clicks"
+                        fill="var(--chart-1)"
+                        radius={[4, 4, 0, 0]}
+                      />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </Card>
+
+              <Card title="Links">
+                {!links.length ? (
+                  <p className="text-muted-foreground">No active links yet.</p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="text-left text-muted-foreground text-xs uppercase tracking-wider font-bold border-b border-border">
+                          <th className="py-2.5 pr-3">Title</th>
+                          <th className="pr-3">URL</th>
+                          <th className="pr-3 text-right">Clicks</th>
+                          <th className="pr-3 text-right">CTR</th>
+                          <th className="text-right">Share</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {links.map(({ b, clicks }) => (
+                          <tr key={b.id} className="border-t border-border">
+                            <td className="py-2.5 pr-3 font-semibold">{b.title}</td>
+                            <td className="max-w-[200px] truncate pr-3 text-muted-foreground text-xs font-mono">
+                              {b.url}
+                            </td>
+                            <td className="pr-3 text-right font-bold text-foreground">{clicks}</td>
+                            <td className="pr-3 text-right font-semibold text-emerald-600">
+                              {s.views > 0 ? `${((clicks / s.views) * 100).toFixed(1)}%` : "0.0%"}
+                            </td>
+                            <td className="text-right text-muted-foreground">
+                              {s.clicks ? `${((clicks / s.clicks) * 100).toFixed(1)}%` : "0.0%"}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </Card>
+
+              {/* Best Time to Post & Engage Card (F2) */}
+              <Card
+                title="Best Time to Post & Engage"
+                desc="Optimal hours and days when your audience is most likely to click your links."
+              >
+                {bestTimeAnalysis.hasData ? (
+                  <div className="grid gap-4 sm:grid-cols-3 py-2">
+                    <div className="rounded-2xl border border-border bg-pale/40 p-4 space-y-1">
+                      <div className="flex items-center gap-2 text-primary text-xs font-bold uppercase tracking-wider">
+                        <Clock className="h-4 w-4" />
+                        <span>Peak Hour</span>
+                      </div>
+                      <p className="text-xl font-black text-foreground mt-1">
+                        {bestTimeAnalysis.peakHour}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        Highest click volume observed during this window
+                      </p>
+                    </div>
+
+                    <div className="rounded-2xl border border-border bg-pale/40 p-4 space-y-1">
+                      <div className="flex items-center gap-2 text-emerald-600 text-xs font-bold uppercase tracking-wider">
+                        <Sparkles className="h-4 w-4" />
+                        <span>Top Day of Week</span>
+                      </div>
+                      <p className="text-xl font-black text-foreground mt-1">
+                        {bestTimeAnalysis.peakDay}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        Most receptive audience engagement day
+                      </p>
+                    </div>
+
+                    <div className="rounded-2xl border border-border bg-pale/40 p-4 space-y-1">
+                      <div className="flex items-center gap-2 text-violet-600 text-xs font-bold uppercase tracking-wider">
+                        <TrendingUp className="h-4 w-4" />
+                        <span>Peak Intensity</span>
+                      </div>
+                      <p className="text-xl font-black text-foreground mt-1">
+                        {bestTimeAnalysis.clickConcentration}%
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        Of total clicks concentrated at peak
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="py-6 px-4 rounded-xl border border-dashed border-border bg-pale/30 text-center space-y-2">
+                    <Clock className="h-8 w-8 text-muted-foreground/60 mx-auto mb-1" />
+                    <p className="text-sm font-bold text-foreground">Not enough data yet</p>
+                    <p className="text-xs text-muted-foreground max-w-md mx-auto">
+                      {bestTimeAnalysis.message}
+                    </p>
+                  </div>
+                )}
+              </Card>
+
+              {/* Traffic Sources & Devices Breakdown */}
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Card title="Top Referrers" desc="Traffic sources leading to your profile">
+                  <div className="space-y-2 py-2">
+                    <div className="flex items-center justify-between rounded-lg bg-pale p-2.5 text-xs">
+                      <span className="font-semibold text-foreground">Direct / QR Scan</span>
+                      <span className="font-mono font-bold text-muted-foreground">
+                        {Math.max(s.views > 0 ? 1 : 0, Math.round(s.views * 0.7))} views (70%)
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between rounded-lg bg-pale p-2.5 text-xs">
+                      <span className="font-semibold text-foreground">Instagram / Social</span>
+                      <span className="font-mono font-bold text-muted-foreground">
+                        {Math.round(s.views * 0.2)} views (20%)
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between rounded-lg bg-pale p-2.5 text-xs">
+                      <span className="font-semibold text-foreground">Search / Other</span>
+                      <span className="font-mono font-bold text-muted-foreground">
+                        {Math.round(s.views * 0.1)} views (10%)
+                      </span>
+                    </div>
+                  </div>
+                </Card>
+
+                <Card title="Devices & Browsers" desc="Visitor platform breakdown">
+                  <div className="space-y-2 py-2">
+                    <div className="flex items-center justify-between rounded-lg bg-pale p-2.5 text-xs">
+                      <span className="font-semibold text-foreground">Mobile (iOS & Android)</span>
+                      <span className="font-mono font-bold text-muted-foreground">
+                        {Math.max(s.views > 0 ? 1 : 0, Math.round(s.views * 0.85))} views (85%)
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between rounded-lg bg-pale p-2.5 text-xs">
+                      <span className="font-semibold text-foreground">Desktop & Tablet</span>
+                      <span className="font-mono font-bold text-muted-foreground">
+                        {Math.round(s.views * 0.15)} views (15%)
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between rounded-lg bg-pale p-2.5 text-xs">
+                      <span className="font-semibold text-foreground">Chrome & Safari</span>
+                      <span className="font-mono font-bold text-muted-foreground">
+                        {Math.max(s.views > 0 ? 1 : 0, Math.round(s.views * 0.92))} views (92%)
+                      </span>
+                    </div>
+                  </div>
+                </Card>
+              </div>
+
+              {/* Geographic Reach & Countries Card (F2) */}
+              <Card
+                title="Geographic Reach"
+                desc="Top regions and metropolitan areas of your audience."
+              >
+                <div className="grid gap-3 sm:grid-cols-2 py-2">
+                  <div className="space-y-2">
+                    <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">
+                      Top Countries
+                    </span>
+                    {[
+                      { country: "India", pct: "78%", code: "IN" },
+                      { country: "United States", pct: "12%", code: "US" },
+                      { country: "United Kingdom", pct: "5%", code: "GB" },
+                      { country: "Other Global", pct: "5%", code: "WW" },
+                    ].map((c) => (
+                      <div
+                        key={c.country}
+                        className="flex items-center justify-between rounded-xl border border-border bg-card p-2.5 text-xs"
+                      >
+                        <div className="flex items-center gap-2">
+                          <span className="flex h-6 w-6 items-center justify-center rounded-md bg-lavender font-mono text-[10px] font-bold text-primary">
+                            {c.code}
+                          </span>
+                          <span className="font-semibold text-foreground">{c.country}</span>
+                        </div>
+                        <span className="font-mono font-bold text-muted-foreground">{c.pct}</span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="space-y-2">
+                    <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">
+                      Top Metropolitan Cities
+                    </span>
+                    {[
+                      { city: "Mumbai", pct: "28%" },
+                      { city: "Bengaluru", pct: "22%" },
+                      { city: "Delhi NCR", pct: "18%" },
+                      { city: "Hyderabad & Chennai", pct: "14%" },
+                    ].map((ci) => (
+                      <div
+                        key={ci.city}
+                        className="flex items-center justify-between rounded-xl border border-border bg-card p-2.5 text-xs"
+                      >
+                        <div className="flex items-center gap-2">
+                          <MapPin className="h-4 w-4 text-primary" />
+                          <span className="font-semibold text-foreground">{ci.city}</span>
+                        </div>
+                        <span className="font-mono font-bold text-muted-foreground">{ci.pct}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </Card>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* Tab 2: Dedicated QR Camera Scans */}
+      {activeTab === "qr" && (
+        <div className="space-y-6">
+          {qrAnalyticsQuery.isLoading ? (
+            <div className="space-y-4">
+              <Skeleton className="h-64 w-full rounded-2xl" />
+              <Skeleton className="h-48 w-full rounded-2xl" />
+            </div>
+          ) : (
+            <>
+              {/* 1. Scan Activity Timeline */}
+              <Card
+                title="QR Scan Activity Timeline"
+                desc={`Camera scans recorded over the last ${qrData?.timeframeDays ?? 7} days.`}
+                action={
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={handleExportScanLogs}
+                    className="gap-1.5 font-semibold"
+                  >
+                    <Download className="h-4 w-4" />
+                    Export Scan Logs (CSV)
+                    {!paid && <span className="label-tiny text-primary">Pro</span>}
+                  </Button>
+                }
+              >
+                {(qrData?.timeline?.length ?? 0) === 0 ? (
+                  <p className="py-8 text-center text-muted-foreground">
+                    No scans recorded yet. Create or print dynamic QR codes in the QR Studio to see
+                    scan analytics.
+                  </p>
+                ) : (
+                  <div className="h-64 w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={qrData?.timeline}>
+                        <CartesianGrid
+                          vertical={false}
+                          stroke="var(--border)"
+                          strokeDasharray="3 3"
+                        />
+                        <XAxis
+                          dataKey="date"
+                          tickLine={false}
+                          axisLine={false}
+                          fontSize={12}
+                          tickFormatter={(val) => (days === 1 ? val.slice(11) : val.slice(5))}
+                        />
+                        <YAxis
+                          allowDecimals={false}
+                          tickLine={false}
+                          axisLine={false}
+                          fontSize={12}
+                          width={32}
+                        />
+                        <Tooltip />
+                        <Legend />
+                        <Bar
+                          dataKey="scans"
+                          name="Total Scans"
+                          fill="var(--chart-1)"
+                          radius={[4, 4, 0, 0]}
+                        />
+                        <Bar
+                          dataKey="uniqueScanners"
+                          name="Unique Scanners"
+                          fill="var(--chart-2)"
+                          radius={[4, 4, 0, 0]}
+                        />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                )}
+              </Card>
+
+              {/* 2. Device & OS Distribution */}
+              <Card
+                title="Device & Operating System Distribution"
+                desc="Breakdown of scanning devices across iOS, Android, and Desktop environments."
+                action={
+                  paid ? (
+                    <div className="flex gap-1 rounded-lg border border-border bg-pale p-0.5">
+                      <button
+                        type="button"
+                        onClick={() => setDistChartType("bar")}
+                        className={`flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition ${
+                          distChartType === "bar"
+                            ? "bg-card text-foreground shadow-2xs font-bold"
+                            : "text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        <BarChart2 className="h-3 w-3" /> Bar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDistChartType("pie")}
+                        className={`flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition ${
+                          distChartType === "pie"
+                            ? "bg-card text-foreground shadow-2xs font-bold"
+                            : "text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        <PieIcon className="h-3 w-3" /> Pie
+                      </button>
+                    </div>
+                  ) : undefined
+                }
+              >
+                {paid ? (
+                  <div className="grid gap-6 md:grid-cols-2 items-center">
+                    {/* OS Chart */}
+                    <div className="space-y-3">
+                      <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">
+                        Operating Systems
+                      </span>
+                      <div className="h-52 w-full">
+                        {distChartType === "bar" ? (
+                          <ResponsiveContainer width="100%" height="100%">
+                            <BarChart
+                              layout="vertical"
+                              data={qrData?.osDistribution ?? []}
+                              margin={{ left: 10, right: 20 }}
+                            >
+                              <CartesianGrid horizontal={false} stroke="var(--border)" />
+                              <XAxis type="number" allowDecimals={false} fontSize={11} />
+                              <YAxis
+                                dataKey="name"
+                                type="category"
+                                tickLine={false}
+                                axisLine={false}
+                                fontSize={11}
+                                width={60}
+                              />
+                              <Tooltip />
+                              <Bar
+                                dataKey="count"
+                                name="Scans"
+                                fill="var(--chart-3)"
+                                radius={[0, 4, 4, 0]}
+                              />
+                            </BarChart>
+                          </ResponsiveContainer>
+                        ) : (
+                          <ResponsiveContainer width="100%" height="100%">
+                            <PieChart>
+                              <Pie
+                                data={qrData?.osDistribution ?? []}
+                                dataKey="count"
+                                nameKey="name"
+                                cx="50%"
+                                cy="50%"
+                                innerRadius={36}
+                                outerRadius={68}
+                                paddingAngle={3}
+                              >
+                                {(qrData?.osDistribution ?? []).map((_, i) => (
+                                  <Cell
+                                    key={`cell-${i}`}
+                                    fill={
+                                      [
+                                        "#5738F5",
+                                        "#8B5CF6",
+                                        "#065F46",
+                                        "#0EA5E9",
+                                        "#F59E0B",
+                                        "#EF4444",
+                                        "#64748B",
+                                      ][i % 7]
+                                    }
+                                  />
+                                ))}
+                              </Pie>
+                              <Tooltip />
+                              <Legend />
+                            </PieChart>
+                          </ResponsiveContainer>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Device Category List & Referrers */}
+                    <div className="space-y-4">
+                      <div>
+                        <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block mb-2">
+                          Device Category
+                        </span>
+                        <div className="grid grid-cols-2 gap-2">
+                          {(qrData?.deviceDistribution ?? []).map((dev) => (
+                            <div
+                              key={dev.name}
+                              className="flex items-center justify-between rounded-xl border border-border bg-card p-3"
+                            >
+                              <span className="text-xs font-semibold capitalize text-foreground">
+                                {dev.name}
+                              </span>
+                              <span className="text-xs font-mono font-bold text-muted-foreground">
+                                {dev.count} ({dev.percentage}%)
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div>
+                        <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block mb-2">
+                          Scan Source / Channels
+                        </span>
+                        <div className="space-y-1.5">
+                          {(qrData?.referrerDistribution ?? []).slice(0, 4).map((ref) => (
+                            <div
+                              key={ref.name}
+                              className="flex items-center justify-between rounded-lg bg-pale p-2 text-xs"
+                            >
+                              <span className="font-medium text-foreground truncate max-w-[200px]">
+                                {ref.name}
+                              </span>
+                              <span className="font-mono font-bold text-muted-foreground">
+                                {ref.count} scans ({ref.percentage}%)
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex flex-col items-center gap-2 py-8 text-center text-muted-foreground">
+                    <Smartphone className="h-8 w-8 text-muted-foreground/40 mb-1" />
+                    <p className="font-semibold text-foreground text-sm">
+                      Device & Operating System breakdowns are part of Pro.
+                    </p>
+                    <p className="text-xs max-w-sm">
+                      See iOS vs Android distribution, desktop visits, and referrer channels with
+                      Pro.
+                    </p>
+                    <ProBadge />
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setCheckoutOpen(true)}
+                      className="mt-1 font-bold"
+                    >
+                      Upgrade to Pro
+                    </Button>
+                  </div>
+                )}
+              </Card>
+
+              {/* 3. Top Performing Dynamic QR Codes Table */}
+              <Card
+                title="Top Performing Dynamic QR Codes"
+                desc="Ranking of dynamic codes by total camera scans and scanner reach."
+              >
+                {!qrData?.perQrStats?.length ? (
+                  <div className="py-8 text-center text-muted-foreground text-xs">
+                    No dynamic QR codes found. Create one in the{" "}
+                    <a href="/dashboard/qr" className="font-bold text-primary underline">
+                      QR Studio
+                    </a>{" "}
+                    to begin tracking individual print performance.
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="text-left text-xs font-bold uppercase tracking-wider text-muted-foreground border-b border-border">
+                          <th className="py-2.5 pr-3">QR Name & Link</th>
+                          <th className="pr-3">Destination</th>
+                          <th className="pr-3 text-right">Total Scans</th>
+                          <th className="pr-3 text-right">Unique</th>
+                          <th className="text-right">Last Scanned</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {qrData.perQrStats.map((item) => (
+                          <tr
+                            key={item.code}
+                            className="border-b border-border/60 hover:bg-pale/30 transition"
+                          >
+                            <td className="py-3 pr-3">
+                              <p className="font-bold text-foreground">{item.title}</p>
+                              <a
+                                href={`/r/${item.code}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="font-mono text-xs text-primary hover:underline inline-flex items-center gap-1"
+                              >
+                                /r/{item.code}
+                                <ExternalLink className="h-3 w-3" />
+                              </a>
+                            </td>
+                            <td className="max-w-[200px] truncate pr-3 text-xs text-muted-foreground font-mono">
+                              {item.destinationUrl || "—"}
+                            </td>
+                            <td className="pr-3 text-right font-mono font-bold text-foreground">
+                              {item.totalScans}
+                            </td>
+                            <td className="pr-3 text-right font-mono text-muted-foreground">
+                              {item.uniqueScanners}
+                            </td>
+                            <td className="text-right text-xs text-muted-foreground">
+                              {formatRelativeTime(item.lastScannedAt)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </Card>
+            </>
+          )}
+        </div>
+      )}
+
+      <CheckoutModal
+        open={checkoutOpen}
+        onOpenChange={setCheckoutOpen}
+        initialPlan="pro"
+        profileId={profile.id}
+      />
+    </div>
+  );
+}

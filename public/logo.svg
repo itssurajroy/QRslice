@@ -1,0 +1,97 @@
+<svg viewBox="0 0 800 230" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@800&amp;display=swap');
+      .brand-title-qr {
+        font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+        font-weight: 800;
+        font-size: 110px;
+        fill: #1E1B4B;
+        letter-spacing: -0.04em;
+      }
+      .brand-title-slice {
+        font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+        font-weight: 800;
+        font-size: 110px;
+        fill: #7C3AED;
+        letter-spacing: -0.04em;
+      }
+    </style>
+
+    <!-- Outer Ring Gradient: Magenta-Violet to Electric Purple -->
+    <linearGradient id="qrsFullRing" x1="0" y1="0" x2="210" y2="210" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stopColor="#A855F7" />
+      <stop offset="35%" stopColor="#8B5CF6" />
+      <stop offset="70%" stopColor="#7C3AED" />
+      <stop offset="100%" stopColor="#6D28D9" />
+    </linearGradient>
+
+    <!-- Pointer Arrow Gradient -->
+    <linearGradient id="qrsFullArrow" x1="120" y1="110" x2="200" y2="220" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stopColor="#9333EA" />
+      <stop offset="50%" stopColor="#7E22CE" />
+      <stop offset="100%" stopColor="#6B21A8" />
+    </linearGradient>
+
+    <!-- Soft Drop Shadow on Pointer Cursor -->
+    <filter id="qrsFullArrowShadow" x="110" y="110" width="105" height="110" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="1" dy="2" stdDeviation="3" floodColor="#1E1B4B" floodOpacity="0.25" />
+    </filter>
+  </defs>
+
+  <!-- 1. Left Emblem (Q + Inner QR + Pointer Arrow Tail) -->
+  <g transform="translate(10, 0)">
+    <!-- Circular Ring 'Q' Body -->
+    <path
+      d="M 105 10
+         A 95 95 0 1 0 172 172
+         L 150 150
+         A 63 63 0 1 1 105 42
+         A 63 63 0 0 1 150 60
+         L 172 38
+         A 95 95 0 0 0 105 10 Z"
+      fill="url(#qrsFullRing)"
+    />
+
+    <!-- Inner QR Code Elements in Slate-900 / Deep Violet -->
+    <g transform="translate(62, 56)">
+      <!-- Top-Left QR Finder Box -->
+      <rect x="0" y="0" width="24" height="24" rx="4.5" fill="#3B0764" />
+      <rect x="4.5" y="4.5" width="15" height="15" rx="2.5" fill="#FFFFFF" />
+      <rect x="8" y="8" width="8" height="8" rx="1.5" fill="#3B0764" />
+
+      <!-- Top-Right QR Micro-Modules -->
+      <rect x="32" y="0" width="6.5" height="6.5" rx="1.5" fill="#3B0764" />
+      <rect x="42" y="0" width="6.5" height="6.5" rx="1.5" fill="#3B0764" />
+      <rect x="32" y="10" width="6.5" height="6.5" rx="1.5" fill="#3B0764" />
+      <rect x="42" y="10" width="6.5" height="6.5" rx="1.5" fill="#3B0764" />
+      <rect x="37" y="17.5" width="6.5" height="6.5" rx="1.5" fill="#3B0764" />
+
+      <!-- Bottom-Left QR Pattern -->
+      <rect x="0" y="32" width="6.5" height="6.5" rx="1.5" fill="#3B0764" />
+      <rect x="9" y="32" width="14" height="6.5" rx="1.5" fill="#3B0764" />
+      <rect x="0" y="42" width="6.5" height="6.5" rx="1.5" fill="#3B0764" />
+      <rect x="10" y="42" width="6.5" height="6.5" rx="1.5" fill="#3B0764" />
+      <rect x="20" y="42" width="12" height="6.5" rx="1.5" fill="#3B0764" />
+      <rect x="0" y="52" width="6.5" height="6.5" rx="1.5" fill="#3B0764" />
+      <rect x="10" y="52" width="6.5" height="6.5" rx="1.5" fill="#3B0764" />
+      <rect x="20" y="52" width="6.5" height="6.5" rx="1.5" fill="#3B0764" />
+    </g>
+
+    <!-- Pointer Arrow Cursor completing the 'Q' Tail with Slice cut -->
+    <path
+      d="M 126 122
+         L 198 178
+         L 172 214
+         Z"
+      fill="url(#qrsFullArrow)"
+      filter="url(#qrsFullArrowShadow)"
+    />
+  </g>
+
+  <!-- 2. Typography: "Qr" in Dark Midnight Slate, "Slice" in Vibrant Violet -->
+  <g transform="translate(250, 150)">
+    <text x="0" y="0" class="brand-title-qr">Qr</text>
+    <text x="145" y="0" class="brand-title-slice">Slice</text>
+  </g>
+</svg>

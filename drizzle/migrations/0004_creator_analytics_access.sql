@@ -1,0 +1,7 @@
+ALTER POLICY "owner read events" ON public.block_events USING(public.owns_profile(profile_id) AND public.profile_paid(profile_id));
+CREATE FUNCTION public.creator_event_counts(_profile uuid, _days integer) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ BEGIN IF NOT public.owns_profile(_profile) THEN RAISE EXCEPTION 'Forbidden'; END IF; RETURN jsonb_build_object('views',(SELECT count(*) FROM public.block_events WHERE profile_id=_profile AND type='view' AND created_at >= date_trunc('day',now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' - (greatest(1,least(_days,30))-1)*interval '1 day'),'clicks',(SELECT count(*) FROM public.block_events WHERE profile_id=_profile AND type='click' AND created_at >= date_trunc('day',now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' - (greatest(1,least(_days,30))-1)*interval '1 day')); END; $$;
+REVOKE ALL ON FUNCTION public.creator_event_counts(uuid,integer) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.creator_event_counts(uuid,integer) TO authenticated;
+CREATE FUNCTION public.username_available(_username text) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public AS $$ SELECT NOT EXISTS(SELECT 1 FROM public.profiles WHERE username=lower(_username)); $$;
+REVOKE ALL ON FUNCTION public.username_available(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.username_available(text) TO anon,authenticated;
