@@ -331,19 +331,8 @@ describe("Enhanced Authentication Components & Flow", () => {
     );
 
     expect(screen.getByText("Centered Title")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Terms of Service" })).toHaveAttribute(
-      "href",
-      "/terms",
-    );
-    expect(screen.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute(
-      "href",
-      "/privacy",
-    );
-    expect(screen.getByRole("link", { name: "Refund Policy" })).toHaveAttribute(
-      "href",
-      "/refund-policy",
-    );
-    expect(screen.getByRole("link", { name: "Cookies" })).toHaveAttribute("href", "/cookie-policy");
+    expect(screen.getByRole("link", { name: "Terms" })).toHaveAttribute("href", "/terms");
+    expect(screen.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
     expect(screen.getByRole("link", { name: "Contact" })).toHaveAttribute("href", "/contact");
   });
 
@@ -357,23 +346,23 @@ describe("Enhanced Authentication Components & Flow", () => {
     expect(handleClick).toHaveBeenCalledTimes(1);
   });
 
-  it("SignIn component renders split layout, showcases creator proof, and submits credentials", async () => {
+  it("SignIn component renders split layout with honest brand panel and submits credentials", async () => {
     mockSignInWithPassword.mockResolvedValue({ error: null });
 
     render(<SignIn />);
 
     expect(screen.getByRole("heading", { name: "Welcome back", level: 1 })).toBeInTheDocument();
     expect(
-      screen.getByText(/Turn every scan into fans, tips, and repeat sales/i),
-    ).toBeInTheDocument();
-    expect(screen.getByText(/qrslice.com\/ananya/i)).toBeInTheDocument();
-    expect(screen.getByText(/0% commission on every plan/i)).toBeInTheDocument();
+      screen.getAllByText(/Everything you are, in one dynamic link\./i).length,
+    ).toBeGreaterThan(0);
+    expect(screen.getByText(/qrslice\.com\/yourname/i)).toBeInTheDocument();
+    expect(screen.getByText(/0% platform fees/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Continue with Google/i })).toBeInTheDocument();
 
     // Fill form
     const emailInput = screen.getByLabelText(/Email address/i);
-    const passwordInput = screen.getByPlaceholderText("••••••••");
-    const submitBtn = screen.getByRole("button", { name: /Sign in to Dashboard/i });
+    const passwordInput = screen.getByPlaceholderText("Enter your password");
+    const submitBtn = screen.getByRole("button", { name: /^Sign in$/i });
 
     fireEvent.change(emailInput, { target: { value: "creator@qrslice.com" } });
     fireEvent.change(passwordInput, { target: { value: "MyPassword123!" } });
@@ -396,8 +385,8 @@ describe("Enhanced Authentication Components & Flow", () => {
     render(<SignIn />);
 
     const emailInput = screen.getByLabelText(/Email address/i);
-    const passwordInput = screen.getByPlaceholderText("••••••••");
-    const submitBtn = screen.getByRole("button", { name: /Sign in to Dashboard/i });
+    const passwordInput = screen.getByPlaceholderText("Enter your password");
+    const submitBtn = screen.getByRole("button", { name: /^Sign in$/i });
 
     fireEvent.change(emailInput, { target: { value: "banned@qrslice.com" } });
     fireEvent.change(passwordInput, { target: { value: "secret123" } });
@@ -412,7 +401,7 @@ describe("Enhanced Authentication Components & Flow", () => {
     render(<SignUp />);
 
     expect(
-      screen.getByRole("heading", { name: /Create your creator account/i, level: 1 }),
+      screen.getByRole("heading", { name: /Create your account/i, level: 1 }),
     ).toBeInTheDocument();
     expect(screen.getByText(/I agree to the/i)).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: /Terms of Service/i })[0]).toHaveAttribute(
@@ -474,8 +463,8 @@ describe("Enhanced Authentication Components & Flow", () => {
     render(<SignIn />);
 
     const emailInput = screen.getByLabelText(/Email address/i);
-    const passwordInput = screen.getByPlaceholderText("••••••••");
-    const submitBtn = screen.getByRole("button", { name: /Sign in to Dashboard/i });
+    const passwordInput = screen.getByPlaceholderText("Enter your password");
+    const submitBtn = screen.getByRole("button", { name: /^Sign in$/i });
 
     fireEvent.change(emailInput, { target: { value: "invalid-email" } });
     fireEvent.change(passwordInput, { target: { value: "secret123" } });

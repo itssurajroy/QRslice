@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { checkAccess } from "@/lib/admin";
 import { isValidEmail } from "@/lib/validation";
-import { AlertCircle, Loader2, Mail, Lock, ShieldCheck } from "lucide-react";
+import { AlertCircle, Loader2, Mail } from "lucide-react";
 
 function getSafeRedirectPath(raw: unknown): string {
   if (typeof raw !== "string") return "/dashboard";
@@ -53,6 +53,7 @@ export function SignIn() {
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
   const [busy, setBusy] = useState(false);
   const [oauthBusy, setOauthBusy] = useState(false);
 
@@ -100,12 +101,18 @@ export function SignIn() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email.trim() || !password) {
-      setError("Please enter both email and password.");
-      return;
+    const nextFieldErrors: { email?: string; password?: string } = {};
+    if (!email.trim()) {
+      nextFieldErrors.email = "Please enter your email address.";
+    } else if (!isValidEmail(email.trim())) {
+      nextFieldErrors.email = "Please enter a valid email address.";
     }
-    if (!isValidEmail(email.trim())) {
-      setError("Please enter a valid email address.");
+    if (!password) {
+      nextFieldErrors.password = "Please enter your password.";
+    }
+    setFieldErrors(nextFieldErrors);
+    if (Object.keys(nextFieldErrors).length > 0) {
+      setError(null);
       return;
     }
     setBusy(true);
@@ -190,71 +197,98 @@ export function SignIn() {
   return (
     <AuthShell
       title="Welcome back"
-      subtitle="Sign in to customize your page, QR assets, and view scan telemetry."
-      showcaseImage="/images/features/auth-signin-showcase.jpg"
+      subtitle="Sign in to manage your QRslice page, links, and QR codes."
       footer={
-        <div className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
-          <span>Don't have a QRslice page yet?</span>
-          <Link to="/sign-up" className="font-bold text-primary hover:underline">
-            Create account free &rarr;
+        <div className="flex items-center justify-center gap-1.5 text-sm text-[#52525B]">
+          <span>New to QRslice?</span>
+          <Link to="/sign-up" className="font-bold text-[#5738F5] hover:underline">
+            Create an account
           </Link>
         </div>
       }
     >
-      <div className="space-y-4">
+      <div className="space-y-5">
         {/* Social Login Button */}
         <GoogleOAuthButton onClick={handleGoogleSignIn} disabled={busy || oauthBusy} />
 
         {/* Divider */}
-        <div className="relative flex items-center justify-center py-1">
-          <div className="w-full border-t border-border" />
-          <span className="bg-card px-3 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-            Or continue with email
-          </span>
+        <div className="relative flex items-center gap-3" aria-hidden="true">
+          <div className="h-px flex-1 bg-border" />
+          <span className="text-xs font-medium uppercase tracking-wider text-[#52525B]">or</span>
+          <div className="h-px flex-1 bg-border" />
         </div>
 
-        {/* Error Notification Alert */}
+        {/* Auth Error Alert */}
         {error && (
-          <div className="rounded-xl border border-destructive/20 bg-destructive/5 p-3.5 text-xs text-destructive flex items-start gap-2.5 animate-in fade-in">
-            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-destructive" />
+          <div
+            role="alert"
+            aria-live="assertive"
+            className="rounded-xl border border-destructive/25 bg-destructive/5 p-3.5 text-xs text-destructive flex items-start gap-2.5 motion-safe:animate-in motion-safe:fade-in"
+          >
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-destructive" aria-hidden="true" />
             <div className="flex-1 leading-relaxed font-medium">{error}</div>
           </div>
         )}
 
         {/* Email & Password Form */}
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-          <Field label="Email address" htmlFor="email">
+          <Field
+            label="Email address"
+            htmlFor="email"
+            error={fieldErrors.email}
+            errorId="email-error"
+          >
             <div className="relative">
-              <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none transition-colors" />
+              <Mail
+                aria-hidden="true"
+                className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#52525B] pointer-events-none"
+              />
               <Input
                 id="email"
                 type="email"
                 required
-                placeholder="you@domain.com"
+                placeholder="you@example.com"
                 value={email}
                 onChange={(e) => {
                   setEmail(e.target.value);
                   if (error) setError(null);
+                  if (fieldErrors.email) {
+                    setFieldErrors((prev) => ({ ...prev, email: undefined }));
+                  }
                 }}
                 autoComplete="email"
                 disabled={busy || oauthBusy}
-                className="h-11 pl-10 pr-3.5 text-sm bg-background border-input focus-visible:ring-2 focus-visible:ring-primary/20 focus-visible:border-primary transition-all rounded-xl"
+                aria-invalid={Boolean(fieldErrors.email)}
+                aria-describedby={fieldErrors.email ? "email-error" : undefined}
+                className={`h-11 pl-10 pr-3.5 text-sm bg-white border-input text-[#17142B] placeholder:text-zinc-400 focus-visible:ring-2 focus-visible:ring-[#5738F5]/30 focus-visible:border-[#5738F5] transition-all rounded-xl ${
+                  fieldErrors.email ? "border-destructive focus-visible:ring-destructive/25" : ""
+                }`}
               />
             </div>
           </Field>
 
-          <Field label="Password" htmlFor="password">
+          <Field
+            label="Password"
+            htmlFor="password"
+            error={fieldErrors.password}
+            errorId="password-error"
+          >
             <PasswordInput
               id="password"
               value={password}
               onChange={(e) => {
                 setPassword(e.target.value);
                 if (error) setError(null);
+                if (fieldErrors.password) {
+                  setFieldErrors((prev) => ({ ...prev, password: undefined }));
+                }
               }}
               autoComplete="current-password"
-              placeholder="••••••••"
+              placeholder="Enter your password"
               required
               disabled={busy || oauthBusy}
+              aria-invalid={Boolean(fieldErrors.password)}
+              aria-describedby={fieldErrors.password ? "password-error" : undefined}
             />
           </Field>
 
@@ -263,18 +297,19 @@ export function SignIn() {
               <Checkbox
                 id="remember"
                 checked={rememberMe}
+                disabled={busy || oauthBusy}
                 onCheckedChange={(checked) => setRememberMe(!!checked)}
               />
               <label
                 htmlFor="remember"
-                className="text-muted-foreground select-none cursor-pointer font-medium hover:text-foreground transition-colors"
+                className="text-[#52525B] select-none cursor-pointer font-medium hover:text-[#17142B] transition-colors"
               >
-                Remember me
+                Remember email
               </label>
             </div>
             <Link
               to="/forgot-password"
-              className="font-semibold text-primary hover:underline text-xs"
+              className="font-semibold text-[#5738F5] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5738F5] rounded"
             >
               Forgot password?
             </Link>
@@ -282,31 +317,19 @@ export function SignIn() {
 
           <Button
             type="submit"
-            className="w-full h-11 font-bold text-sm bg-primary hover:bg-primary-deep text-primary-foreground shadow-xs hover:shadow-md transition-all active:scale-[0.99] rounded-xl cursor-pointer"
+            className="w-full h-11 font-bold text-sm bg-[#5738F5] hover:bg-[#4328D9] text-white shadow-xs transition-all rounded-xl cursor-pointer focus-visible:ring-2 focus-visible:ring-[#5738F5]/50 disabled:opacity-60"
             disabled={busy || oauthBusy}
           >
             {busy ? (
               <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
                 Signing in...
               </>
             ) : (
-              "Sign in to Dashboard"
+              "Sign in"
             )}
           </Button>
         </form>
-
-        {/* Security Trust Badges */}
-        <div className="pt-2 border-t border-border/60 flex items-center justify-center gap-3 text-[11px] text-muted-foreground">
-          <span className="flex items-center gap-1">
-            <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
-            256-bit SSL
-          </span>
-          <span>&bull;</span>
-          <span>DPDP Act 2023 Compliant</span>
-          <span>&bull;</span>
-          <span>0% Platform Commission</span>
-        </div>
 
         {mfaFactorId && (
           <MfaChallengeDialog
