@@ -1,6 +1,5 @@
-import { isSafeUrl, safeUrl } from "./validation";
+import { isSafeUrl, safeUrl, PUBLIC_HOST } from "./validation";
 import type { Profile } from "./types";
-import { PUBLIC_HOST } from "./validation";
 
 export interface ParsedVideo {
   provider: "youtube" | "vimeo" | "tiktok";
@@ -229,77 +228,435 @@ function decodeHtmlEntities(str: string): string {
     .replace(/&newline;/gi, "\n")
     .replace(/&quot;/gi, '"')
     .replace(/&apos;/gi, "'")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
     .replace(/&amp;/gi, "&")
     .replace(/&#x([0-9a-f]+);?/gi, (_, hex) => {
+      const code = parseInt(hex, 16);
+      if (!Number.isFinite(code) || code <= 0 || code > 0x10ffff) return "";
       try {
-        return String.fromCharCode(parseInt(hex, 16));
+        return String.fromCodePoint(code);
       } catch {
         return "";
       }
     })
     .replace(/&#([0-9]+);?/gi, (_, dec) => {
+      const code = parseInt(dec, 10);
+      if (!Number.isFinite(code) || code <= 0 || code > 0x10ffff) return "";
       try {
-        return String.fromCharCode(parseInt(dec, 10));
+        return String.fromCodePoint(code);
       } catch {
         return "";
       }
     });
 }
 
+function escapeAttr(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+const ALLOWED_TAGS = new Set([
+  "p",
+  "br",
+  "b",
+  "strong",
+  "i",
+  "em",
+  "u",
+  "ul",
+  "ol",
+  "li",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "blockquote",
+  "code",
+  "pre",
+  "a",
+  "div",
+  "span",
+  "img",
+]);
+
+const VOID_TAGS = new Set(["br", "img"]);
+
+const SKIP_CONTENT_TAGS = new Set([
+  "script",
+  "style",
+  "svg",
+  "math",
+  "noscript",
+  "template",
+  "textarea",
+  "title",
+  "xmp",
+  "iframe",
+  "object",
+  "embed",
+  "applet",
+]);
+
+interface ParsedTagResult {
+  tagName: string;
+  isClosing: boolean;
+  selfClosing: boolean;
+  attrs: Map<string, string>;
+  endIndex: number;
+  malformedLt: boolean;
+}
+
+function isTagNameChar(ch: string): boolean {
+  return /[a-zA-Z0-9:-]/.test(ch);
+}
+
+function isSpaceOrSlash(ch: string): boolean {
+  return ch === " " || ch === "\t" || ch === "\n" || ch === "\r" || ch === "\f" || ch === "/";
+}
+
+function parseTagAt(input: string, startLt: number): ParsedTagResult | null {
+  const len = input.length;
+  let idx = startLt + 1;
+  if (idx >= len) return null;
+
+  let isClosing = false;
+  if (input[idx] === "/") {
+    isClosing = true;
+    idx++;
+  }
+
+  if (idx >= len || !/[a-zA-Z]/.test(input[idx]!)) {
+    return null;
+  }
+
+  const nameStart = idx;
+  while (idx < len && isTagNameChar(input[idx]!)) {
+    idx++;
+  }
+  const tagName = input.slice(nameStart, idx).toLowerCase();
+  const attrs = new Map<string, string>();
+  let selfClosing = false;
+
+  while (idx < len) {
+    const ch = input[idx]!;
+    if (ch === "<") {
+      // Nested '<' inside unquoted tag header indicates malformed tag smuggling
+      return {
+        tagName,
+        isClosing,
+        selfClosing: false,
+        attrs,
+        endIndex: idx,
+        malformedLt: true,
+      };
+    }
+    if (ch === ">") {
+      return {
+        tagName,
+        isClosing,
+        selfClosing,
+        attrs,
+        endIndex: idx + 1,
+        malformedLt: false,
+      };
+    }
+    if (ch === "/") {
+      selfClosing = true;
+      idx++;
+      continue;
+    }
+    if (/\s/.test(ch)) {
+      idx++;
+      continue;
+    }
+    // Control chars in attribute separator position
+    if (ch.charCodeAt(0) < 32 || ch.charCodeAt(0) === 127) {
+      idx++;
+      continue;
+    }
+
+    // Parse attribute name
+    selfClosing = false;
+    const attrStart = idx;
+    while (
+      idx < len &&
+      input[idx] !== "=" &&
+      input[idx] !== ">" &&
+      input[idx] !== "<" &&
+      !isSpaceOrSlash(input[idx]!)
+    ) {
+      idx++;
+    }
+    const rawAttrName = input.slice(attrStart, idx);
+
+    // Skip whitespace before '='
+    while (idx < len && (/\s/.test(input[idx]!) || input.charCodeAt(idx) < 32)) {
+      idx++;
+    }
+
+    let attrVal = "";
+    if (idx < len && input[idx] === "=") {
+      idx++;
+      while (idx < len && (/\s/.test(input[idx]!) || input.charCodeAt(idx) < 32)) {
+        idx++;
+      }
+      if (idx < len) {
+        const quote = input[idx];
+        if (quote === '"' || quote === "'") {
+          idx++;
+          const valStart = idx;
+          while (idx < len && input[idx] !== quote) {
+            idx++;
+          }
+          attrVal = input.slice(valStart, idx);
+          if (idx < len && input[idx] === quote) idx++;
+        } else {
+          const valStart = idx;
+          while (idx < len && !/\s/.test(input[idx]!) && input[idx] !== ">" && input[idx] !== "<") {
+            idx++;
+          }
+          attrVal = input.slice(valStart, idx);
+        }
+      }
+    }
+
+    // Normalize attribute name (strip entities/control chars) before checking
+    const normAttrName = decodeHtmlEntities(rawAttrName)
+      // eslint-disable-next-line no-control-regex
+      .replace(/[\u0000-\u0020\u007F-\u009F]/g, "")
+      .toLowerCase();
+
+    if (normAttrName && !attrs.has(normAttrName)) {
+      attrs.set(normAttrName, attrVal);
+    }
+  }
+
+  return null;
+}
+
+function findClosingTagEnd(input: string, fromIndex: number, tagName: string): number {
+  const len = input.length;
+  let depth = 1;
+  let cursor = fromIndex;
+
+  while (cursor < len) {
+    const nextLt = input.indexOf("<", cursor);
+    if (nextLt === -1) return len;
+
+    if (input.startsWith("<!--", nextLt)) {
+      const commentEnd = input.indexOf("-->", nextLt + 4);
+      cursor = commentEnd === -1 ? len : commentEnd + 3;
+      continue;
+    }
+
+    const parsed = parseTagAt(input, nextLt);
+    if (!parsed || parsed.malformedLt) {
+      cursor = nextLt + 1;
+      continue;
+    }
+
+    if (parsed.tagName === tagName) {
+      if (parsed.isClosing) {
+        depth--;
+        if (depth <= 0) return parsed.endIndex;
+      } else if (!parsed.selfClosing) {
+        depth++;
+      }
+    }
+    cursor = parsed.endIndex;
+  }
+
+  return len;
+}
+
 /**
- * Strips script tags, style hijacking, unsafe iframes/objects, malformed tags, and event listeners.
- * Employs fixed-point iterative tag neutralization and entity-aware URI scheme auditing.
+ * Strict allowlist HTML tokenizer/sanitizer.
+ * Strips <script>, <svg>, <iframe>, <object>, <embed>, <style>, style="...",
+ * on* event handlers (including whitespace/control-char/entity obfuscations),
+ * and javascript:/vbscript:/data:/file:/blob: URIs while preserving safe rich text.
  */
 export function sanitizeHtml(raw: string | null | undefined): string {
   if (!raw) return "";
-  let clean = raw;
 
-  // Repeatedly strip dangerous tags and content until fixed-point to defeat nested bypasses (e.g., <scr<script>ipt>)
-  let prev = "";
-  while (clean !== prev) {
-    prev = clean;
-    // Strip <script>...</script> and unclosed <script> tags
-    clean = clean.replace(/<script\b[\s\S]*?(?:<\/script>|$)/gi, "");
+  // Remove null bytes upfront to neutralize split-tag / split-scheme tricks
+  const input = raw.split("\0").join("");
+  const len = input.length;
+  const out: string[] = [];
+  let i = 0;
 
-    // Strip <style>...</style> and unclosed <style> tags to prevent host page style breakage
-    clean = clean.replace(/<style\b[\s\S]*?(?:<\/style>|$)/gi, "");
+  while (i < len) {
+    const lt = input.indexOf("<", i);
+    if (lt === -1) {
+      out.push(input.slice(i));
+      break;
+    }
 
-    // Strip forbidden tags: iframe, embed, object, applet, base, meta, form, link, frame, frameset, noscript
-    clean = clean.replace(
-      /<\/?(iframe|embed|object|applet|base|meta|form|link|frame|frameset|noscript)\b[^>]*>/gi,
-      "",
-    );
+    if (lt > i) {
+      out.push(input.slice(i, lt));
+    }
 
-    // Strip inline javascript/event listeners: onclick, onload, onerror, onmouseover, ontoggle, etc.
-    // Handles space, slash separators, or direct tag-boundary placements
-    clean = clean.replace(/(?:[\s/])on[a-zA-Z0-9_-]+(?:\s*=\s*(?:'[^']*'|"[^"]*"|[^\s>]+))?/gi, "");
+    // Strip HTML comments
+    if (input.startsWith("<!--", lt)) {
+      const commentEnd = input.indexOf("-->", lt + 4);
+      i = commentEnd === -1 ? len : commentEnd + 3;
+      continue;
+    }
+
+    // Strip declarations / processing instructions (<!DOCTYPE ...>, <?xml ...>)
+    if (input[lt + 1] === "!" || input[lt + 1] === "?") {
+      const gt = input.indexOf(">", lt + 2);
+      i = gt === -1 ? len : gt + 1;
+      continue;
+    }
+
+    const parsed = parseTagAt(input, lt);
+    if (!parsed) {
+      // Unclosed or non-tag '<': escape as '&lt;' so text cannot reform tags
+      if (lt + 1 < len && (input[lt + 1] === "/" || /[a-zA-Z]/.test(input[lt + 1]!))) {
+        // Incomplete tag extending to EOF: drop
+        break;
+      }
+      out.push("&lt;");
+      i = lt + 1;
+      continue;
+    }
+
+    if (parsed.malformedLt) {
+      out.push("&lt;");
+      i = lt + 1;
+      continue;
+    }
+
+    const { tagName, isClosing, selfClosing, attrs, endIndex } = parsed;
+
+    if (!isClosing && SKIP_CONTENT_TAGS.has(tagName)) {
+      i = selfClosing ? endIndex : findClosingTagEnd(input, endIndex, tagName);
+      continue;
+    }
+
+    if (!ALLOWED_TAGS.has(tagName)) {
+      // Drop non-allowlisted tag wrapper while keeping safe inner text
+      i = endIndex;
+      continue;
+    }
+
+    if (isClosing) {
+      if (!VOID_TAGS.has(tagName)) {
+        out.push(`</${tagName}>`);
+      }
+      i = endIndex;
+      continue;
+    }
+
+    if (tagName === "img") {
+      const rawSrc = attrs.get("src");
+      let safeSrc: string | null = null;
+
+      if (rawSrc !== undefined) {
+        // Decode entities and strip ASCII control chars before validating URL
+        const decodedSrc = decodeHtmlEntities(rawSrc)
+          // eslint-disable-next-line no-control-regex
+          .replace(/[\u0000-\u001F\u007F-\u009F]/g, "")
+          .trim();
+        safeSrc = safeUrl(decodedSrc);
+      }
+
+      if (!safeSrc) {
+        i = endIndex;
+        continue;
+      }
+
+      const attrParts: string[] = [`src="${escapeAttr(safeSrc)}"`];
+      const rawAlt = attrs.get("alt");
+      if (rawAlt !== undefined) {
+        const alt = decodeHtmlEntities(rawAlt)
+          // eslint-disable-next-line no-control-regex
+          .replace(/[\u0000-\u001F\u007F-\u009F]/g, "")
+          .trim();
+        if (alt) {
+          attrParts.push(`alt="${escapeAttr(alt)}"`);
+        }
+      }
+
+      out.push(`<img ${attrParts.join(" ")}>`);
+      i = endIndex;
+      continue;
+    }
+
+    if (VOID_TAGS.has(tagName)) {
+      out.push(`<${tagName}>`);
+      i = endIndex;
+      continue;
+    }
+
+    if (tagName === "div" || tagName === "span") {
+      const attrParts: string[] = [];
+      for (const [attrName, attrVal] of attrs) {
+        if (attrName === "class") {
+          const cleanClass = decodeHtmlEntities(attrVal)
+            // eslint-disable-next-line no-control-regex
+            .replace(/[\u0000-\u001F\u007F-\u009F]/g, "")
+            .trim();
+          if (cleanClass) {
+            attrParts.push(`class="${escapeAttr(cleanClass)}"`);
+          }
+        } else if (/^data-[a-z0-9-]+$/.test(attrName)) {
+          const cleanVal = decodeHtmlEntities(attrVal)
+            // eslint-disable-next-line no-control-regex
+            .replace(/[\u0000-\u001F\u007F-\u009F]/g, "")
+            .trim();
+          attrParts.push(`${attrName}="${escapeAttr(cleanVal)}"`);
+        }
+      }
+
+      out.push(attrParts.length > 0 ? `<${tagName} ${attrParts.join(" ")}>` : `<${tagName}>`);
+      i = endIndex;
+      continue;
+    }
+
+    if (tagName === "a") {
+      const rawHref = attrs.get("href");
+      let safeHref: string | null = null;
+
+      if (rawHref !== undefined) {
+        // Decode entities and strip ASCII control chars before validating URL
+        const decodedHref = decodeHtmlEntities(rawHref)
+          // eslint-disable-next-line no-control-regex
+          .replace(/[\u0000-\u001F\u007F-\u009F]/g, "")
+          .trim();
+        safeHref = safeUrl(decodedHref);
+      }
+
+      const attrParts: string[] = [];
+      if (safeHref) {
+        attrParts.push(`href="${escapeAttr(safeHref)}"`);
+        attrParts.push('rel="noopener noreferrer"');
+        const target = attrs.get("target")?.trim().toLowerCase();
+        if (target === "_blank" || target === "_self") {
+          attrParts.push(`target="${target}"`);
+        }
+      }
+
+      const title = attrs.get("title")?.trim();
+      if (title) {
+        attrParts.push(`title="${escapeAttr(decodeHtmlEntities(title))}"`);
+      }
+
+      out.push(attrParts.length > 0 ? `<a ${attrParts.join(" ")}>` : "<a>");
+      i = endIndex;
+      continue;
+    }
+
+    // All other allowlisted rich-text tags emit with zero attributes (blocks style, on*, etc.)
+    out.push(`<${tagName}>`);
+    i = endIndex;
   }
 
-  // Strip javascript:, vbscript:, file:, and non-image data: URI schemes in attributes (href, src, srcset, action, formaction, poster, data, xlink:href)
-  // Handles HTML entity encoding, control character splitting, and prevents attribute corruption
-  clean = clean.replace(
-    /(href|src|srcset|action|formaction|poster|data|xlink:href)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi,
-    (match, attr, qDouble, qSingle, unquoted) => {
-      const val =
-        qDouble !== undefined ? qDouble : qSingle !== undefined ? qSingle : unquoted || "";
-      const decoded = decodeHtmlEntities(val);
-      // eslint-disable-next-line no-control-regex
-      const normalized = decoded.replace(/[\u0000-\u001F\u007F-\u009F\s]/g, "").toLowerCase();
-
-      const isDangerous =
-        normalized.startsWith("javascript:") ||
-        normalized.startsWith("vbscript:") ||
-        normalized.startsWith("file:") ||
-        (normalized.startsWith("data:") && !normalized.startsWith("data:image/"));
-
-      if (isDangerous) {
-        return `${attr}="#"`;
-      }
-      return match;
-    },
-  );
-
-  return clean.trim();
+  return out.join("").trim();
 }
 
 /**

@@ -17,15 +17,19 @@ export async function checkAccess(): Promise<AccountAccess> {
       data: { user },
     } = await supabase.auth.getUser();
     if (!user) return { admin: false, moderator: false, suspended: false };
-    const { data: isAdmin } = await supabase.rpc("has_role", {
-      _user_id: user.id,
-      _role: "admin",
-    });
-    const admin = Boolean(isAdmin || user.email === "surajrai1204@gmail.com");
+    const { data: roleRow } = await supabase
+      .from("user_roles")
+      .select("role, suspended")
+      .eq("user_id", user.id)
+      .maybeSingle();
+    const suspended = Boolean(roleRow?.suspended);
+    const role = roleRow?.role ?? "user";
+    const admin = !suspended && role === "admin";
+    const moderator = !suspended && (role === "admin" || role === "moderator");
     return {
       admin,
-      moderator: admin,
-      suspended: false,
+      moderator,
+      suspended,
     };
   }
 }
@@ -54,10 +58,6 @@ export async function fetchAdminData() {
     const users = (usersRes.data ?? []) as any[];
     const profiles = (profilesRes.data ?? []) as any[];
 
-    const paidProfiles = profiles.filter((p) => p.plan === "pro" || p.plan === "business");
-    const mrr = paidProfiles.reduce((sum, p) => sum + (p.plan === "business" ? 299 : 149), 0);
-    const arr = mrr * 12;
-
     return {
       stats: {
         ...stats,
@@ -65,10 +65,11 @@ export async function fetchAdminData() {
         totalOrders: Number(stats.orders || 0),
         totalLeads: 0,
         totalProducts: Number(stats.products || 0),
-        mrr,
-        arr,
-        activeSubscribers: paidProfiles.length,
-        dau: 1,
+        mrr: 0,
+        arr: 0,
+        activeSubscribers: 0,
+        dau: users.length ? 1 : 0,
+        mau: users.length ? 1 : 0,
         signups30d: users.length,
       } as Record<string, number>,
       users,
@@ -89,11 +90,8 @@ export async function fetchAdminData() {
       },
       heuristics: [],
       rateLimits: {
-        publicBioHitsPerMin: 60,
-        clickWritesPerMin: 30,
-        adminRpcPerMin: 120,
-        trackedBucketsCount: 0,
-        blockedIpsCount: 0,
+        limits: [],
+        recentBlocks: 0,
       },
       mrrMovement: {
         newMrr: 0,
@@ -102,7 +100,7 @@ export async function fetchAdminData() {
         netMrr: 0,
       },
       coupons: [],
-      trialConfig: { proTrialDays: 14, businessTrialDays: 14 },
+      trialConfig: { free: 0, pro: 7, business: 14, proTrialDays: 7, businessTrialDays: 14 },
       draftPlans: [],
       announcements: [],
       supportMessages: [],
@@ -145,7 +143,7 @@ export async function fetchAdminData() {
             "High-Res QR + Custom QR Color",
           ],
           limitPages: 1,
-          note: "Billing opens soon. Active creators retain preview privileges.",
+          note: "Active Pro plan — ₹149/mo or ₹1,430/yr with 0% store fees.",
           updatedAt: new Date().toISOString(),
         },
         business: {
@@ -161,7 +159,7 @@ export async function fetchAdminData() {
             "0% Platform Commission",
           ],
           limitPages: 3,
-          note: "Billing opens soon. Tailored for agencies & high-volume creators.",
+          note: "Active Business plan — ₹299/mo or ₹2,870/yr for agencies & high-volume creators.",
           updatedAt: new Date().toISOString(),
         },
       },

@@ -1,11 +1,6 @@
 import { useState, useEffect } from "react";
 import QRCode from "qrcode";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   QrCode,
   Smartphone,
@@ -140,8 +135,9 @@ export function UpiPaymentModal({
         setTab(initialTab);
       } else {
         const isMobile =
-          /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
-          window.innerWidth < 768;
+          /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
+            navigator.userAgent,
+          ) || window.innerWidth < 768;
         setTab(isMobile ? "apps" : "scan");
       }
     }
@@ -221,7 +217,11 @@ export function UpiPaymentModal({
               onClick={handleCopyUpiId}
               className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline ml-2 flex-shrink-0"
             >
-              {copied ? <Check className="h-3 w-3 text-emerald-600" /> : <Copy className="h-3 w-3" />}
+              {copied ? (
+                <Check className="h-3 w-3 text-emerald-600" />
+              ) : (
+                <Copy className="h-3 w-3" />
+              )}
               {copied ? "Copied" : "Copy ID"}
             </button>
           </div>
@@ -339,7 +339,8 @@ export function UpiPaymentModal({
             </div>
 
             <p className="text-[10px] text-center text-muted-foreground pt-1">
-              Selecting "Any Installed UPI App" scans your phone and opens your device's native app chooser dialog.
+              Selecting "Any Installed UPI App" scans your phone and opens your device's native app
+              chooser dialog.
             </p>
           </div>
         ) : (

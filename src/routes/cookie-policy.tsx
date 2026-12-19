@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { LegalLayout, type LegalSection } from "@/components/legal/LegalLayout";
 import { Cookie, Settings2, ShieldCheck, CheckCircle2, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { openCookiePreferences } from "@/components/legal/CookieConsentBanner";
+import { openCookiePreferences } from "@/components/legal/cookie-preferences";
 
 export const Route = createFileRoute("/cookie-policy")({
   head: () => ({

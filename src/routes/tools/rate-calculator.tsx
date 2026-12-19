@@ -232,13 +232,14 @@ export function RateCalculatorTool() {
   ]);
 
   const currSymbol = currency === "INR" ? "₹" : "$";
+  const numberLocale = currency === "INR" ? "en-IN" : "en-US";
 
   // Formatted pitch proposal text
   const pitchProposal = useMemo(() => {
     const lines = [
       `Hi Team,`,
       ``,
-      `Thanks for reaching out! Based on our recent metrics (${followers.toLocaleString()} followers, ~${effectiveViews.toLocaleString()} avg views, ${engagementRate}% engagement rate), here is our recommended campaign partnership rate:`,
+      `Thanks for reaching out! Based on our recent metrics (${followers.toLocaleString(numberLocale)} followers, ~${effectiveViews.toLocaleString(numberLocale)} avg views, ${engagementRate}% engagement rate), here is our recommended campaign partnership rate:`,
       ``,
       `Deliverables Package:`,
     ];
@@ -260,8 +261,10 @@ export function RateCalculatorTool() {
       lines.push(`• Standard organic publishing rights`);
 
     lines.push(``);
-    lines.push(`Package Rate: ${currSymbol}${rates.marketRate.toLocaleString()}`);
-    lines.push(`(Multi-deal package floor: ${currSymbol}${rates.floorRate.toLocaleString()})`);
+    lines.push(`Package Rate: ${currSymbol}${rates.marketRate.toLocaleString(numberLocale)}`);
+    lines.push(
+      `(Multi-deal package floor: ${currSymbol}${rates.floorRate.toLocaleString(numberLocale)})`,
+    );
     lines.push(``);
     lines.push(
       `Let me know if this aligns with your Q campaign goals and I can share our live media kit and onboarding schedule!`,
@@ -283,6 +286,7 @@ export function RateCalculatorTool() {
     linkInBio,
     rates,
     currSymbol,
+    numberLocale,
   ]);
 
   const copyPitch = async () => {
@@ -301,485 +305,492 @@ export function RateCalculatorTool() {
       <ToolJsonLd toolId="rate-calculator" />
       <MarketingNav />
 
-      {/* Hero */}
-      <section className="relative overflow-hidden pt-16 pb-12 md:pt-20 md:pb-16 text-center">
-        <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-lavender/50 via-background to-background" />
-        <div className="container-app max-w-3xl">
-          <div className="inline-flex items-center gap-2 rounded-full bg-lavender/80 px-4 py-1.5 text-xs font-bold text-violet-ink mb-6">
-            <Sparkles className="h-3.5 w-3.5 text-primary" />
-            100% Free Creator Tool • Industry CPM Benchmarks
-          </div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-violet-ink sm:text-5xl">
-            Sponsorship & Media Kit Rate Calculator
-          </h1>
-          <p className="mt-4 text-base text-muted-foreground md:text-lg">
-            Stop undercharging for brand deals. Benchmark your pricing across YouTube, Instagram,
-            TikTok, and newsletters with verified 2026 industry CPM standards.
-          </p>
-        </div>
-      </section>
-
-      {/* Main Workspace */}
-      <section className="pb-16 md:pb-24">
-        <div className="container-app max-w-6xl">
-          <div className="grid gap-8 lg:grid-cols-12 items-start">
-            {/* Left Column: Form Controls (7 cols) */}
-            <div className="lg:col-span-7 rounded-3xl border border-border bg-card p-6 md:p-8 shadow-sm space-y-7">
-              {/* Platform Selector */}
-              <div>
-                <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                  Select Primary Platform
-                </Label>
-                <div className="mt-2.5 flex flex-wrap gap-2">
-                  {PLATFORMS.map((p) => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => setPlatform(p.id)}
-                      className={`rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
-                        platform === p.id
-                          ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                          : "border-border bg-pale/40 text-foreground hover:bg-pale"
-                      }`}
-                    >
-                      {p.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Creator Niche Selector */}
-              <div className="border-t border-border pt-6">
-                <div className="flex items-center justify-between">
-                  <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                    Creator Niche
-                  </Label>
-                  <span className="text-[11px] font-bold text-primary">
-                    CPM Multiplier: {activeNicheConfig.multiplier}x
-                  </span>
-                </div>
-                <div className="mt-2.5 flex flex-wrap gap-2">
-                  {NICHES.map((n) => (
-                    <button
-                      key={n.id}
-                      type="button"
-                      onClick={() => setNiche(n.id)}
-                      className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
-                        niche === n.id
-                          ? "border-violet-ink bg-violet-ink text-white"
-                          : "border-border/80 bg-pale/30 text-foreground hover:bg-pale"
-                      }`}
-                    >
-                      {n.label}
-                    </button>
-                  ))}
-                </div>
-                <p className="mt-2 text-[11px] text-muted-foreground">{activeNicheConfig.desc}</p>
-              </div>
-
-              {/* Audience & Reach Metrics */}
-              <div className="border-t border-border pt-6 space-y-5">
-                <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">
-                  Audience Metrics & Benchmarks
-                </Label>
-
-                {/* Followers Slider & Input */}
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-foreground">Followers / Subscribers</span>
-                    <span className="font-mono font-bold text-violet-ink text-sm">
-                      {followers.toLocaleString()}
-                    </span>
-                  </div>
-                  <Slider
-                    min={1000}
-                    max={1000000}
-                    step={1000}
-                    value={[followers]}
-                    onValueChange={(vals) => setFollowers(vals[0] ?? 50000)}
-                    className="py-2"
-                  />
-                  <div className="flex justify-between text-[10px] text-muted-foreground">
-                    <span>1k</span>
-                    <span>250k</span>
-                    <span>500k</span>
-                    <span>1M+</span>
-                  </div>
-                </div>
-
-                {/* Average Views & ER Grid */}
-                <div className="grid gap-4 sm:grid-cols-2 pt-2">
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between text-xs font-semibold">
-                      <Label htmlFor="avg-views">Average Views / Opens</Label>
-                      <span className="text-[10px] text-primary">
-                        {rawViews > 0 ? "Custom" : activePlatformConfig.fallbackLabel}
-                      </span>
-                    </div>
-                    <Input
-                      id="avg-views"
-                      type="number"
-                      min={0}
-                      value={rawViews || ""}
-                      onChange={(e) => setRawViews(Number(e.target.value) || 0)}
-                      placeholder={`Auto (~${effectiveViews.toLocaleString()})`}
-                      className="rounded-xl text-xs h-10 font-mono"
-                    />
-                    <p className="text-[11px] text-muted-foreground">
-                      Leave empty to use intelligent platform benchmark.
-                    </p>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between text-xs font-semibold">
-                      <Label htmlFor="er-input">Engagement Rate (%)</Label>
-                      <span className="text-[10px] font-mono text-violet-ink font-bold">
-                        {engagementRate}%
-                      </span>
-                    </div>
-                    <Input
-                      id="er-input"
-                      type="number"
-                      step={0.1}
-                      min={0.5}
-                      max={20}
-                      value={engagementRate}
-                      onChange={(e) => setEngagementRate(Number(e.target.value) || 2.5)}
-                      className="rounded-xl text-xs h-10 font-mono"
-                    />
-                    <p className="text-[11px] text-muted-foreground">
-                      Industry baseline average is 2.5%.
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Deliverables Package Builder */}
-              <div className="border-t border-border pt-6 space-y-4">
-                <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">
-                  Deliverables in Package
-                </Label>
-
-                <div className="space-y-2.5">
-                  {[
-                    {
-                      label: "Dedicated Video (YouTube / Long-form)",
-                      count: dedicatedVideoCount,
-                      setter: setDedicatedVideoCount,
-                      unitPrice: rates.itemized.dedicated,
-                    },
-                    {
-                      label: "60-second Integrated Mid-Roll",
-                      count: integratedVideoCount,
-                      setter: setIntegratedVideoCount,
-                      unitPrice: rates.itemized.integrated,
-                    },
-                    {
-                      label: "Reel / TikTok / Short Video",
-                      count: shortReelCount,
-                      setter: setShortReelCount,
-                      unitPrice: rates.itemized.short,
-                    },
-                    {
-                      label: "Story Sequence with Swipe Link",
-                      count: storyCount,
-                      setter: setStoryCount,
-                      unitPrice: rates.itemized.story,
-                    },
-                    {
-                      label: "Static Post / Carousel Post",
-                      count: staticPostCount,
-                      setter: setStaticPostCount,
-                      unitPrice: rates.itemized.staticPost,
-                    },
-                    {
-                      label: "Primary Newsletter Header Ad",
-                      count: newsletterSlotCount,
-                      setter: setNewsletterSlotCount,
-                      unitPrice: rates.itemized.newsletter,
-                    },
-                  ].map((deliv) => (
-                    <div
-                      key={deliv.label}
-                      className="flex items-center justify-between rounded-2xl border border-border/70 bg-pale/20 p-3 text-xs"
-                    >
-                      <div>
-                        <span className="font-semibold text-foreground block">{deliv.label}</span>
-                        <span className="text-[11px] text-muted-foreground">
-                          Suggested unit rate: {currSymbol}
-                          {deliv.unitPrice.toLocaleString()}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => deliv.setter(Math.max(0, deliv.count - 1))}
-                          className="flex h-7 w-7 items-center justify-center rounded-lg border border-border bg-card font-bold hover:bg-pale transition"
-                        >
-                          -
-                        </button>
-                        <span className="w-5 text-center font-mono font-bold">{deliv.count}</span>
-                        <button
-                          type="button"
-                          onClick={() => deliv.setter(deliv.count + 1)}
-                          className="flex h-7 w-7 items-center justify-center rounded-lg border border-border bg-card font-bold hover:bg-pale transition"
-                        >
-                          +
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Add-ons & Rights Toggles */}
-              <div className="border-t border-border pt-6 space-y-3">
-                <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">
-                  Campaign Add-Ons & Usage Rights
-                </Label>
-                <div className="space-y-2">
-                  {[
-                    {
-                      id: "usage",
-                      label: "30-Day Paid Ad Whitelisting Usage Rights (+25%)",
-                      desc: "Allows the brand to run paid ads through your handle.",
-                      checked: usageRights,
-                      setter: setUsageRights,
-                    },
-                    {
-                      id: "exclusivity",
-                      label: "30-Day Category Exclusivity (+30%)",
-                      desc: "Prevents you from working with competing brands for 30 days.",
-                      checked: categoryExclusivity,
-                      setter: setCategoryExclusivity,
-                    },
-                    {
-                      id: "linkInBio",
-                      label: "30-Day Link in Bio Placement (+15%)",
-                      desc: "Feature their product prominently on your link-in-bio page.",
-                      checked: linkInBio,
-                      setter: setLinkInBio,
-                    },
-                  ].map((addon) => (
-                    <label
-                      key={addon.id}
-                      className="flex items-start gap-3 rounded-2xl border border-border/80 bg-pale/20 p-3.5 cursor-pointer hover:bg-pale/40 transition"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={addon.checked}
-                        onChange={(e) => addon.setter(e.target.checked)}
-                        className="mt-0.5 h-4 w-4 rounded border-border text-primary focus:ring-primary"
-                      />
-                      <div>
-                        <span className="text-xs font-bold text-foreground block">
-                          {addon.label}
-                        </span>
-                        <span className="text-[11px] text-muted-foreground">{addon.desc}</span>
-                      </div>
-                    </label>
-                  ))}
-                </div>
-              </div>
+      <main id="main-content" tabIndex={-1}>
+        {/* Hero */}
+        <section className="relative overflow-hidden pt-16 pb-12 md:pt-20 md:pb-16 text-center">
+          <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-lavender/50 via-background to-background" />
+          <div className="container-app max-w-3xl">
+            <div className="inline-flex items-center gap-2 rounded-full bg-lavender/80 px-4 py-1.5 text-xs font-bold text-violet-ink mb-6">
+              <Sparkles className="h-3.5 w-3.5 text-primary" />
+              100% Free Creator Tool • Industry CPM Benchmarks
             </div>
+            <h1 className="text-3xl font-extrabold tracking-tight text-violet-ink sm:text-5xl">
+              Sponsorship & Media Kit Rate Calculator
+            </h1>
+            <p className="mt-4 text-base text-muted-foreground md:text-lg">
+              Stop undercharging for brand deals. Benchmark your pricing across YouTube, Instagram,
+              TikTok, and newsletters with verified 2026 industry CPM standards.
+            </p>
+          </div>
+        </section>
 
-            {/* Right Column: Pricing Estimates & Pitch Quote (5 cols) */}
-            <div className="lg:col-span-5 space-y-6">
-              {/* Currency Toggle & Main Rate Card */}
-              <div className="rounded-3xl border-2 border-primary bg-card p-6 shadow-xl shadow-primary/10 space-y-6">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                    Suggested Rate Card
+        {/* Main Workspace */}
+        <section className="pb-16 md:pb-24">
+          <div className="container-app max-w-6xl">
+            <div className="grid gap-8 lg:grid-cols-12 items-start">
+              {/* Left Column: Form Controls (7 cols) */}
+              <div className="lg:col-span-7 min-w-0 rounded-3xl border border-border bg-card p-5 sm:p-6 md:p-8 shadow-sm space-y-7">
+                {/* Platform Selector */}
+                <div>
+                  <span className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    Select Primary Platform
                   </span>
-                  {/* Currency Selector */}
-                  <div className="flex rounded-xl border border-border bg-pale/50 p-1">
-                    <button
-                      type="button"
-                      onClick={() => setCurrency("INR")}
-                      className={`rounded-lg px-2.5 py-0.5 text-xs font-bold transition ${
-                        currency === "INR" ? "bg-violet-ink text-white" : "text-muted-foreground"
-                      }`}
-                    >
-                      ₹ INR
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setCurrency("USD")}
-                      className={`rounded-lg px-2.5 py-0.5 text-xs font-bold transition ${
-                        currency === "USD" ? "bg-violet-ink text-white" : "text-muted-foreground"
-                      }`}
-                    >
-                      $ USD
-                    </button>
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    {PLATFORMS.map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => setPlatform(p.id)}
+                        className={`rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+                          platform === p.id
+                            ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                            : "border-border bg-pale/40 text-foreground hover:bg-pale"
+                        }`}
+                      >
+                        {p.label}
+                      </button>
+                    ))}
                   </div>
                 </div>
 
-                {/* 3-Tier Outputs */}
-                <div className="space-y-3">
-                  {/* Market Rate (Primary) */}
-                  <div className="rounded-2xl border-2 border-primary bg-lavender/40 p-4 relative overflow-hidden">
-                    <span className="absolute top-3 right-3 rounded-full bg-primary px-2.5 py-0.5 text-[10px] font-bold text-primary-foreground">
-                      Recommended
+                {/* Creator Niche Selector */}
+                <div className="border-t border-border pt-6">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                      Creator Niche
                     </span>
-                    <span className="text-xs font-bold uppercase tracking-wider text-violet-ink">
-                      Market Quote (Standard)
+                    <span className="text-[11px] font-bold text-primary">
+                      CPM Multiplier: {activeNicheConfig.multiplier}x
                     </span>
-                    <div className="mt-1 flex items-baseline gap-1">
-                      <span className="text-3xl font-extrabold text-violet-ink">
-                        {currSymbol}
-                        {rates.marketRate.toLocaleString()}
+                  </div>
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    {NICHES.map((n) => (
+                      <button
+                        key={n.id}
+                        type="button"
+                        onClick={() => setNiche(n.id)}
+                        className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
+                          niche === n.id
+                            ? "border-violet-ink bg-violet-ink text-white"
+                            : "border-border/80 bg-pale/30 text-foreground hover:bg-pale"
+                        }`}
+                      >
+                        {n.label}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-[11px] text-muted-foreground">{activeNicheConfig.desc}</p>
+                </div>
+
+                {/* Audience & Reach Metrics */}
+                <div className="border-t border-border pt-6 space-y-5">
+                  <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">
+                    Audience Metrics & Benchmarks
+                  </span>
+
+                  {/* Followers Slider & Input */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-foreground">Followers / Subscribers</span>
+                      <span className="font-mono font-bold text-violet-ink text-sm">
+                        {followers.toLocaleString(numberLocale)}
                       </span>
                     </div>
-                    <p className="mt-1 text-[11px] text-muted-foreground">
-                      Fair market standard for inbound single-deal collaborations.
-                    </p>
+                    <Slider
+                      aria-label="Followers or Subscribers"
+                      min={1000}
+                      max={1000000}
+                      step={1000}
+                      value={[followers]}
+                      onValueChange={(vals) => setFollowers(vals[0] ?? 50000)}
+                      className="py-2"
+                    />
+                    <div className="flex justify-between text-[10px] text-muted-foreground">
+                      <span>1k</span>
+                      <span>250k</span>
+                      <span>500k</span>
+                      <span>1M+</span>
+                    </div>
                   </div>
 
-                  {/* Floor Rate & Premium Rate Grid */}
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="rounded-2xl border border-border bg-pale/30 p-3.5">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">
-                        Floor Rate (80%)
-                      </span>
-                      <span className="text-lg font-bold text-foreground">
-                        {currSymbol}
-                        {rates.floorRate.toLocaleString()}
-                      </span>
-                      <p className="mt-0.5 text-[10px] text-muted-foreground">
-                        For multi-video bundles or long-term retainers.
+                  {/* Average Views & ER Grid */}
+                  <div className="grid gap-4 sm:grid-cols-2 pt-2">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs font-semibold">
+                        <Label htmlFor="avg-views">Average Views / Opens</Label>
+                        <span className="text-[10px] text-primary">
+                          {rawViews > 0 ? "Custom" : activePlatformConfig.fallbackLabel}
+                        </span>
+                      </div>
+                      <Input
+                        id="avg-views"
+                        type="number"
+                        min={0}
+                        value={rawViews || ""}
+                        onChange={(e) => setRawViews(Number(e.target.value) || 0)}
+                        placeholder={`Auto (~${effectiveViews.toLocaleString(numberLocale)})`}
+                        className="rounded-xl text-xs h-10 font-mono"
+                      />
+                      <p className="text-[11px] text-muted-foreground">
+                        Leave empty to use intelligent platform benchmark.
                       </p>
                     </div>
 
-                    <div className="rounded-2xl border border-border bg-pale/30 p-3.5">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">
-                        Premium (130%)
-                      </span>
-                      <span className="text-lg font-bold text-foreground">
-                        {currSymbol}
-                        {rates.premiumRate.toLocaleString()}
-                      </span>
-                      <p className="mt-0.5 text-[10px] text-muted-foreground">
-                        For rush delivery (&lt;7 days) or Q4 peak season.
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs font-semibold">
+                        <Label htmlFor="er-input">Engagement Rate (%)</Label>
+                        <span className="text-[10px] font-mono text-violet-ink font-bold">
+                          {engagementRate}%
+                        </span>
+                      </div>
+                      <Input
+                        id="er-input"
+                        type="number"
+                        step={0.1}
+                        min={0.5}
+                        max={20}
+                        value={engagementRate}
+                        onChange={(e) => setEngagementRate(Number(e.target.value) || 2.5)}
+                        className="rounded-xl text-xs h-10 font-mono"
+                      />
+                      <p className="text-[11px] text-muted-foreground">
+                        Industry baseline average is 2.5%.
                       </p>
                     </div>
                   </div>
                 </div>
 
-                {/* Itemized Deliverables Cost */}
-                <div className="border-t border-border/80 pt-4 space-y-2 text-xs">
-                  <div className="flex justify-between text-muted-foreground">
-                    <span>Base Deliverables Total</span>
-                    <span className="font-mono font-bold text-foreground">
-                      {currSymbol}
-                      {rates.deliverablesSubtotal.toLocaleString()}
-                    </span>
+                {/* Deliverables Package Builder */}
+                <div className="border-t border-border pt-6 space-y-4">
+                  <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">
+                    Deliverables in Package
+                  </span>
+
+                  <div className="space-y-2.5">
+                    {[
+                      {
+                        label: "Dedicated Video (YouTube / Long-form)",
+                        count: dedicatedVideoCount,
+                        setter: setDedicatedVideoCount,
+                        unitPrice: rates.itemized.dedicated,
+                      },
+                      {
+                        label: "60-second Integrated Mid-Roll",
+                        count: integratedVideoCount,
+                        setter: setIntegratedVideoCount,
+                        unitPrice: rates.itemized.integrated,
+                      },
+                      {
+                        label: "Reel / TikTok / Short Video",
+                        count: shortReelCount,
+                        setter: setShortReelCount,
+                        unitPrice: rates.itemized.short,
+                      },
+                      {
+                        label: "Story Sequence with Swipe Link",
+                        count: storyCount,
+                        setter: setStoryCount,
+                        unitPrice: rates.itemized.story,
+                      },
+                      {
+                        label: "Static Post / Carousel Post",
+                        count: staticPostCount,
+                        setter: setStaticPostCount,
+                        unitPrice: rates.itemized.staticPost,
+                      },
+                      {
+                        label: "Primary Newsletter Header Ad",
+                        count: newsletterSlotCount,
+                        setter: setNewsletterSlotCount,
+                        unitPrice: rates.itemized.newsletter,
+                      },
+                    ].map((deliv) => (
+                      <div
+                        key={deliv.label}
+                        className="flex items-center justify-between rounded-2xl border border-border/70 bg-pale/20 p-3 text-xs"
+                      >
+                        <div>
+                          <span className="font-semibold text-foreground block">{deliv.label}</span>
+                          <span className="text-[11px] text-muted-foreground">
+                            Suggested unit rate: {currSymbol}
+                            {deliv.unitPrice.toLocaleString(numberLocale)}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            aria-label={`Decrease ${deliv.label}`}
+                            onClick={() => deliv.setter(Math.max(0, deliv.count - 1))}
+                            className="flex h-7 w-7 items-center justify-center rounded-lg border border-border bg-card font-bold hover:bg-pale transition"
+                          >
+                            -
+                          </button>
+                          <span className="w-5 text-center font-mono font-bold">{deliv.count}</span>
+                          <button
+                            type="button"
+                            aria-label={`Increase ${deliv.label}`}
+                            onClick={() => deliv.setter(deliv.count + 1)}
+                            className="flex h-7 w-7 items-center justify-center rounded-lg border border-border bg-card font-bold hover:bg-pale transition"
+                          >
+                            +
+                          </button>
+                        </div>
+                      </div>
+                    ))}
                   </div>
-                  {rates.addOnsValue > 0 && (
-                    <div className="flex justify-between text-muted-foreground">
-                      <span>Add-ons & Rights Premium</span>
-                      <span className="font-mono font-bold text-primary">
-                        +{currSymbol}
-                        {rates.addOnsValue.toLocaleString()}
-                      </span>
-                    </div>
-                  )}
+                </div>
+
+                {/* Add-ons & Rights Toggles */}
+                <div className="border-t border-border pt-6 space-y-3">
+                  <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">
+                    Campaign Add-Ons & Usage Rights
+                  </span>
+                  <div className="space-y-2">
+                    {[
+                      {
+                        id: "usage",
+                        label: "30-Day Paid Ad Whitelisting Usage Rights (+25%)",
+                        desc: "Allows the brand to run paid ads through your handle.",
+                        checked: usageRights,
+                        setter: setUsageRights,
+                      },
+                      {
+                        id: "exclusivity",
+                        label: "30-Day Category Exclusivity (+30%)",
+                        desc: "Prevents you from working with competing brands for 30 days.",
+                        checked: categoryExclusivity,
+                        setter: setCategoryExclusivity,
+                      },
+                      {
+                        id: "linkInBio",
+                        label: "30-Day Link in Bio Placement (+15%)",
+                        desc: "Feature their product prominently on your link-in-bio page.",
+                        checked: linkInBio,
+                        setter: setLinkInBio,
+                      },
+                    ].map((addon) => (
+                      <label
+                        key={addon.id}
+                        className="flex items-start gap-3 rounded-2xl border border-border/80 bg-pale/20 p-3.5 cursor-pointer hover:bg-pale/40 transition"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={addon.checked}
+                          onChange={(e) => addon.setter(e.target.checked)}
+                          className="mt-0.5 h-4 w-4 rounded border-border text-primary focus:ring-primary"
+                        />
+                        <div>
+                          <span className="text-xs font-bold text-foreground block">
+                            {addon.label}
+                          </span>
+                          <span className="text-[11px] text-muted-foreground">{addon.desc}</span>
+                        </div>
+                      </label>
+                    ))}
+                  </div>
                 </div>
               </div>
 
-              {/* Ready-to-Send Pitch Proposal Box */}
-              <div className="rounded-3xl border border-border bg-card p-6 shadow-sm space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                    <FileText className="h-3.5 w-3.5 text-primary" />
-                    Ready-to-Send Pitch Quote
-                  </span>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={copyPitch}
-                    className="h-7 px-2.5 text-xs text-primary hover:text-primary"
-                  >
-                    {copiedPitch ? (
-                      <>
-                        <Check className="mr-1 h-3 w-3 text-success" />
-                        Copied
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="mr-1 h-3 w-3" />
-                        Copy Quote
-                      </>
+              {/* Right Column: Pricing Estimates & Pitch Quote (5 cols) */}
+              <div className="lg:col-span-5 min-w-0 space-y-6">
+                {/* Currency Toggle & Main Rate Card */}
+                <div className="rounded-3xl border-2 border-primary bg-card p-6 shadow-xl shadow-primary/10 space-y-6">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                      Suggested Rate Card
+                    </span>
+                    {/* Currency Selector */}
+                    <div className="flex rounded-xl border border-border bg-pale/50 p-1">
+                      <button
+                        type="button"
+                        onClick={() => setCurrency("INR")}
+                        className={`rounded-lg px-2.5 py-0.5 text-xs font-bold transition ${
+                          currency === "INR" ? "bg-violet-ink text-white" : "text-muted-foreground"
+                        }`}
+                      >
+                        ₹ INR
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCurrency("USD")}
+                        className={`rounded-lg px-2.5 py-0.5 text-xs font-bold transition ${
+                          currency === "USD" ? "bg-violet-ink text-white" : "text-muted-foreground"
+                        }`}
+                      >
+                        $ USD
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* 3-Tier Outputs */}
+                  <div className="space-y-3">
+                    {/* Market Rate (Primary) */}
+                    <div className="rounded-2xl border-2 border-primary bg-lavender/40 p-4 relative overflow-hidden">
+                      <span className="absolute top-3 right-3 rounded-full bg-primary px-2.5 py-0.5 text-[10px] font-bold text-primary-foreground">
+                        Recommended
+                      </span>
+                      <span className="text-xs font-bold uppercase tracking-wider text-violet-ink">
+                        Market Quote (Standard)
+                      </span>
+                      <div className="mt-1 flex items-baseline gap-1">
+                        <span className="text-3xl font-extrabold text-violet-ink">
+                          {currSymbol}
+                          {rates.marketRate.toLocaleString(numberLocale)}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-[11px] text-muted-foreground">
+                        Fair market standard for inbound single-deal collaborations.
+                      </p>
+                    </div>
+
+                    {/* Floor Rate & Premium Rate Grid */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="rounded-2xl border border-border bg-pale/30 p-3.5">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">
+                          Floor Rate (80%)
+                        </span>
+                        <span className="text-lg font-bold text-foreground">
+                          {currSymbol}
+                          {rates.floorRate.toLocaleString(numberLocale)}
+                        </span>
+                        <p className="mt-0.5 text-[10px] text-muted-foreground">
+                          For multi-video bundles or long-term retainers.
+                        </p>
+                      </div>
+
+                      <div className="rounded-2xl border border-border bg-pale/30 p-3.5">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">
+                          Premium (130%)
+                        </span>
+                        <span className="text-lg font-bold text-foreground">
+                          {currSymbol}
+                          {rates.premiumRate.toLocaleString(numberLocale)}
+                        </span>
+                        <p className="mt-0.5 text-[10px] text-muted-foreground">
+                          For rush delivery (&lt;7 days) or Q4 peak season.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Itemized Deliverables Cost */}
+                  <div className="border-t border-border/80 pt-4 space-y-2 text-xs">
+                    <div className="flex justify-between text-muted-foreground">
+                      <span>Base Deliverables Total</span>
+                      <span className="font-mono font-bold text-foreground">
+                        {currSymbol}
+                        {rates.deliverablesSubtotal.toLocaleString(numberLocale)}
+                      </span>
+                    </div>
+                    {rates.addOnsValue > 0 && (
+                      <div className="flex justify-between text-muted-foreground">
+                        <span>Add-ons & Rights Premium</span>
+                        <span className="font-mono font-bold text-primary">
+                          +{currSymbol}
+                          {rates.addOnsValue.toLocaleString(numberLocale)}
+                        </span>
+                      </div>
                     )}
+                  </div>
+                </div>
+
+                {/* Ready-to-Send Pitch Proposal Box */}
+                <div className="rounded-3xl border border-border bg-card p-6 shadow-sm space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                      <FileText className="h-3.5 w-3.5 text-primary" />
+                      Ready-to-Send Pitch Quote
+                    </span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={copyPitch}
+                      className="h-7 px-2.5 text-xs text-primary hover:text-primary"
+                    >
+                      {copiedPitch ? (
+                        <>
+                          <Check className="mr-1 h-3 w-3 text-success" />
+                          Copied
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="mr-1 h-3 w-3" />
+                          Copy Quote
+                        </>
+                      )}
+                    </Button>
+                  </div>
+
+                  <div className="rounded-2xl border border-border bg-pale/30 p-3.5 font-mono text-[11px] leading-relaxed max-h-48 overflow-y-auto whitespace-pre-wrap text-foreground/90">
+                    {pitchProposal}
+                  </div>
+                </div>
+
+                {/* Negotiation Strategies Card */}
+                <div className="rounded-3xl border border-border bg-card p-6 shadow-sm space-y-3">
+                  <span className="text-xs font-bold uppercase tracking-wider text-violet-ink flex items-center gap-1.5">
+                    <Sparkles className="h-3.5 w-3.5 text-primary" />
+                    Tactical Pitching Tips
+                  </span>
+                  <ul className="space-y-2 text-xs text-muted-foreground">
+                    <li className="flex items-start gap-2">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-success flex-none mt-0.5" />
+                      <span>
+                        <strong>Never pitch a single flat number:</strong> Always give brands 2 or 3
+                        package choices so they negotiate deliverables, not your rates.
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-success flex-none mt-0.5" />
+                      <span>
+                        <strong>Charge for paid ad rights:</strong> If a brand wants to run Spark
+                        Ads or whitelisting on your video, that is an automatic +25% to +50% value
+                        add.
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-success flex-none mt-0.5" />
+                      <span>
+                        <strong>Share live analytics:</strong> Ditch static PDF media kits that go
+                        stale. A live verified link proves your actual retention and CTR.
+                      </span>
+                    </li>
+                  </ul>
+                </div>
+
+                {/* Persistent Conversion CTA */}
+                <div className="rounded-3xl border border-lavender bg-pale/70 p-6 text-left space-y-3">
+                  <div className="flex items-center gap-2 text-xs font-bold text-violet-ink">
+                    <ShieldCheck className="h-4 w-4 text-primary" />
+                    Publish your live, auto-updating Media Kit
+                  </div>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    QRslice automatically compiles your 30-day verified views, click-through rates,
+                    and audience metrics into a branded media kit you can share with brands.
+                  </p>
+                  <Button
+                    asChild
+                    className="w-full rounded-2xl py-5 font-semibold shadow-md shadow-primary/20"
+                  >
+                    <Link to="/sign-up">
+                      Create Your Live Media Kit Free
+                      <ArrowRight className="ml-2 h-4 w-4" />
+                    </Link>
                   </Button>
                 </div>
-
-                <div className="rounded-2xl border border-border bg-pale/30 p-3.5 font-mono text-[11px] leading-relaxed max-h-48 overflow-y-auto whitespace-pre-wrap text-foreground/90">
-                  {pitchProposal}
-                </div>
-              </div>
-
-              {/* Negotiation Strategies Card */}
-              <div className="rounded-3xl border border-border bg-card p-6 shadow-sm space-y-3">
-                <span className="text-xs font-bold uppercase tracking-wider text-violet-ink flex items-center gap-1.5">
-                  <Sparkles className="h-3.5 w-3.5 text-primary" />
-                  Tactical Pitching Tips
-                </span>
-                <ul className="space-y-2 text-xs text-muted-foreground">
-                  <li className="flex items-start gap-2">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-success flex-none mt-0.5" />
-                    <span>
-                      <strong>Never pitch a single flat number:</strong> Always give brands 2 or 3
-                      package choices so they negotiate deliverables, not your rates.
-                    </span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-success flex-none mt-0.5" />
-                    <span>
-                      <strong>Charge for paid ad rights:</strong> If a brand wants to run Spark Ads
-                      or whitelisting on your video, that is an automatic +25% to +50% value add.
-                    </span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-success flex-none mt-0.5" />
-                    <span>
-                      <strong>Share live analytics:</strong> Ditch static PDF media kits that go
-                      stale. A live verified link proves your actual retention and CTR.
-                    </span>
-                  </li>
-                </ul>
-              </div>
-
-              {/* Persistent Conversion CTA */}
-              <div className="rounded-3xl border border-lavender bg-pale/70 p-6 text-left space-y-3">
-                <div className="flex items-center gap-2 text-xs font-bold text-violet-ink">
-                  <ShieldCheck className="h-4 w-4 text-primary" />
-                  Publish your live, auto-updating Media Kit
-                </div>
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  QRslice automatically compiles your 30-day verified views, click-through rates,
-                  and audience metrics into a branded media kit you can share with brands.
-                </p>
-                <Button
-                  asChild
-                  className="w-full rounded-2xl py-5 font-semibold shadow-md shadow-primary/20"
-                >
-                  <Link to="/sign-up">
-                    Create Your Live Media Kit Free
-                    <ArrowRight className="ml-2 h-4 w-4" />
-                  </Link>
-                </Button>
               </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* Related Free Tools */}
-      <section className="pb-16">
-        <div className="container-app max-w-6xl">
-          <RelatedTools currentToolId="rate-calculator" />
-        </div>
-      </section>
+        {/* Related Free Tools */}
+        <section className="pb-16">
+          <div className="container-app max-w-6xl">
+            <RelatedTools currentToolId="rate-calculator" />
+          </div>
+        </section>
+      </main>
 
       <MarketingFooter />
     </div>

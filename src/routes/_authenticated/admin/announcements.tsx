@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { AnnouncementsView } from "@/components/admin/AdminViews";
+import { AnnouncementsView } from "@/components/admin/AnnouncementsView";
 import { adminQuery } from "@/lib/admin";
 import { panelHead } from "@/lib/metadata";
 import { FriendlyError } from "@/components/NotFoundPage";

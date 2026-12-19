@@ -1,12 +1,13 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { resolveDynamicQr } from "@/lib/qr.functions";
+import { isSafeUrl } from "@/lib/validation";
 import { QrFallbackView } from "@/routes/r/$code";
 
 export const Route = createFileRoute("/s/$code")({
   loader: async ({ params }) => {
     const code = params.code;
     const res = await resolveDynamicQr({ data: { code } });
-    if (res?.found && res.isActive && res.destinationUrl) {
+    if (res?.found && res.isActive && res.destinationUrl && isSafeUrl(res.destinationUrl)) {
       throw redirect({
         href: res.destinationUrl.trim(),
         statusCode: 302,
@@ -30,7 +31,7 @@ export const Route = createFileRoute("/s/$code")({
 
 function ShortLinkPage() {
   const { qr, code } = Route.useLoaderData();
-  return <QrFallbackView qr={qr} code={code} />;
+  return <QrFallbackView qr={qr} code={code} routePrefix="s" />;
 }
 
 export default ShortLinkPage;

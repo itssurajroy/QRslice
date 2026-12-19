@@ -5,7 +5,7 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -62,14 +62,14 @@
 
 :root {
   --radius: 0.75rem;
-  /* Brand palette */
-  --violet-ink: oklch(0.283 0.141 291.1); /* #2E1065 */
-  --primary: oklch(0.541 0.247 293); /* #7C3AED */
-  --primary-deep: oklch(0.491 0.241 292.6); /* #6D28D9 */
-  --lavender: oklch(0.943 0.029 294.6); /* #EDE9FE */
-  --pale: oklch(0.969 0.016 293.8); /* #F6F3FF */
-  --ink: oklch(0.205 0.005 106); /* #171714 */
-  --success: oklch(0.627 0.17 149.2); /* #16A34A */
+  /* Brand palette (from QRslice media kit) */
+  --violet-ink: #17142b; /* Dark Indigo */
+  --primary: #5738f5; /* Primary Electric Purple */
+  --primary-deep: #4328d9; /* Deep Purple */
+  --lavender: #eeeafe; /* Lavender */
+  --pale: #f7f5ff;
+  --ink: #17142b;
+  --success: oklch(0.55 0.17 149.2); /* #15803D - AA contrast */
 
   --background: oklch(1 0 0);
   --foreground: var(--ink);
@@ -81,7 +81,7 @@
   --secondary: var(--lavender);
   --secondary-foreground: var(--violet-ink);
   --muted: var(--pale);
-  --muted-foreground: oklch(0.551 0.023 264.4); /* #6B7280 */
+  --muted-foreground: #52525b; /* Zinc-600 — WCAG AA >7:1 on white */
   --accent: var(--lavender);
   --accent-foreground: var(--violet-ink);
   --destructive: oklch(0.577 0.215 27.3); /* #DC2626 */
@@ -196,11 +196,18 @@
   }
   html {
     font-family: var(--font-sans);
+    font-size: 16px;
+    scroll-behavior: smooth;
   }
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
     -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
   }
   h1 {
     font-size: 2rem;
@@ -248,11 +255,27 @@
 }
 @utility card-hover {
   transition:
-    box-shadow 200ms ease,
-    border-color 200ms ease;
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms ease;
   &:hover {
-    box-shadow: 0 8px 24px -12px color-mix(in oklab, var(--violet-ink) 22%, transparent);
+    transform: translateY(-2px);
+    box-shadow: 0 12px 28px -12px color-mix(in oklab, var(--violet-ink) 20%, transparent);
   }
+}
+@utility bg-grid-architectural {
+  background-image:
+    linear-gradient(
+      to right,
+      color-mix(in oklab, var(--violet-ink) 5%, transparent) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      to bottom,
+      color-mix(in oklab, var(--violet-ink) 5%, transparent) 1px,
+      transparent 1px
+    );
+  background-size: 36px 36px;
 }
 @utility section-y {
   padding-block: 4rem;
@@ -267,6 +290,23 @@
   font-weight: 600;
 }
 
+.animate-float-subtle {
+  animation: float-subtle 4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 @keyframes shimmer {
   0% {
     transform: translateX(-100%);
@@ -277,7 +317,8 @@
 }
 
 @keyframes soundwave {
-  0%, 100% {
+  0%,
+  100% {
     height: 4px;
   }
   50% {
@@ -286,7 +327,8 @@
 }
 
 @keyframes float-subtle {
-  0%, 100% {
+  0%,
+  100% {
     transform: translateY(0);
   }
   50% {
@@ -295,7 +337,8 @@
 }
 
 @keyframes pulse-subtle {
-  0%, 100% {
+  0%,
+  100% {
     opacity: 1;
     transform: scale(1);
   }

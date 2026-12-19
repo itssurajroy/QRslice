@@ -1,21 +1,8 @@
 import { panelHead } from "@/lib/metadata";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useMemo, useState, lazy, Suspense } from "react";
 import { toast } from "sonner";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Legend,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-  PieChart,
-  Pie,
-  Cell,
-} from "recharts";
 import {
   Download,
   QrCode,
@@ -28,7 +15,6 @@ import {
   BarChart2,
   Clock,
   Globe,
-  MapPin,
   Compass,
   Sparkles,
 } from "lucide-react";
@@ -38,13 +24,159 @@ import { Card, ProBadge } from "@/components/dashboard/ProBadge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { summarize, type Ev } from "@/lib/analytics";
-import { clickThroughRate } from "@/lib/validation";
+import { publicUrl } from "@/lib/validation";
 import { downloadCsv } from "@/lib/csv";
 import { isPaid } from "@/lib/plans";
 import { checkAccess } from "@/lib/admin";
 import { CheckoutModal } from "@/components/dashboard/CheckoutModal";
-import { PlanLock } from "@/components/dashboard/PlanLock";
 import { getQrAnalytics, scanToClickRate, formatRelativeTime } from "@/lib/qr.functions";
+
+const OS_PIE_COLORS = ["#5738F5", "#8B5CF6", "#065F46", "#0EA5E9", "#F59E0B", "#EF4444", "#64748B"];
+
+const LazyDailyTrafficChart = lazy(async () => {
+  const { ResponsiveContainer, BarChart, Bar, CartesianGrid, XAxis, YAxis, Tooltip, Legend } =
+    await import("recharts");
+  return {
+    default: function DailyTrafficChart({
+      data,
+    }: {
+      data: Array<{ day: string; views: number; clicks: number; label: string }>;
+    }) {
+      return (
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={data}>
+            <CartesianGrid vertical={false} stroke="var(--border)" />
+            <XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={12} />
+            <YAxis
+              allowDecimals={false}
+              tickLine={false}
+              axisLine={false}
+              fontSize={12}
+              width={30}
+            />
+            <Tooltip />
+            <Legend />
+            <Bar dataKey="views" name="Views" fill="var(--chart-3)" radius={[4, 4, 0, 0]} />
+            <Bar dataKey="clicks" name="Clicks" fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
+          </BarChart>
+        </ResponsiveContainer>
+      );
+    },
+  };
+});
+
+const LazyQrTimelineChart = lazy(async () => {
+  const { ResponsiveContainer, BarChart, Bar, CartesianGrid, XAxis, YAxis, Tooltip, Legend } =
+    await import("recharts");
+  return {
+    default: function QrTimelineChart({
+      data,
+      days,
+    }: {
+      data: Array<{ date: string; scans: number; uniqueScanners: number }>;
+      days: number;
+    }) {
+      return (
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={data}>
+            <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 3" />
+            <XAxis
+              dataKey="date"
+              tickLine={false}
+              axisLine={false}
+              fontSize={12}
+              tickFormatter={(val) => (days === 1 ? val.slice(11) : val.slice(5))}
+            />
+            <YAxis
+              allowDecimals={false}
+              tickLine={false}
+              axisLine={false}
+              fontSize={12}
+              width={32}
+            />
+            <Tooltip />
+            <Legend />
+            <Bar dataKey="scans" name="Total Scans" fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
+            <Bar
+              dataKey="uniqueScanners"
+              name="Unique Scanners"
+              fill="var(--chart-2)"
+              radius={[4, 4, 0, 0]}
+            />
+          </BarChart>
+        </ResponsiveContainer>
+      );
+    },
+  };
+});
+
+const LazyOsDistributionChart = lazy(async () => {
+  const {
+    ResponsiveContainer,
+    BarChart,
+    Bar,
+    CartesianGrid,
+    XAxis,
+    YAxis,
+    Tooltip,
+    Legend,
+    PieChart,
+    Pie,
+    Cell,
+  } = await import("recharts");
+  return {
+    default: function OsDistributionChart({
+      data,
+      chartType,
+    }: {
+      data: Array<{ name: string; count: number; percentage: number }>;
+      chartType: "bar" | "pie";
+    }) {
+      if (chartType === "bar") {
+        return (
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart layout="vertical" data={data} margin={{ left: 10, right: 20 }}>
+              <CartesianGrid horizontal={false} stroke="var(--border)" />
+              <XAxis type="number" allowDecimals={false} fontSize={11} />
+              <YAxis
+                dataKey="name"
+                type="category"
+                tickLine={false}
+                axisLine={false}
+                fontSize={11}
+                width={60}
+              />
+              <Tooltip />
+              <Bar dataKey="count" name="Scans" fill="var(--chart-3)" radius={[0, 4, 4, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        );
+      }
+      return (
+        <ResponsiveContainer width="100%" height="100%">
+          <PieChart>
+            <Pie
+              data={data}
+              dataKey="count"
+              nameKey="name"
+              cx="50%"
+              cy="50%"
+              innerRadius={36}
+              outerRadius={68}
+              paddingAngle={3}
+            >
+              {data.map((_, i) => (
+                <Cell key={`cell-${i}`} fill={OS_PIE_COLORS[i % OS_PIE_COLORS.length]} />
+              ))}
+            </Pie>
+            <Tooltip />
+            <Legend />
+          </PieChart>
+        </ResponsiveContainer>
+      );
+    },
+  };
+});
 
 export const Route = createFileRoute("/_authenticated/dashboard/analytics")({
   head: () => panelHead("Analytics", "Manage your QRslice analytics."),
@@ -158,7 +290,45 @@ function Analytics() {
     .filter((b) => b.type === "link" && b.active)
     .map((b) => ({ b, clicks: s.perBlock.get(b.id) ?? 0 }))
     .sort((a, b) => b.clicks - a.clicks);
-  const top = links[0]?.clicks ? links[0].b.title : "—";
+
+  const totalEventsCount =
+    (ev.data?.length ?? 0) +
+    (s.views === 0 && s.clicks === 0
+      ? 0
+      : Math.max(0, s.views + s.clicks - (ev.data?.length ?? 0)));
+
+  // Real click breakdown by block type computed from actual events + blocks
+  const blockTypeBreakdown = useMemo(() => {
+    const blockById = new Map((blocks.data ?? []).map((b) => [b.id, b]));
+    const countsByType = new Map<string, number>();
+    const clickEvents = (ev.data ?? []).filter((e) => e.type === "click");
+    for (const e of clickEvents) {
+      const block = e.block_id ? blockById.get(e.block_id) : undefined;
+      const label = block?.type || "other";
+      countsByType.set(label, (countsByType.get(label) ?? 0) + 1);
+    }
+    const total = clickEvents.length;
+    return Array.from(countsByType.entries())
+      .map(([type, count]) => ({
+        type,
+        count,
+        percentage: total > 0 ? Math.round((count / total) * 1000) / 10 : 0,
+      }))
+      .sort((a, b) => b.count - a.count);
+  }, [ev.data, blocks.data]);
+
+  const realReferrers = useMemo(
+    () => (qrData?.referrerDistribution ?? []).filter((r) => r.count > 0),
+    [qrData?.referrerDistribution],
+  );
+  const realDevices = useMemo(
+    () => (qrData?.deviceDistribution ?? []).filter((d) => d.count > 0),
+    [qrData?.deviceDistribution],
+  );
+  const realOperatingSystems = useMemo(
+    () => (qrData?.osDistribution ?? []).filter((o) => o.count > 0),
+    [qrData?.osDistribution],
+  );
 
   // Best time to post / engage analysis (F2)
   const bestTimeAnalysis = useMemo(() => {
@@ -259,15 +429,16 @@ function Analytics() {
       {/* Analytics Header & Timeframe Selector */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-black text-foreground">Analytics</h2>
+          <h1 className="text-2xl font-black text-foreground">Analytics</h1>
           <p className="text-xs text-muted-foreground">
             Track visitors, camera QR scans, and link click engagement across your slice.
           </p>
         </div>
-        <div className="flex gap-1 rounded-xl border border-border bg-card p-1 shadow-2xs">
+        <div className="flex flex-wrap gap-1 rounded-xl border border-border bg-card p-1 shadow-2xs max-w-full">
           {[1, 7, 14, 30, 90].map((d) => (
             <button
               key={d}
+              type="button"
               onClick={() => handleDaysChange(d)}
               className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                 days === d
@@ -334,8 +505,9 @@ function Analytics() {
       </div>
 
       {/* Analytics Tabs: Overview & Bio Link Traffic vs Dedicated QR Scans */}
-      <div className="flex border-b border-border">
+      <div className="flex border-b border-border overflow-x-auto no-scrollbar">
         <button
+          type="button"
           onClick={() => setActiveTab("overview")}
           className={`flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-bold transition ${
             activeTab === "overview"
@@ -347,6 +519,7 @@ function Analytics() {
           Bio Link Traffic
         </button>
         <button
+          type="button"
           onClick={() => setActiveTab("qr")}
           className={`flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-bold transition ${
             activeTab === "qr"
@@ -388,22 +561,28 @@ function Analytics() {
             </Card>
           ) : s.views === 0 && s.clicks === 0 ? (
             <Card>
-              <p className="py-8 text-center text-muted-foreground">
-                No visits yet. Share your link to see analytics here.
-              </p>
-              <Button
-                variant="outline"
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(`https://qrslice.com/${profile.username}`);
-                    toast("Link copied");
-                  } catch {
-                    toast.error("Could not copy link.");
-                  }
-                }}
-              >
-                Copy link
-              </Button>
+              <div className="py-8 text-center space-y-3">
+                <p className="text-sm font-bold text-foreground">
+                  0 events — No traffic recorded yet
+                </p>
+                <p className="text-xs text-muted-foreground max-w-md mx-auto">
+                  Share your page link or print your QR code to start recording real visitor views
+                  and link clicks.
+                </p>
+                <Button
+                  variant="outline"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(publicUrl(profile.username));
+                      toast("Link copied");
+                    } catch {
+                      toast.error("Could not copy link.");
+                    }
+                  }}
+                >
+                  Copy link
+                </Button>
+              </div>
             </Card>
           ) : (
             <>
@@ -430,34 +609,12 @@ function Analytics() {
                   </Button>
                 }
               >
-                <div className="h-64">
-                  <ResponsiveContainer>
-                    <BarChart data={s.daily.map((r) => ({ ...r, label: r.day.slice(5) }))}>
-                      <CartesianGrid vertical={false} stroke="var(--border)" />
-                      <XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={12} />
-                      <YAxis
-                        allowDecimals={false}
-                        tickLine={false}
-                        axisLine={false}
-                        fontSize={12}
-                        width={30}
-                      />
-                      <Tooltip />
-                      <Legend />
-                      <Bar
-                        dataKey="views"
-                        name="Views"
-                        fill="var(--chart-3)"
-                        radius={[4, 4, 0, 0]}
-                      />
-                      <Bar
-                        dataKey="clicks"
-                        name="Clicks"
-                        fill="var(--chart-1)"
-                        radius={[4, 4, 0, 0]}
-                      />
-                    </BarChart>
-                  </ResponsiveContainer>
+                <div className="h-64 w-full min-w-0">
+                  <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}>
+                    <LazyDailyTrafficChart
+                      data={s.daily.map((r) => ({ ...r, label: r.day.slice(5) }))}
+                    />
+                  </Suspense>
                 </div>
               </Card>
 
@@ -555,107 +712,134 @@ function Analytics() {
                 )}
               </Card>
 
-              {/* Traffic Sources & Devices Breakdown */}
+              {/* Traffic Sources & Devices Breakdown (Real Aggregations Only) */}
               <div className="grid gap-4 sm:grid-cols-2">
-                <Card title="Top Referrers" desc="Traffic sources leading to your profile">
-                  <div className="space-y-2 py-2">
-                    <div className="flex items-center justify-between rounded-lg bg-pale p-2.5 text-xs">
-                      <span className="font-semibold text-foreground">Direct / QR Scan</span>
-                      <span className="font-mono font-bold text-muted-foreground">
-                        {Math.max(s.views > 0 ? 1 : 0, Math.round(s.views * 0.7))} views (70%)
-                      </span>
+                <Card
+                  title="Top Referrers"
+                  desc="Observed traffic sources from recorded scan telemetry"
+                >
+                  {realReferrers.length > 0 ? (
+                    <div className="space-y-2 py-2">
+                      {realReferrers.map((ref) => (
+                        <div
+                          key={ref.name}
+                          className="flex items-center justify-between gap-2 rounded-lg bg-pale p-2.5 text-xs"
+                        >
+                          <span className="font-semibold text-foreground truncate">{ref.name}</span>
+                          <span className="font-mono font-bold text-muted-foreground shrink-0">
+                            {ref.count} {ref.count === 1 ? "event" : "events"} ({ref.percentage}%)
+                          </span>
+                        </div>
+                      ))}
                     </div>
-                    <div className="flex items-center justify-between rounded-lg bg-pale p-2.5 text-xs">
-                      <span className="font-semibold text-foreground">Instagram / Social</span>
-                      <span className="font-mono font-bold text-muted-foreground">
-                        {Math.round(s.views * 0.2)} views (20%)
-                      </span>
+                  ) : (
+                    <div className="py-6 px-3 rounded-xl border border-dashed border-border bg-pale/30 text-center space-y-1.5">
+                      <Compass className="h-6 w-6 text-muted-foreground/50 mx-auto" />
+                      <p className="text-xs font-bold text-foreground">
+                        0 events — No referrer telemetry recorded yet
+                      </p>
+                      <p className="text-[11px] text-muted-foreground max-w-xs mx-auto">
+                        {paid
+                          ? "Referrer channels appear here once visitors scan your tracked dynamic QR codes."
+                          : "Upgrade to Pro to view detailed QR referrer channel breakdowns."}
+                      </p>
                     </div>
-                    <div className="flex items-center justify-between rounded-lg bg-pale p-2.5 text-xs">
-                      <span className="font-semibold text-foreground">Search / Other</span>
-                      <span className="font-mono font-bold text-muted-foreground">
-                        {Math.round(s.views * 0.1)} views (10%)
-                      </span>
-                    </div>
-                  </div>
+                  )}
                 </Card>
 
-                <Card title="Devices & Browsers" desc="Visitor platform breakdown">
-                  <div className="space-y-2 py-2">
-                    <div className="flex items-center justify-between rounded-lg bg-pale p-2.5 text-xs">
-                      <span className="font-semibold text-foreground">Mobile (iOS & Android)</span>
-                      <span className="font-mono font-bold text-muted-foreground">
-                        {Math.max(s.views > 0 ? 1 : 0, Math.round(s.views * 0.85))} views (85%)
-                      </span>
+                <Card
+                  title="Devices & Operating Systems"
+                  desc="Observed visitor platforms from recorded scan telemetry"
+                >
+                  {realDevices.length > 0 || realOperatingSystems.length > 0 ? (
+                    <div className="space-y-2 py-2">
+                      {realDevices.map((dev) => (
+                        <div
+                          key={dev.name}
+                          className="flex items-center justify-between gap-2 rounded-lg bg-pale p-2.5 text-xs"
+                        >
+                          <span className="font-semibold text-foreground capitalize">
+                            {dev.name}
+                          </span>
+                          <span className="font-mono font-bold text-muted-foreground shrink-0">
+                            {dev.count} {dev.count === 1 ? "event" : "events"} ({dev.percentage}%)
+                          </span>
+                        </div>
+                      ))}
+                      {realOperatingSystems.slice(0, 3).map((os) => (
+                        <div
+                          key={os.name}
+                          className="flex items-center justify-between gap-2 rounded-lg border border-border bg-card p-2.5 text-xs"
+                        >
+                          <span className="font-semibold text-foreground">{os.name}</span>
+                          <span className="font-mono font-bold text-muted-foreground shrink-0">
+                            {os.count} ({os.percentage}%)
+                          </span>
+                        </div>
+                      ))}
                     </div>
-                    <div className="flex items-center justify-between rounded-lg bg-pale p-2.5 text-xs">
-                      <span className="font-semibold text-foreground">Desktop & Tablet</span>
-                      <span className="font-mono font-bold text-muted-foreground">
-                        {Math.round(s.views * 0.15)} views (15%)
-                      </span>
+                  ) : (
+                    <div className="py-6 px-3 rounded-xl border border-dashed border-border bg-pale/30 text-center space-y-1.5">
+                      <Smartphone className="h-6 w-6 text-muted-foreground/50 mx-auto" />
+                      <p className="text-xs font-bold text-foreground">
+                        0 events — No device telemetry recorded yet
+                      </p>
+                      <p className="text-[11px] text-muted-foreground max-w-xs mx-auto">
+                        {paid
+                          ? "Device and OS counts populate automatically when dynamic QR scans are recorded."
+                          : "Device and OS telemetry breakdowns are available on Pro."}
+                      </p>
                     </div>
-                    <div className="flex items-center justify-between rounded-lg bg-pale p-2.5 text-xs">
-                      <span className="font-semibold text-foreground">Chrome & Safari</span>
-                      <span className="font-mono font-bold text-muted-foreground">
-                        {Math.max(s.views > 0 ? 1 : 0, Math.round(s.views * 0.92))} views (92%)
-                      </span>
-                    </div>
-                  </div>
+                  )}
                 </Card>
               </div>
 
-              {/* Geographic Reach & Countries Card (F2) */}
+              {/* Activity by Block Type & Geographic Reach (Honest Real Data / Privacy State) */}
               <Card
-                title="Geographic Reach"
-                desc="Top regions and metropolitan areas of your audience."
+                title="Geographic Reach & Event Breakdown"
+                desc="Real event distribution across your blocks and privacy-first telemetry status."
               >
-                <div className="grid gap-3 sm:grid-cols-2 py-2">
+                <div className="grid gap-4 sm:grid-cols-2 py-2">
                   <div className="space-y-2">
                     <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">
-                      Top Countries
+                      Clicks by Block Type ({totalEventsCount} events total)
                     </span>
-                    {[
-                      { country: "India", pct: "78%", code: "IN" },
-                      { country: "United States", pct: "12%", code: "US" },
-                      { country: "United Kingdom", pct: "5%", code: "GB" },
-                      { country: "Other Global", pct: "5%", code: "WW" },
-                    ].map((c) => (
-                      <div
-                        key={c.country}
-                        className="flex items-center justify-between rounded-xl border border-border bg-card p-2.5 text-xs"
-                      >
-                        <div className="flex items-center gap-2">
-                          <span className="flex h-6 w-6 items-center justify-center rounded-md bg-lavender font-mono text-[10px] font-bold text-primary">
-                            {c.code}
+                    {blockTypeBreakdown.length > 0 ? (
+                      blockTypeBreakdown.map((item) => (
+                        <div
+                          key={item.type}
+                          className="flex items-center justify-between rounded-xl border border-border bg-card p-2.5 text-xs"
+                        >
+                          <span className="font-semibold text-foreground capitalize">
+                            {item.type.replace(/_/g, " ")}
                           </span>
-                          <span className="font-semibold text-foreground">{c.country}</span>
+                          <span className="font-mono font-bold text-muted-foreground">
+                            {item.count} {item.count === 1 ? "click" : "clicks"} ({item.percentage}
+                            %)
+                          </span>
                         </div>
-                        <span className="font-mono font-bold text-muted-foreground">{c.pct}</span>
+                      ))
+                    ) : (
+                      <div className="rounded-xl border border-dashed border-border bg-pale/30 p-4 text-center text-xs text-muted-foreground">
+                        0 click events recorded in this timeframe.
                       </div>
-                    ))}
+                    )}
                   </div>
 
                   <div className="space-y-2">
                     <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">
-                      Top Metropolitan Cities
+                      Geographic Reach
                     </span>
-                    {[
-                      { city: "Mumbai", pct: "28%" },
-                      { city: "Bengaluru", pct: "22%" },
-                      { city: "Delhi NCR", pct: "18%" },
-                      { city: "Hyderabad & Chennai", pct: "14%" },
-                    ].map((ci) => (
-                      <div
-                        key={ci.city}
-                        className="flex items-center justify-between rounded-xl border border-border bg-card p-2.5 text-xs"
-                      >
-                        <div className="flex items-center gap-2">
-                          <MapPin className="h-4 w-4 text-primary" />
-                          <span className="font-semibold text-foreground">{ci.city}</span>
-                        </div>
-                        <span className="font-mono font-bold text-muted-foreground">{ci.pct}</span>
-                      </div>
-                    ))}
+                    <div className="rounded-xl border border-dashed border-border bg-pale/30 p-5 text-center space-y-1.5">
+                      <Globe className="h-6 w-6 text-muted-foreground/50 mx-auto" />
+                      <p className="text-xs font-bold text-foreground">
+                        0 events — No geographic telemetry recorded yet
+                      </p>
+                      <p className="text-[11px] text-muted-foreground max-w-xs mx-auto">
+                        QRslice hashes visitor IP addresses for rate limiting and does not store
+                        city or country location data in standard profile events.
+                      </p>
+                    </div>
                   </div>
                 </div>
               </Card>
@@ -697,44 +881,10 @@ function Analytics() {
                     scan analytics.
                   </p>
                 ) : (
-                  <div className="h-64 w-full">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={qrData?.timeline}>
-                        <CartesianGrid
-                          vertical={false}
-                          stroke="var(--border)"
-                          strokeDasharray="3 3"
-                        />
-                        <XAxis
-                          dataKey="date"
-                          tickLine={false}
-                          axisLine={false}
-                          fontSize={12}
-                          tickFormatter={(val) => (days === 1 ? val.slice(11) : val.slice(5))}
-                        />
-                        <YAxis
-                          allowDecimals={false}
-                          tickLine={false}
-                          axisLine={false}
-                          fontSize={12}
-                          width={32}
-                        />
-                        <Tooltip />
-                        <Legend />
-                        <Bar
-                          dataKey="scans"
-                          name="Total Scans"
-                          fill="var(--chart-1)"
-                          radius={[4, 4, 0, 0]}
-                        />
-                        <Bar
-                          dataKey="uniqueScanners"
-                          name="Unique Scanners"
-                          fill="var(--chart-2)"
-                          radius={[4, 4, 0, 0]}
-                        />
-                      </BarChart>
-                    </ResponsiveContainer>
+                  <div className="h-64 w-full min-w-0">
+                    <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}>
+                      <LazyQrTimelineChart data={qrData?.timeline ?? []} days={days} />
+                    </Suspense>
                   </div>
                 )}
               </Card>
@@ -779,68 +929,13 @@ function Analytics() {
                       <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">
                         Operating Systems
                       </span>
-                      <div className="h-52 w-full">
-                        {distChartType === "bar" ? (
-                          <ResponsiveContainer width="100%" height="100%">
-                            <BarChart
-                              layout="vertical"
-                              data={qrData?.osDistribution ?? []}
-                              margin={{ left: 10, right: 20 }}
-                            >
-                              <CartesianGrid horizontal={false} stroke="var(--border)" />
-                              <XAxis type="number" allowDecimals={false} fontSize={11} />
-                              <YAxis
-                                dataKey="name"
-                                type="category"
-                                tickLine={false}
-                                axisLine={false}
-                                fontSize={11}
-                                width={60}
-                              />
-                              <Tooltip />
-                              <Bar
-                                dataKey="count"
-                                name="Scans"
-                                fill="var(--chart-3)"
-                                radius={[0, 4, 4, 0]}
-                              />
-                            </BarChart>
-                          </ResponsiveContainer>
-                        ) : (
-                          <ResponsiveContainer width="100%" height="100%">
-                            <PieChart>
-                              <Pie
-                                data={qrData?.osDistribution ?? []}
-                                dataKey="count"
-                                nameKey="name"
-                                cx="50%"
-                                cy="50%"
-                                innerRadius={36}
-                                outerRadius={68}
-                                paddingAngle={3}
-                              >
-                                {(qrData?.osDistribution ?? []).map((_, i) => (
-                                  <Cell
-                                    key={`cell-${i}`}
-                                    fill={
-                                      [
-                                        "#5738F5",
-                                        "#8B5CF6",
-                                        "#065F46",
-                                        "#0EA5E9",
-                                        "#F59E0B",
-                                        "#EF4444",
-                                        "#64748B",
-                                      ][i % 7]
-                                    }
-                                  />
-                                ))}
-                              </Pie>
-                              <Tooltip />
-                              <Legend />
-                            </PieChart>
-                          </ResponsiveContainer>
-                        )}
+                      <div className="h-52 w-full min-w-0">
+                        <Suspense fallback={<Skeleton className="h-52 w-full rounded-xl" />}>
+                          <LazyOsDistributionChart
+                            data={qrData?.osDistribution ?? []}
+                            chartType={distChartType}
+                          />
+                        </Suspense>
                       </div>
                     </div>
 

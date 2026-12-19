@@ -1,12 +1,18 @@
 import { useState } from "react";
+import { createClientOnlyFn } from "@tanstack/react-start";
 import { Loader2, ShieldCheck, CreditCard } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  triggerRazorpayStandardCheckout,
-  type RazorpaySuccessResponse,
-  type RazorpayVerifyResponse,
+import type {
+  RazorpaySuccessResponse,
+  RazorpayVerifyResponse,
+  RazorpayCheckoutOptions,
 } from "@/lib/razorpay.client";
 import { toast } from "sonner";
+
+const runRazorpayCheckout = createClientOnlyFn(async (opts: RazorpayCheckoutOptions) => {
+  const { triggerRazorpayStandardCheckout } = await import("@/lib/razorpay.client");
+  return await triggerRazorpayStandardCheckout(opts);
+});
 
 export interface RazorpayCheckoutButtonProps {
   amountPaise: number; // e.g. 10000 = ₹100
@@ -54,7 +60,7 @@ export function RazorpayCheckoutButton({
 
     setLoading(true);
     try {
-      const result = await triggerRazorpayStandardCheckout({
+      const result = await runRazorpayCheckout({
         amount: amountPaise,
         currency,
         name,

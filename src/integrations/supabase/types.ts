@@ -8,6 +8,33 @@ export type Database = {
   };
   public: {
     Tables: {
+      admin_audit_logs: {
+        Row: {
+          action: string;
+          actor: string;
+          created_at: string;
+          details: string;
+          id: string;
+          target: string;
+        };
+        Insert: {
+          action: string;
+          actor: string;
+          created_at?: string;
+          details: string;
+          id: string;
+          target: string;
+        };
+        Update: {
+          action?: string;
+          actor?: string;
+          created_at?: string;
+          details?: string;
+          id?: string;
+          target?: string;
+        };
+        Relationships: [];
+      };
       block_events: {
         Row: {
           block_id: string | null;
@@ -669,6 +696,140 @@ export type Database = {
           },
         ];
       };
+      platform_settings: {
+        Row: {
+          admin_sessions: Json;
+          announcement_banner: Json;
+          announcements: Json;
+          coupons: Json;
+          draft_plans: Json;
+          failed_signins: Json;
+          id: string;
+          maintenance_mode: boolean;
+          plan_config: Json;
+          signups_allowed: boolean;
+          trial_config: Json;
+          updated_at: string;
+          user_notes: Json;
+        };
+        Insert: {
+          admin_sessions?: Json;
+          announcement_banner?: Json;
+          announcements?: Json;
+          coupons?: Json;
+          draft_plans?: Json;
+          failed_signins?: Json;
+          id?: string;
+          maintenance_mode?: boolean;
+          plan_config?: Json;
+          signups_allowed?: boolean;
+          trial_config?: Json;
+          updated_at?: string;
+          user_notes?: Json;
+        };
+        Update: {
+          admin_sessions?: Json;
+          announcement_banner?: Json;
+          announcements?: Json;
+          coupons?: Json;
+          draft_plans?: Json;
+          failed_signins?: Json;
+          id?: string;
+          maintenance_mode?: boolean;
+          plan_config?: Json;
+          signups_allowed?: boolean;
+          trial_config?: Json;
+          updated_at?: string;
+          user_notes?: Json;
+        };
+        Relationships: [];
+      };
+      poll_votes: {
+        Row: {
+          block_id: string;
+          created_at: string;
+          id: string;
+          option_id: string;
+          profile_id: string;
+          voter_hash: string;
+        };
+        Insert: {
+          block_id: string;
+          created_at?: string;
+          id?: string;
+          option_id: string;
+          profile_id: string;
+          voter_hash: string;
+        };
+        Update: {
+          block_id?: string;
+          created_at?: string;
+          id?: string;
+          option_id?: string;
+          profile_id?: string;
+          voter_hash?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "poll_votes_block_id_fkey";
+            columns: ["block_id"];
+            isOneToOne: false;
+            referencedRelation: "blocks";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "poll_votes_profile_id_fkey";
+            columns: ["profile_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      profile_reports: {
+        Row: {
+          created_at: string;
+          details: string | null;
+          id: string;
+          profile_id: string;
+          reason: string;
+          reporter_email: string;
+          status: "pending" | "resolved" | "dismissed";
+          updated_at: string;
+          username: string;
+        };
+        Insert: {
+          created_at?: string;
+          details?: string | null;
+          id: string;
+          profile_id: string;
+          reason: string;
+          reporter_email: string;
+          status?: "pending" | "resolved" | "dismissed";
+          updated_at?: string;
+          username: string;
+        };
+        Update: {
+          created_at?: string;
+          details?: string | null;
+          id?: string;
+          profile_id?: string;
+          reason?: string;
+          reporter_email?: string;
+          status?: "pending" | "resolved" | "dismissed";
+          updated_at?: string;
+          username?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "profile_reports_profile_id_fkey";
+            columns: ["profile_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       discount_codes: {
         Row: {
           active: boolean;
@@ -868,6 +1029,48 @@ export type Database = {
           },
         ];
       };
+      support_messages: {
+        Row: {
+          category: string;
+          created_at: string;
+          id: string;
+          message: string;
+          name: string | null;
+          replies: Json;
+          status: "open" | "answered" | "closed";
+          subject: string;
+          updated_at: string;
+          user_email: string;
+          user_id: string | null;
+        };
+        Insert: {
+          category?: string;
+          created_at?: string;
+          id: string;
+          message: string;
+          name?: string | null;
+          replies?: Json;
+          status?: "open" | "answered" | "closed";
+          subject: string;
+          updated_at?: string;
+          user_email: string;
+          user_id?: string | null;
+        };
+        Update: {
+          category?: string;
+          created_at?: string;
+          id?: string;
+          message?: string;
+          name?: string | null;
+          replies?: Json;
+          status?: "open" | "answered" | "closed";
+          subject?: string;
+          updated_at?: string;
+          user_email?: string;
+          user_id?: string | null;
+        };
+        Relationships: [];
+      };
       user_roles: {
         Row: {
           id: string;
@@ -888,6 +1091,59 @@ export type Database = {
           user_id?: string;
         };
         Relationships: [];
+      };
+      verification_requests: {
+        Row: {
+          category: string;
+          created_at: string;
+          evidence_url: string | null;
+          id: string;
+          notes: string | null;
+          profile_id: string;
+          requested_badge: "blue" | "gold";
+          reviewed_at: string | null;
+          reviewed_by: string | null;
+          status: "pending" | "approved" | "rejected";
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          category: string;
+          created_at?: string;
+          evidence_url?: string | null;
+          id?: string;
+          notes?: string | null;
+          profile_id: string;
+          requested_badge?: "blue" | "gold";
+          reviewed_at?: string | null;
+          reviewed_by?: string | null;
+          status?: "pending" | "approved" | "rejected";
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          category?: string;
+          created_at?: string;
+          evidence_url?: string | null;
+          id?: string;
+          notes?: string | null;
+          profile_id?: string;
+          requested_badge?: "blue" | "gold";
+          reviewed_at?: string | null;
+          reviewed_by?: string | null;
+          status?: "pending" | "approved" | "rejected";
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "verification_requests_profile_id_fkey";
+            columns: ["profile_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
       };
     };
     Views: {
@@ -941,7 +1197,7 @@ export type Database = {
       username_available: { Args: { _username: string }; Returns: boolean };
     };
     Enums: {
-      app_role: "admin" | "user";
+      app_role: "admin" | "moderator" | "user";
     };
     CompositeTypes: {
       [_ in never]: never;
@@ -1063,7 +1319,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["admin", "user"],
+      app_role: ["admin", "moderator", "user"],
     },
   },
 } as const;

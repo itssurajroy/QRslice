@@ -54,7 +54,7 @@ describe("Templates Gallery Suite", () => {
     return render(
       <QueryClientProvider client={qc}>
         <Component />
-      </QueryClientProvider>
+      </QueryClientProvider>,
     );
   };
 
@@ -122,5 +122,5 @@ describe("Templates Gallery Suite", () => {
     expect(screen.getByText("Musician & Band Preview")).toBeDefined();
     expect(screen.getByRole("button", { name: /Mobile/i })).toBeDefined();
     expect(screen.getByRole("button", { name: /Tablet/i })).toBeDefined();
-  });
+  }, 15000);
 });

@@ -1,55 +1,14 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { validateUsername, PUBLIC_HOST } from "@/lib/validation";
+import { PUBLIC_HOST } from "@/lib/validation";
+import { useUsernameAvailability, type Availability } from "./useUsernameAvailability";
 
-export type Availability = "idle" | "checking" | "available" | "taken" | "invalid";
-
-export function useUsernameAvailability(value: string, current?: string) {
-  const [state, setState] = useState<Availability>("idle");
-  const [msg, setMsg] = useState("");
-  useEffect(() => {
-    if (!value) {
-      setState("idle");
-      setMsg("");
-      return;
-    }
-    const v = validateUsername(value);
-    if (!v.ok) {
-      setState("invalid");
-      setMsg(v.message);
-      return;
-    }
-    if (value === current) {
-      setState("available");
-      setMsg("This is your current username");
-      return;
-    }
-    setState("checking");
-    setMsg("Checking...");
-    const t = setTimeout(async () => {
-      const { data, error } = await supabase.rpc("username_available", { _username: value });
-      if (error) {
-        setState("idle");
-        setMsg("");
-        return;
-      }
-      if (!data) {
-        setState("taken");
-        setMsg("Taken");
-      } else {
-        setState("available");
-        setMsg("Available");
-      }
-    }, 400);
-    return () => clearTimeout(t);
-  }, [value, current]);
-  return { state, msg };
-}
+export type { Availability };
 
 export function AvailabilityText({ state, msg }: { state: Availability; msg: string }) {
   const cls =

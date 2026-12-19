@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MarketingNav, MarketingFooter } from "@/components/landing/MarketingNav";
-import { openCookiePreferences } from "./CookieConsentBanner";
+import { openCookiePreferences } from "./cookie-preferences";
 
 export interface LegalSection {
   id: string;
@@ -105,8 +105,9 @@ export function LegalLayout({
             </div>
 
             {/* Utility actions */}
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               <Button
+                type="button"
                 variant="outline"
                 size="sm"
                 onClick={handleCopyLink}
@@ -125,6 +126,7 @@ export function LegalLayout({
                 )}
               </Button>
               <Button
+                type="button"
                 variant="outline"
                 size="sm"
                 onClick={handlePrint}
@@ -175,6 +177,7 @@ export function LegalLayout({
               Contact & Grievance
             </Link>
             <button
+              type="button"
               onClick={openCookiePreferences}
               className="rounded-lg px-2.5 py-1 text-muted-foreground hover:bg-muted hover:text-foreground transition cursor-pointer"
             >
@@ -185,7 +188,7 @@ export function LegalLayout({
       </div>
 
       {/* Main Content Area */}
-      <main className="container-app py-12 flex-1">
+      <main id="main-content" tabIndex={-1} className="container-app py-12 flex-1">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
           {/* Left Table of Contents (Sticky on desktop) */}
           {sections.length > 0 && (
@@ -224,8 +227,8 @@ export function LegalLayout({
           <div
             className={
               sections.length > 0
-                ? "lg:col-span-8 xl:col-span-9 max-w-4xl space-y-10"
-                : "col-span-12 max-w-4xl mx-auto space-y-10"
+                ? "lg:col-span-8 xl:col-span-9 min-w-0 max-w-4xl space-y-10"
+                : "lg:col-span-12 min-w-0 max-w-4xl mx-auto space-y-10"
             }
           >
             {children}
@@ -258,12 +261,14 @@ export function LegalLayout({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs pt-2">
                 <div className="rounded-xl border border-border bg-background p-3.5 space-y-1">
-                  <p className="font-bold text-ink">Grievance & Privacy Officer</p>
-                  <p className="text-muted-foreground">Aditi Sharma (Head of Trust & Safety)</p>
-                  <p className="text-muted-foreground">QrSlice Technologies Pvt. Ltd.</p>
+                  <p className="font-bold text-ink">Privacy &amp; Support Contact</p>
+                  <p className="text-muted-foreground">QRslice Support Team</p>
                   <p className="text-muted-foreground">
-                    4th Floor, Salarpuria Horizon, 100 Feet Rd, Indiranagar, Bengaluru, KA 560038,
-                    India
+                    Submit privacy, data-erasure, or account inquiries via our{" "}
+                    <Link to="/contact" className="text-primary underline">
+                      contact form
+                    </Link>
+                    .
                   </p>
                 </div>
 
@@ -287,7 +292,7 @@ export function LegalLayout({
                 </div>
               </div>
 
-              <div className="pt-2 text-xs text-muted-foreground flex items-center justify-between">
+              <div className="pt-2 text-xs text-muted-foreground flex flex-wrap items-center justify-between gap-2">
                 <span>Resolution Timeframe: Maximum 15 calendar days</span>
                 <Link
                   to="/contact"

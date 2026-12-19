@@ -1,19 +1,225 @@
 import { createServerFn } from "@tanstack/react-start";
-import crypto from "node:crypto";
-import type { Database } from "@/integrations/supabase/types";
-import type {
-  Product,
-  ProductFile,
-  Order,
-  DownloadToken,
-  PayoutSettings,
-  Payout,
-  DiscountCode,
-} from "@/lib/types";
+import { getRequestHeader } from "@tanstack/react-start/server";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { isPaid } from "@/lib/plans";
+import { isValidUpiId } from "@/lib/validation";
+import type { Order, DiscountCode } from "@/lib/types";
+
+// ============================================================================
+// Pure-JS Web-Compatible SHA-256 / HMAC-SHA256 / Random Helpers
+// (Zero node:crypto imports so Vite client/SSR/Cloudflare Worker bundles stay clean)
+// ============================================================================
+
+const SHA256_K = new Uint32Array([
+  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+]);
+
+function sha256Bytes(data: Uint8Array): Uint8Array {
+  const bitLen = data.length * 8;
+  const paddedLen = Math.ceil((data.length + 9) / 64) * 64;
+  const padded = new Uint8Array(paddedLen);
+  padded.set(data);
+  padded[data.length] = 0x80;
+  const view = new DataView(padded.buffer);
+  view.setUint32(paddedLen - 8, Math.floor(bitLen / 0x100000000), false);
+  view.setUint32(paddedLen - 4, bitLen >>> 0, false);
+
+  let h0 = 0x6a09e667;
+  let h1 = 0xbb67ae85;
+  let h2 = 0x3c6ef372;
+  let h3 = 0xa54ff53a;
+  let h4 = 0x510e527f;
+  let h5 = 0x9b05688c;
+  let h6 = 0x1f83d9ab;
+  let h7 = 0x5be0cd19;
+  const w = new Uint32Array(64);
+
+  for (let offset = 0; offset < paddedLen; offset += 64) {
+    for (let i = 0; i < 16; i++) {
+      w[i] = view.getUint32(offset + i * 4, false);
+    }
+    for (let i = 16; i < 64; i++) {
+      const w15 = w[i - 15]!;
+      const w2 = w[i - 2]!;
+      const s0 = ((w15 >>> 7) | (w15 << 25)) ^ ((w15 >>> 18) | (w15 << 14)) ^ (w15 >>> 3);
+      const s1 = ((w2 >>> 17) | (w2 << 15)) ^ ((w2 >>> 19) | (w2 << 13)) ^ (w2 >>> 10);
+      w[i] = (w[i - 16]! + s0 + w[i - 7]! + s1) >>> 0;
+    }
+    let a = h0;
+    let b = h1;
+    let c = h2;
+    let d = h3;
+    let e = h4;
+    let f = h5;
+    let g = h6;
+    let h = h7;
+    for (let i = 0; i < 64; i++) {
+      const S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
+      const ch = (e & f) ^ (~e & g);
+      const temp1 = (h + S1 + ch + SHA256_K[i]! + w[i]!) >>> 0;
+      const S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
+      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const temp2 = (S0 + maj) >>> 0;
+      h = g;
+      g = f;
+      f = e;
+      e = (d + temp1) >>> 0;
+      d = c;
+      c = b;
+      b = a;
+      a = (temp1 + temp2) >>> 0;
+    }
+    h0 = (h0 + a) >>> 0;
+    h1 = (h1 + b) >>> 0;
+    h2 = (h2 + c) >>> 0;
+    h3 = (h3 + d) >>> 0;
+    h4 = (h4 + e) >>> 0;
+    h5 = (h5 + f) >>> 0;
+    h6 = (h6 + g) >>> 0;
+    h7 = (h7 + h) >>> 0;
+  }
+
+  const out = new Uint8Array(32);
+  const ov = new DataView(out.buffer);
+  [h0, h1, h2, h3, h4, h5, h6, h7].forEach((val, idx) => ov.setUint32(idx * 4, val, false));
+  return out;
+}
+
+function sha256Hex(input: string): string {
+  const bytes = sha256Bytes(new TextEncoder().encode(input));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function hmacSha256Hex(secret: string, message: string): string {
+  const enc = new TextEncoder();
+  let key: Uint8Array = enc.encode(secret);
+  if (key.length > 64) key = sha256Bytes(key);
+  const oPad = new Uint8Array(64);
+  const iPad = new Uint8Array(64);
+  for (let i = 0; i < 64; i++) {
+    const b = i < key.length ? key[i]! : 0;
+    oPad[i] = b ^ 0x5c;
+    iPad[i] = b ^ 0x36;
+  }
+  const msgBytes = enc.encode(message);
+  const inner = new Uint8Array(64 + msgBytes.length);
+  inner.set(iPad);
+  inner.set(msgBytes, 64);
+  const innerHash = sha256Bytes(inner);
+  const outer = new Uint8Array(64 + 32);
+  outer.set(oPad);
+  outer.set(innerHash, 64);
+  const digest = sha256Bytes(outer);
+  return Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function constantTimeEqualStrings(a: string, b: string): boolean {
+  const enc = new TextEncoder();
+  const ha = sha256Bytes(enc.encode(a));
+  const hb = sha256Bytes(enc.encode(b));
+  let diff = 0;
+  for (let i = 0; i < 32; i++) {
+    diff |= ha[i]! ^ hb[i]!;
+  }
+  return diff === 0;
+}
+
+function randomHex(byteCount: number): string {
+  const bytes = new Uint8Array(byteCount);
+  globalThis.crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function randomBase64Url(byteCount: number): string {
+  const bytes = new Uint8Array(byteCount);
+  globalThis.crypto.getRandomValues(bytes);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]!);
+  }
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
 
 // ============================================================================
 // Security & Masking Utilities (Hard rule: Never expose full bank account / raw email in list views)
 // ============================================================================
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isValidUuid(value: string): boolean {
+  return UUID_REGEX.test(String(value || "").trim());
+}
+
+export function escapeHtml(str: string | null | undefined): string {
+  if (!str) return "";
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+async function storeIpKey(scope: string): Promise<string> {
+  let ip = "unknown";
+  try {
+    ip =
+      getRequestHeader("cf-connecting-ip") ||
+      getRequestHeader("x-real-ip") ||
+      getRequestHeader("x-forwarded-for")?.split(",")[0]?.trim() ||
+      "unknown";
+  } catch {
+    ip = "unknown";
+  }
+  const day = new Date().toISOString().slice(0, 10);
+  return sha256Hex(`${scope}:${ip}:${day}`).slice(0, 32);
+}
+
+async function assertStoreProfileOwner(
+  supabaseAdmin: any,
+  profileId: string,
+  userId: string,
+): Promise<{ id: string; user_id: string; plan: string }> {
+  const { data: profile, error } = await supabaseAdmin
+    .from("profiles")
+    .select("id, user_id, plan")
+    .eq("id", profileId)
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (error || !profile) {
+    throw new Error("Unauthorized or profile not found.");
+  }
+
+  const { data: roleRow } = await supabaseAdmin
+    .from("user_roles")
+    .select("suspended")
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (roleRow?.suspended) {
+    throw new Error("Account is suspended.");
+  }
+
+  return profile;
+}
+
+async function assertStoreAdmin(supabase: any, userId: string): Promise<void> {
+  const { data: allowed } = await supabase.rpc("has_role", {
+    _user_id: userId,
+    _role: "admin",
+  });
+  if (!allowed) {
+    throw new Error("Forbidden");
+  }
+}
 
 export function maskBankAccount(account: string | null | undefined): string {
   if (!account) return "Not provided";
@@ -111,44 +317,19 @@ export function verifyRazorpayPaymentSignature(params: {
   secret?: string;
 }): boolean {
   const secret =
-    params.secret ||
-    process.env["RAZORPAY_KEY_SECRET"] ||
-    process.env["RAZORPAY_SECRET"];
+    params.secret || process.env["RAZORPAY_KEY_SECRET"] || process.env["RAZORPAY_SECRET"];
 
-  if (secret) {
-    if (!params.signature || typeof params.signature !== "string") {
-      return false;
-    }
-    try {
-      const payload = `${params.orderId}|${params.paymentId}`;
-      const expected = crypto
-        .createHmac("sha256", secret)
-        .update(payload)
-        .digest("hex");
-
-      const expectedDigest = crypto
-        .createHash("sha256")
-        .update(Buffer.from(expected, "utf8"))
-        .digest();
-      const actualDigest = crypto
-        .createHash("sha256")
-        .update(Buffer.from(params.signature.trim().toLowerCase(), "utf8"))
-        .digest();
-
-      return crypto.timingSafeEqual(expectedDigest, actualDigest);
-    } catch {
-      return false;
-    }
+  if (!secret || !params.signature || typeof params.signature !== "string") {
+    return false;
   }
 
-  // In test / offline environments without live secret:
-  // Allow test orders only if running under test or with explicit test mock identifiers
-  const isTestContext =
-    process.env.NODE_ENV === "test" ||
-    params.orderId.startsWith("order_test_") ||
-    params.orderId.startsWith("order_mock_");
-
-  return isTestContext;
+  try {
+    const payload = `${params.orderId}|${params.paymentId}`;
+    const expected = hmacSha256Hex(secret, payload);
+    return constantTimeEqualStrings(expected, params.signature.trim().toLowerCase());
+  } catch {
+    return false;
+  }
 }
 
 // ============================================================================
@@ -166,9 +347,11 @@ export interface PayoutSettingsInput {
 }
 
 export const getPayoutSettings = createServerFn({ method: "POST" })
-  .validator((d: { profileId: string }) => ({ profileId: String(d.profileId) }))
-  .handler(async ({ data }) => {
+  .middleware([requireSupabaseAuth])
+  .validator((d: { profileId: string }) => ({ profileId: String(d.profileId).trim() }))
+  .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await assertStoreProfileOwner(supabaseAdmin, data.profileId, context.userId);
     const { data: settings, error } = await supabaseAdmin
       .from("payout_settings")
       .select("*")
@@ -187,12 +370,17 @@ export const getPayoutSettings = createServerFn({ method: "POST" })
 
     return {
       ...settings,
+      bank_account_number: settings.bank_account_number
+        ? maskBankAccount(settings.bank_account_number)
+        : null,
+      upi_id: settings.upi_id ? maskUpiId(settings.upi_id) : null,
       maskedBankAccount: maskBankAccount(settings.bank_account_number),
       maskedUpiId: maskUpiId(settings.upi_id),
     };
   });
 
 export const savePayoutSettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .validator((d: PayoutSettingsInput) => {
     const profileId = String(d.profileId).trim();
     const method = d.method === "upi" ? "upi" : "bank";
@@ -201,11 +389,21 @@ export const savePayoutSettings = createServerFn({ method: "POST" })
       throw new Error("Account holder name is required.");
     }
 
+    if (/[•*]/.test(String(d.bankAccountNumber ?? "")) || /[•*]/.test(String(d.upiId ?? ""))) {
+      throw new Error(
+        "Masked payout values cannot be saved. Please enter your full payout details.",
+      );
+    }
+
     if (method === "bank") {
-      const bankAccount = String(d.bankAccountNumber ?? "").trim();
-      const ifsc = String(d.ifsc ?? "").trim().toUpperCase();
-      if (!bankAccount || bankAccount.length < 8) {
-        throw new Error("Please enter a valid bank account number (at least 8 digits).");
+      const bankAccount = String(d.bankAccountNumber ?? "")
+        .trim()
+        .replace(/[\s-]+/g, "");
+      const ifsc = String(d.ifsc ?? "")
+        .trim()
+        .toUpperCase();
+      if (!/^\d{8,24}$/.test(bankAccount)) {
+        throw new Error("Please enter a valid bank account number (8–24 digits).");
       }
       if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) {
         throw new Error("Please enter a valid 11-character Indian IFSC code (e.g. HDFC0001234).");
@@ -220,8 +418,10 @@ export const savePayoutSettings = createServerFn({ method: "POST" })
         upiId: null,
       };
     } else {
-      const upi = String(d.upiId ?? "").trim().toLowerCase();
-      if (!upi || !upi.includes("@") || upi.length < 5) {
+      const upi = String(d.upiId ?? "")
+        .trim()
+        .toLowerCase();
+      if (!isValidUpiId(upi)) {
         throw new Error("Please enter a valid UPI ID (e.g. yourname@upi).");
       }
       return {
@@ -235,8 +435,16 @@ export const savePayoutSettings = createServerFn({ method: "POST" })
       };
     }
   })
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    if (
+      (data.bankAccountNumber &&
+        (/[•*]/.test(data.bankAccountNumber) || !/^\d{8,24}$/.test(data.bankAccountNumber))) ||
+      (data.upiId && (/[•*]/.test(data.upiId) || !isValidUpiId(data.upiId)))
+    ) {
+      throw new Error("Invalid or masked payout details cannot be saved.");
+    }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await assertStoreProfileOwner(supabaseAdmin, data.profileId, context.userId);
 
     // Upsert into payout_settings; reset status to 'pending' upon any change
     const { data: saved, error } = await supabaseAdmin
@@ -304,6 +512,7 @@ export interface SaveProductInput {
 }
 
 export const saveStoreProduct = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .validator((d: SaveProductInput) => {
     const title = String(d.title ?? "").trim();
     if (!title || title.length > 80) {
@@ -336,28 +545,60 @@ export const saveStoreProduct = createServerFn({ method: "POST" })
       minPriceInr,
       suggestedPriceInr,
       status: d.status || "published",
-      files: d.files || [],
+      files: d.files !== undefined ? d.files : undefined,
     };
   })
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const ownerProfile = await assertStoreProfileOwner(
+      supabaseAdmin,
+      data.profileId,
+      context.userId,
+    );
+
+    if (!isPaid(ownerProfile.plan)) {
+      throw new Error(
+        "Forbidden (403): Upgrade to Pro or Business to create or manage store products.",
+      );
+    }
+
+    // Validate storagePath ownership upfront before mutating product or files
+    if (data.files !== undefined) {
+      for (const file of data.files) {
+        const rawPath = String(file.storagePath ?? "");
+        // eslint-disable-next-line no-control-regex
+        if (/[\x00-\x1f\x7f]/.test(rawPath) || rawPath.includes("\\") || rawPath.includes("%")) {
+          throw new Error("Forbidden (403): Invalid file storage path ownership.");
+        }
+        const cleanPath = rawPath.trim().replace(/^\/+/, "");
+        if (cleanPath) {
+          let decoded = cleanPath;
+          try {
+            decoded = decodeURIComponent(cleanPath);
+          } catch {
+            throw new Error("Forbidden (403): Invalid file storage path ownership.");
+          }
+          if (
+            cleanPath.includes("..") ||
+            decoded.includes("..") ||
+            decoded.includes("\\") ||
+            !cleanPath.startsWith(`${context.userId}/`)
+          ) {
+            throw new Error("Forbidden (403): Invalid file storage path ownership.");
+          }
+        } else if (!file.id) {
+          throw new Error("File storage path is required for new product files.");
+        }
+      }
+    }
 
     // Check payout settings if publishing for sale (admin accounts bypass payout review lock)
     if (data.status === "published" && data.priceInr > 0) {
-      const { data: profile } = await supabaseAdmin
-        .from("profiles")
-        .select("user_id")
-        .eq("id", data.profileId)
-        .maybeSingle();
-
-      let isCreatorAdmin = false;
-      if (profile?.user_id) {
-        const { data: isAdmin } = await supabaseAdmin.rpc("has_role", {
-          _user_id: profile.user_id,
-          _role: "admin",
-        });
-        isCreatorAdmin = Boolean(isAdmin);
-      }
+      const { data: isAdmin } = await supabaseAdmin.rpc("has_role", {
+        _user_id: context.userId,
+        _role: "admin",
+      });
+      const isCreatorAdmin = Boolean(isAdmin);
 
       if (!isCreatorAdmin) {
         const { data: settings } = await supabaseAdmin
@@ -395,7 +636,8 @@ export const saveStoreProduct = createServerFn({ method: "POST" })
       const { error } = await supabaseAdmin
         .from("products")
         .update(productPayload)
-        .eq("id", productId);
+        .eq("id", productId)
+        .eq("profile_id", data.profileId);
       if (error) throw new Error("Failed to update product: " + error.message);
     } else {
       const { data: created, error } = await supabaseAdmin
@@ -407,18 +649,64 @@ export const saveStoreProduct = createServerFn({ method: "POST" })
       productId = created.id;
     }
 
-    // 2. Sync product_files if provided
-    if (data.files && data.files.length > 0) {
+    // 2. Sync product_files if files array was explicitly provided
+    if (data.files !== undefined) {
+      const { data: existingRows } = productId
+        ? await supabaseAdmin
+            .from("product_files")
+            .select("id, storage_path")
+            .eq("product_id", productId)
+        : { data: [] };
+
+      const existingIds = new Set((existingRows ?? []).map((r: { id: string }) => r.id));
+
+      for (const file of data.files) {
+        if (file.id && !existingIds.has(file.id)) {
+          throw new Error("Forbidden (403): File does not belong to this product.");
+        }
+      }
+
+      const keptIds = new Set(
+        data.files
+          .map((f) => f.id)
+          .filter((id): id is string => Boolean(id) && existingIds.has(id!)),
+      );
+
+      const removedIds = (existingRows ?? [])
+        .map((r: { id: string }) => r.id)
+        .filter((id: string) => !keptIds.has(id));
+
+      if (removedIds.length > 0 && productId) {
+        await supabaseAdmin
+          .from("product_files")
+          .delete()
+          .eq("product_id", productId)
+          .in("id", removedIds);
+      }
+
       for (let i = 0; i < data.files.length; i++) {
         const file = data.files[i]!;
-        if (!file.id) {
+        const cleanPath = (file.storagePath || "").trim().replace(/^\/+/, "");
+        const position = file.position ?? i;
+
+        if (file.id && existingIds.has(file.id)) {
+          await supabaseAdmin
+            .from("product_files")
+            .update({
+              file_name: file.fileName,
+              position,
+              ...(cleanPath ? { storage_path: cleanPath } : {}),
+            })
+            .eq("id", file.id)
+            .eq("product_id", productId!);
+        } else {
           await supabaseAdmin.from("product_files").insert({
             product_id: productId,
             file_name: file.fileName,
-            storage_path: file.storagePath,
+            storage_path: cleanPath,
             size_bytes: file.sizeBytes || 0,
             mime_type: file.mimeType || "application/octet-stream",
-            position: file.position ?? i,
+            position,
           });
         }
       }
@@ -428,12 +716,14 @@ export const saveStoreProduct = createServerFn({ method: "POST" })
   });
 
 export const deleteStoreProduct = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .validator((d: { productId: string; profileId: string }) => ({
-    productId: String(d.productId),
-    profileId: String(d.profileId),
+    productId: String(d.productId).trim(),
+    profileId: String(d.profileId).trim(),
   }))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await assertStoreProfileOwner(supabaseAdmin, data.profileId, context.userId);
     const { error } = await supabaseAdmin
       .from("products")
       .delete()
@@ -456,43 +746,77 @@ export const getPublicProductBySlug = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    // 1. Get profile
+    // 1. Get profile (exclude inactive, suspended, and unpaid profiles)
     const { data: profile, error: profErr } = await supabaseAdmin
       .from("profiles")
-      .select("id, username, display_name, avatar_url, bio")
+      .select("id, user_id, username, display_name, avatar_url, bio, active, plan")
       .eq("username", data.username)
+      .eq("active", true)
       .maybeSingle();
 
     if (profErr || !profile) {
       throw new Error("Creator profile not found.");
     }
 
-    // 2. Get product
-    const { data: product, error: prodErr } = await supabaseAdmin
+    const { data: roleRow } = await supabaseAdmin
+      .from("user_roles")
+      .select("suspended")
+      .eq("user_id", profile.user_id)
+      .maybeSingle();
+
+    if (roleRow?.suspended) {
+      throw new Error("Creator profile not found.");
+    }
+
+    if (!isPaid(profile.plan)) {
+      throw new Error("Store unavailable (403): Creator store requires a paid plan.");
+    }
+
+    const publicCreator = {
+      id: profile.id,
+      username: profile.username,
+      display_name: profile.display_name,
+      avatar_url: profile.avatar_url,
+      bio: profile.bio,
+      active: profile.active,
+    };
+
+    // 2. Get product safely (avoid PostgREST .or() injection & UUID cast errors on slugs)
+    let productQuery = supabaseAdmin
       .from("products")
       .select("*")
       .eq("profile_id", profile.id)
-      .or(`slug.eq.${data.slug},id.eq.${data.slug}`)
-      .eq("status", "published")
-      .maybeSingle();
+      .eq("status", "published");
+
+    if (isValidUuid(data.slug)) {
+      productQuery = productQuery.eq("id", data.slug);
+    } else {
+      const safeSlug = data.slug.replace(/[^a-z0-9_-]/g, "");
+      if (!safeSlug) {
+        throw new Error("Product not found or unavailable.");
+      }
+      productQuery = productQuery.eq("slug", safeSlug);
+    }
+
+    const { data: product, error: prodErr } = await productQuery.maybeSingle();
 
     if (prodErr || !product) {
       throw new Error("Product not found or unavailable.");
     }
 
-    // 3. Get file list (without exposing private storage_path)
-    const { data: files } = await supabaseAdmin
-      .from("product_files")
-      .select("id, file_name, size_bytes, mime_type, position")
-      .eq("product_id", product.id)
-      .order("position", { ascending: true });
-
-    // 4. Get genuine sales count (No fake counts!)
-    const { count: salesCount } = await supabaseAdmin
-      .from("orders")
-      .select("*", { count: "exact", head: true })
-      .eq("product_id", product.id)
-      .in("status", ["paid", "fulfilled"]);
+    // 3. Get file list & genuine sales count in parallel (never expose storage_path or fake counts)
+    const [{ data: files }, { count: salesCount }] = await Promise.all([
+      supabaseAdmin
+        .from("product_files")
+        .select("id, file_name, size_bytes, mime_type, position")
+        .eq("product_id", product.id)
+        .order("position", { ascending: true }),
+      supabaseAdmin
+        .from("orders")
+        .select("*", { count: "exact", head: true })
+        .eq("product_id", product.id)
+        .in("status", ["paid", "fulfilled"]),
+    ]);
 
     return {
       product: {
@@ -508,7 +832,7 @@ export const getPublicProductBySlug = createServerFn({ method: "GET" })
         suggestedPriceInr: product.suggested_price_inr,
         salesCount: salesCount || 0,
       },
-      creator: profile,
+      creator: publicCreator,
       files: files ?? [],
     };
   });
@@ -563,30 +887,37 @@ export const validateDiscountCode = createServerFn({ method: "POST" })
   });
 
 export const saveDiscountCode = createServerFn({ method: "POST" })
-  .validator((d: {
-    id?: string;
-    profileId: string;
-    code: string;
-    percentOff: number;
-    maxRedemptions?: number | null;
-    expiresAt?: string | null;
-    active?: boolean;
-  }) => {
-    const code = String(d.code ?? "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
-    if (!code || code.length < 3) throw new Error("Discount code must be at least 3 characters.");
-    const percentOff = Math.min(100, Math.max(1, Math.round(Number(d.percentOff) || 10)));
-    return {
-      id: d.id,
-      profileId: String(d.profileId),
-      code,
-      percentOff,
-      maxRedemptions: d.maxRedemptions ? Math.max(1, Math.round(Number(d.maxRedemptions))) : null,
-      expiresAt: d.expiresAt || null,
-      active: d.active !== false,
-    };
-  })
-  .handler(async ({ data }) => {
+  .middleware([requireSupabaseAuth])
+  .validator(
+    (d: {
+      id?: string;
+      profileId: string;
+      code: string;
+      percentOff: number;
+      maxRedemptions?: number | null;
+      expiresAt?: string | null;
+      active?: boolean;
+    }) => {
+      const code = String(d.code ?? "")
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9_-]/g, "");
+      if (!code || code.length < 3) throw new Error("Discount code must be at least 3 characters.");
+      const percentOff = Math.min(100, Math.max(1, Math.round(Number(d.percentOff) || 10)));
+      return {
+        id: d.id,
+        profileId: String(d.profileId).trim(),
+        code,
+        percentOff,
+        maxRedemptions: d.maxRedemptions ? Math.max(1, Math.round(Number(d.maxRedemptions))) : null,
+        expiresAt: d.expiresAt || null,
+        active: d.active !== false,
+      };
+    },
+  )
+  .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await assertStoreProfileOwner(supabaseAdmin, data.profileId, context.userId);
 
     if (data.id) {
       const { error } = await supabaseAdmin
@@ -617,12 +948,14 @@ export const saveDiscountCode = createServerFn({ method: "POST" })
   });
 
 export const deleteDiscountCode = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .validator((d: { id: string; profileId: string }) => ({
-    id: String(d.id),
-    profileId: String(d.profileId),
+    id: String(d.id).trim(),
+    profileId: String(d.profileId).trim(),
   }))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await assertStoreProfileOwner(supabaseAdmin, data.profileId, context.userId);
     const { error } = await supabaseAdmin
       .from("discount_codes")
       .delete()
@@ -644,9 +977,13 @@ export interface CreateStoreCheckoutInput {
   discountCode?: string;
 }
 
+const MAX_PWYW_INR = 500000;
+
 export const initStoreCheckout = createServerFn({ method: "POST" })
   .validator((d: CreateStoreCheckoutInput) => {
-    const buyerEmail = String(d.buyerEmail ?? "").trim().toLowerCase();
+    const buyerEmail = String(d.buyerEmail ?? "")
+      .trim()
+      .toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(buyerEmail)) {
       throw new Error("Please enter a valid email address.");
     }
@@ -654,37 +991,65 @@ export const initStoreCheckout = createServerFn({ method: "POST" })
     if (!buyerName) {
       throw new Error("Please enter your full name.");
     }
+    const rawAmount = d.amountInr === undefined || d.amountInr === null ? 0 : Number(d.amountInr);
+    if (!Number.isFinite(rawAmount) || rawAmount < 0) {
+      throw new Error("Invalid payment amount.");
+    }
+    const roundedAmount = Math.round(rawAmount);
+    if (roundedAmount > MAX_PWYW_INR) {
+      throw new Error("Amount cannot exceed ₹5,00,000.");
+    }
     return {
       productId: String(d.productId),
       buyerName,
       buyerEmail,
-      amountInr: Math.max(0, Math.round(Number(d.amountInr) || 0)),
+      amountInr: roundedAmount,
       discountCode: d.discountCode ? String(d.discountCode).trim().toUpperCase() : undefined,
     };
   })
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    // 1. Fetch product
+    // 1. Fetch product and verify creator profile is active, paid & not suspended
     const { data: product, error: prodErr } = await supabaseAdmin
       .from("products")
-      .select("*")
+      .select("*, profile:profiles(active, user_id, plan)")
       .eq("id", data.productId)
       .eq("status", "published")
       .maybeSingle();
 
-    if (prodErr || !product) {
+    const creatorProfile = product?.profile as {
+      active?: boolean;
+      user_id?: string;
+      plan?: string;
+    } | null;
+    if (prodErr || !product || creatorProfile?.active === false) {
       throw new Error("Product is not available for purchase.");
     }
 
-    // 2. Determine price
-    let effectivePriceInr = product.price_inr;
-    if (product.pay_what_you_want) {
-      const min = product.min_price_inr ?? 1;
-      effectivePriceInr = Math.max(min, data.amountInr);
+    if (!creatorProfile || !isPaid(creatorProfile.plan)) {
+      throw new Error("Store unavailable (403): Creator store requires a paid plan.");
     }
 
-    // 3. Apply discount code if given
+    if (creatorProfile?.user_id) {
+      const { data: roleRow } = await supabaseAdmin
+        .from("user_roles")
+        .select("suspended")
+        .eq("user_id", creatorProfile.user_id)
+        .maybeSingle();
+      if (roleRow?.suspended) {
+        throw new Error("Product is not available for purchase.");
+      }
+    }
+
+    // 2. Determine price strictly from DB (ignore client amount unless pay_what_you_want)
+    let effectivePriceInr = product.price_inr;
+    if (product.pay_what_you_want) {
+      const min = product.min_price_inr || 1;
+      effectivePriceInr = Math.min(MAX_PWYW_INR, Math.max(min, data.amountInr));
+    }
+
+    // 3. Validate and apply discount code server-side (expiry & redemption cap enforced)
     let discountCodeId: string | null = null;
     if (data.discountCode) {
       const { data: discount } = await supabaseAdmin
@@ -695,7 +1060,13 @@ export const initStoreCheckout = createServerFn({ method: "POST" })
         .eq("active", true)
         .maybeSingle();
 
-      if (discount) {
+      const notExpired = !discount?.expires_at || new Date(discount.expires_at) >= new Date();
+      const underLimit =
+        discount?.max_redemptions === null ||
+        discount?.max_redemptions === undefined ||
+        discount.redemptions_used < discount.max_redemptions;
+
+      if (discount && notExpired && underLimit) {
         discountCodeId = discount.id;
         const discountAmount = Math.round((effectivePriceInr * discount.percent_off) / 100);
         effectivePriceInr = Math.max(0, effectivePriceInr - discountAmount);
@@ -745,7 +1116,7 @@ export const initStoreCheckout = createServerFn({ method: "POST" })
       const rzpOrder = await createRazorpayOrder({
         amount: amountPaise,
         currency: "INR",
-        receipt: `rcpt_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`,
+        receipt: `rcpt_${Date.now()}_${randomHex(4)}`,
         notes: {
           productId: product.id,
           productTitle: product.title,
@@ -754,29 +1125,31 @@ export const initStoreCheckout = createServerFn({ method: "POST" })
       });
       rzpOrderId = rzpOrder.order_id;
     } catch (createErr: any) {
-      if (process.env.NODE_ENV === "test" || !process.env["RAZORPAY_KEY_SECRET"]) {
-        rzpOrderId = `order_${crypto.randomBytes(8).toString("hex")}`;
+      const isSandboxAllowed =
+        process.env.NODE_ENV === "test" ||
+        (process.env.NODE_ENV !== "production" &&
+          process.env["ENABLE_SANDBOX_PAYMENTS"] === "true");
+      if (isSandboxAllowed) {
+        rzpOrderId = `order_${randomHex(8)}`;
       } else {
         throw new Error(createErr.message || "Failed to initialize payment gateway order.");
       }
     }
 
     // Insert pending order into orders table
-    const { error: pendingErr } = await supabaseAdmin
-      .from("orders")
-      .insert({
-        profile_id: product.profile_id,
-        product_id: product.id,
-        buyer_name: data.buyerName,
-        buyer_email: data.buyerEmail,
-        amount_inr: effectivePriceInr,
-        gateway_fee_inr: Math.round(feeMath.gatewayFeePaise / 100),
-        creator_amount_inr: Math.round(feeMath.creatorAmountPaise / 100),
-        discount_code_id: discountCodeId,
-        razorpay_order_id: rzpOrderId,
-        razorpay_payment_id: null,
-        status: "pending",
-      });
+    const { error: pendingErr } = await supabaseAdmin.from("orders").insert({
+      profile_id: product.profile_id,
+      product_id: product.id,
+      buyer_name: data.buyerName,
+      buyer_email: data.buyerEmail,
+      amount_inr: effectivePriceInr,
+      gateway_fee_inr: Math.round(feeMath.gatewayFeePaise / 100),
+      creator_amount_inr: Math.round(feeMath.creatorAmountPaise / 100),
+      discount_code_id: discountCodeId,
+      razorpay_order_id: rzpOrderId,
+      razorpay_payment_id: null,
+      status: "pending",
+    });
 
     if (pendingErr) {
       console.error("[Store Checkout] Error creating pending order:", pendingErr);
@@ -831,34 +1204,65 @@ export async function fulfilStoreOrder(params: {
     throw new Error(`Order not found for order id: ${params.razorpayOrderId}`);
   }
 
-  // 2. Check if already fulfilled (idempotency guard)
-  if (order.status === "paid") {
+  const getExistingTokenForOrder = async (orderId: string): Promise<string> => {
     const { data: existingToken } = await supabaseAdmin
       .from("download_tokens")
       .select("token")
-      .eq("order_id", order.id)
+      .eq("order_id", orderId)
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
+    return existingToken?.token || "";
+  };
 
+  // 2. Check if already fulfilled (fast path idempotency guard)
+  if (order.status === "paid" || order.status === "fulfilled") {
     return {
       orderId: order.id,
-      downloadToken: existingToken?.token || "",
+      downloadToken: await getExistingTokenForOrder(order.id),
       alreadyFulfilled: true,
     };
   }
 
-  // 3. Mark order as paid & record payment id
-  const { error: updateErr } = await supabaseAdmin
+  // 3. Atomic state transition: only transition from 'pending' -> 'paid' once
+  const { data: transitioned, error: updateErr } = await supabaseAdmin
     .from("orders")
     .update({
       status: "paid",
       razorpay_payment_id: params.razorpayPaymentId,
     })
-    .eq("id", order.id);
+    .eq("id", order.id)
+    .eq("status", "pending")
+    .select("*")
+    .maybeSingle();
 
   if (updateErr) {
+    // Handle concurrent unique constraint on razorpay_payment_id cleanly as idempotent if already paid
+    if (updateErr.code === "23505") {
+      return {
+        orderId: order.id,
+        downloadToken: await getExistingTokenForOrder(order.id),
+        alreadyFulfilled: true,
+      };
+    }
     throw new Error(`Failed to update order status: ${updateErr.message}`);
+  }
+
+  // Another worker (e.g. webhook vs browser callback) won the atomic transition
+  if (!transitioned) {
+    const { data: latest } = await supabaseAdmin
+      .from("orders")
+      .select("status")
+      .eq("id", order.id)
+      .maybeSingle();
+    if (latest?.status === "paid" || latest?.status === "fulfilled") {
+      return {
+        orderId: order.id,
+        downloadToken: await getExistingTokenForOrder(order.id),
+        alreadyFulfilled: true,
+      };
+    }
+    throw new Error(`Order ${order.id} could not transition from status ${order.status}.`);
   }
 
   // 4. Increment discount code redemption count if applicable
@@ -877,7 +1281,7 @@ export async function fulfilStoreOrder(params: {
   }
 
   // 5. Generate unguessable 30-day download token, max 5 downloads
-  const downloadToken = `dtk_${crypto.randomBytes(24).toString("base64url")}`;
+  const downloadToken = `dtk_${randomBase64Url(24)}`;
   const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
 
   await supabaseAdmin.from("download_tokens").insert({
@@ -936,19 +1340,16 @@ export const completeStorePaidOrder = createServerFn({ method: "POST" })
       throw new Error("Order record not found.");
     }
 
-    // 2. If already fulfilled, return existing token immediately
-    if (order.status === "paid") {
-      const fulfilled = await fulfilStoreOrder({
-        razorpayOrderId: data.razorpayOrderId,
-        razorpayPaymentId: data.razorpayPaymentId,
-      });
-      return {
-        orderId: fulfilled.orderId,
-        downloadToken: fulfilled.downloadToken,
-      };
+    // 2. Enforce product & buyer binding before any status short-circuit
+    if (order.product_id !== data.productId) {
+      throw new Error("Order does not match the requested product.");
     }
 
-    // 3. Cryptographic payment signature verification
+    if (order.buyer_email && order.buyer_email.toLowerCase() !== data.buyerEmail) {
+      throw new Error("Order does not match the buyer email.");
+    }
+
+    // 3. Cryptographic payment signature verification BEFORE status short-circuit
     const isSignatureValid = verifyRazorpayPaymentSignature({
       orderId: data.razorpayOrderId,
       paymentId: data.razorpayPaymentId,
@@ -958,13 +1359,17 @@ export const completeStorePaidOrder = createServerFn({ method: "POST" })
     if (!isSignatureValid) {
       // Log attempt: IDs ONLY, never secrets
       console.warn(
-        `[Razorpay Verification] Signature mismatch for order ${data.razorpayOrderId}, payment ${data.razorpayPaymentId}`
+        `[Razorpay Verification] Signature mismatch for order ${data.razorpayOrderId}, payment ${data.razorpayPaymentId}`,
       );
       // Leave order pending, create no fulfilment
       throw new Error("Payment could not be verified.");
     }
 
-    // 4. Fulfil exactly once
+    if (order.razorpay_payment_id && order.razorpay_payment_id !== data.razorpayPaymentId) {
+      throw new Error("Payment ID does not match the recorded transaction for this order.");
+    }
+
+    // 4. Fulfil exactly once (idempotent if already paid)
     const fulfilled = await fulfilStoreOrder({
       razorpayOrderId: data.razorpayOrderId,
       razorpayPaymentId: data.razorpayPaymentId,
@@ -1030,7 +1435,7 @@ async function completeStoreOrderCore(params: {
   }
 
   // 3. Generate random, unguessable download token valid for 30 days, max 5 downloads
-  const token = `dtk_${crypto.randomBytes(24).toString("base64url")}`;
+  const token = `dtk_${randomBase64Url(24)}`;
   const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
 
   await supabaseAdmin.from("download_tokens").insert({
@@ -1071,31 +1476,28 @@ export async function sendReceiptEmail(params: {
 }): Promise<boolean> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-  // Fetch product and creator details
+  // Fetch product and creator details in one join
   const { data: product } = await supabaseAdmin
     .from("products")
-    .select("title, profile_id")
+    .select("title, profile_id, profile:profiles(display_name, username)")
     .eq("id", params.productId)
-    .single();
+    .maybeSingle();
 
-  let sellerName = "QRslice Creator";
-  if (product?.profile_id) {
-    const { data: prof } = await supabaseAdmin
-      .from("profiles")
-      .select("display_name, username")
-      .eq("id", product.profile_id)
-      .single();
-    if (prof) sellerName = prof.display_name || `@${prof.username}`;
-  }
-
+  const prof = product?.profile as { display_name?: string | null; username?: string } | null;
+  const sellerName =
+    prof?.display_name || (prof?.username ? `@${prof.username}` : "QRslice Creator");
   const productTitle = product?.title || "Digital Product";
-  const downloadLink = `https://qrslice.com/d/${params.token}`;
+  const safeTitle = escapeHtml(productTitle);
+  const safeSeller = escapeHtml(sellerName);
+  const safeOrderId = escapeHtml(params.orderId);
+  const downloadLink = `https://qrslice.com/d/${encodeURIComponent(params.token)}`;
 
   const resendKey = process.env["RESEND_API_KEY"];
   if (resendKey) {
     try {
       await fetch("https://api.resend.com/emails", {
         method: "POST",
+        signal: AbortSignal.timeout(8000),
         headers: {
           Authorization: `Bearer ${resendKey}`,
           "Content-Type": "application/json",
@@ -1106,14 +1508,14 @@ export async function sendReceiptEmail(params: {
           subject: `Your purchase: ${productTitle} — QRslice`,
           html: `
             <div style="font-family: 'Manrope', -apple-system, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #171714; background: #ffffff;">
-              <h2 style="color: #2E1065; font-size: 22px; font-weight: 800; margin-bottom: 8px;">Your purchase: ${productTitle}</h2>
-              <p style="color: #6B7280; font-size: 14px; margin-top: 0;">Thank you for your order with ${sellerName} on QRslice.</p>
+              <h2 style="color: #2E1065; font-size: 22px; font-weight: 800; margin-bottom: 8px;">Your purchase: ${safeTitle}</h2>
+              <p style="color: #6B7280; font-size: 14px; margin-top: 0;">Thank you for your order with ${safeSeller} on QRslice.</p>
               
               <div style="background: #F6F3FF; border: 1px solid #EDE9FE; border-radius: 12px; padding: 16px; margin: 20px 0;">
-                <p style="margin: 4px 0; font-size: 13px;"><strong>Product:</strong> ${productTitle}</p>
+                <p style="margin: 4px 0; font-size: 13px;"><strong>Product:</strong> ${safeTitle}</p>
                 <p style="margin: 4px 0; font-size: 13px;"><strong>Price Paid:</strong> ₹${params.amountInr} (Includes 18% GST)</p>
-                <p style="margin: 4px 0; font-size: 13px;"><strong>Seller:</strong> ${sellerName}</p>
-                <p style="margin: 4px 0; font-size: 13px;"><strong>Order ID:</strong> ${params.orderId}</p>
+                <p style="margin: 4px 0; font-size: 13px;"><strong>Seller:</strong> ${safeSeller}</p>
+                <p style="margin: 4px 0; font-size: 13px;"><strong>Order ID:</strong> ${safeOrderId}</p>
               </div>
 
               <div style="text-align: center; margin: 28px 0;">
@@ -1122,7 +1524,7 @@ export async function sendReceiptEmail(params: {
                 </a>
               </div>
 
-              <p style="color: #6B7280; font-size: 12px; line-height: 1.5; margin-top: 24px; border-top: 1px solid #E5E7EB; pt: 16px;">
+              <p style="color: #6B7280; font-size: 12px; line-height: 1.5; margin-top: 24px; border-top: 1px solid #E5E7EB; padding-top: 16px;">
                 Download links are valid for 30 days (up to 5 downloads). If expired, you can enter your email to refresh access anytime.
               </p>
             </div>
@@ -1131,17 +1533,112 @@ export async function sendReceiptEmail(params: {
       });
       return true;
     } catch {
-      // ignore
+      // ignore timeout/network error cleanly
     }
   }
 
   return false;
 }
 
+export const getStoreDownloadDetails = createServerFn({ method: "POST" })
+  .validator((d: { token: string }) => ({ token: String(d.token ?? "").trim() }))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    // 0. Rate limit token probing by IP
+    try {
+      const rlKey = await storeIpKey("store_dl_info");
+      const { data: allowed } = await supabaseAdmin.rpc("hit_rate", { _key: rlKey, _limit: 60 });
+      if (allowed === false) {
+        return {
+          expired: true as const,
+          message: "Too many download requests. Please wait a minute and try again.",
+        };
+      }
+    } catch {
+      // ignore if RPC missing in local tests
+    }
+
+    // 1. Fetch token without mutating downloads_used
+    const { data: tokenRow, error: tokErr } = await supabaseAdmin
+      .from("download_tokens")
+      .select("*, order:orders(*)")
+      .eq("token", data.token)
+      .maybeSingle();
+
+    if (tokErr || !tokenRow) {
+      return {
+        expired: true as const,
+        message:
+          "This download link has expired. Enter your email below to have the receipt re-sent.",
+      };
+    }
+
+    // 2. Check expiration & max downloads
+    const isExpired = new Date(tokenRow.expires_at) < new Date();
+    const isLimitReached = tokenRow.downloads_used >= tokenRow.max_downloads;
+
+    if (isExpired || isLimitReached) {
+      return {
+        expired: true as const,
+        message:
+          "This download link has expired. Enter your email below to have the receipt re-sent.",
+      };
+    }
+
+    // 3. Check order status (revoked upon refund)
+    const order = tokenRow.order as Order | null;
+    if (!order || (order.status !== "paid" && order.status !== "fulfilled") || !order.product_id) {
+      return {
+        expired: true as const,
+        message: "This order has been refunded or cancelled. Download access is no longer active.",
+      };
+    }
+
+    // 4. Fetch product title & file metadata (no signed URLs and no downloads_used increment)
+    const [{ data: product }, { data: files }] = await Promise.all([
+      supabaseAdmin.from("products").select("title").eq("id", order.product_id).maybeSingle(),
+      supabaseAdmin
+        .from("product_files")
+        .select("id, file_name, size_bytes")
+        .eq("product_id", order.product_id)
+        .order("position", { ascending: true }),
+    ]);
+
+    return {
+      expired: false as const,
+      files: (files ?? []).map((f) => ({
+        id: f.id,
+        fileName: f.file_name,
+        sizeBytes: f.size_bytes || undefined,
+      })),
+      remainingDownloads: Math.max(0, tokenRow.max_downloads - tokenRow.downloads_used),
+      maxDownloads: tokenRow.max_downloads,
+      downloadsUsed: tokenRow.downloads_used,
+      expiresAt: tokenRow.expires_at,
+      productTitle: product?.title || undefined,
+      orderId: order.id,
+    };
+  });
+
 export const serveStoreDownload = createServerFn({ method: "POST" })
   .validator((d: { token: string }) => ({ token: String(d.token).trim() }))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    // 0. Rate limit token probing by IP
+    try {
+      const rlKey = await storeIpKey("store_dl");
+      const { data: allowed } = await supabaseAdmin.rpc("hit_rate", { _key: rlKey, _limit: 30 });
+      if (allowed === false) {
+        return {
+          expired: true,
+          message: "Too many download requests. Please wait a minute and try again.",
+        };
+      }
+    } catch {
+      // ignore if RPC missing in local tests
+    }
 
     // 1. Fetch token
     const { data: tokenRow, error: tokErr } = await supabaseAdmin
@@ -1172,18 +1669,81 @@ export const serveStoreDownload = createServerFn({ method: "POST" })
 
     // 3. Check order status (revoked upon refund)
     const order = tokenRow.order as Order | null;
-    if (!order || order.status !== "paid" || !order.product_id) {
+    if (!order || (order.status !== "paid" && order.status !== "fulfilled") || !order.product_id) {
       return {
         expired: true,
         message: "This order has been refunded or cancelled. Download access is no longer active.",
       };
     }
 
-    // 4. Increment download count
-    await supabaseAdmin
-      .from("download_tokens")
-      .update({ downloads_used: tokenRow.downloads_used + 1 })
-      .eq("id", tokenRow.id);
+    // 4. Atomic increment download count (RPC with optimistic CAS retry fallback)
+    let consumedTok: { downloads_used: number; max_downloads: number } | null = null;
+    try {
+      const rpcFn = supabaseAdmin.rpc as unknown as (
+        fn: string,
+        args: Record<string, unknown>,
+      ) => Promise<{ data: unknown; error: { code?: string; message?: string } | null }>;
+      const { data: rpcData, error: rpcErr } = await rpcFn("consume_download_token", {
+        _token_id: tokenRow.id,
+      });
+      if (!rpcErr) {
+        if (Array.isArray(rpcData) && rpcData[0]) {
+          consumedTok = rpcData[0] as { downloads_used: number; max_downloads: number };
+        } else if (rpcData && !Array.isArray(rpcData) && typeof rpcData === "object") {
+          consumedTok = rpcData as { downloads_used: number; max_downloads: number };
+        }
+      }
+    } catch {
+      // Fallback to optimistic CAS loop below
+    }
+
+    if (!consumedTok) {
+      let currentUsed = tokenRow.downloads_used;
+      let currentMax = tokenRow.max_downloads;
+      const MAX_CAS_ATTEMPTS = 16;
+
+      for (let attempt = 0; attempt < MAX_CAS_ATTEMPTS; attempt++) {
+        if (currentUsed >= currentMax) {
+          break;
+        }
+        const { data: casRow, error: casErr } = await supabaseAdmin
+          .from("download_tokens")
+          .update({ downloads_used: currentUsed + 1 })
+          .eq("id", tokenRow.id)
+          .eq("downloads_used", currentUsed)
+          .lt("downloads_used", currentMax)
+          .select("downloads_used, max_downloads")
+          .maybeSingle();
+
+        if (!casErr && casRow) {
+          consumedTok = {
+            downloads_used: casRow.downloads_used,
+            max_downloads: casRow.max_downloads ?? currentMax,
+          };
+          break;
+        }
+
+        const { data: freshTok, error: freshErr } = await supabaseAdmin
+          .from("download_tokens")
+          .select("downloads_used, max_downloads")
+          .eq("id", tokenRow.id)
+          .maybeSingle();
+
+        if (freshErr || !freshTok) {
+          break;
+        }
+        currentUsed = freshTok.downloads_used;
+        currentMax = freshTok.max_downloads;
+      }
+    }
+
+    if (!consumedTok) {
+      return {
+        expired: true,
+        message:
+          "This download link has reached its download limit. Enter your email below to have the receipt re-sent.",
+      };
+    }
 
     // 5. Fetch product & files
     const { data: files } = await supabaseAdmin
@@ -1192,30 +1752,30 @@ export const serveStoreDownload = createServerFn({ method: "POST" })
       .eq("product_id", order.product_id)
       .order("position", { ascending: true });
 
-    // 6. Generate signed URLs for private product-files bucket (valid 15 minutes = 900s)
-    const fileDownloads: { fileName: string; signedUrl: string; sizeBytes?: number }[] = [];
-
-    if (files && files.length > 0) {
-      for (const f of files) {
+    // 6. Generate signed URLs in parallel for private product-files bucket (valid 15 minutes = 900s)
+    const signedEntries = await Promise.all(
+      (files ?? []).map(async (f) => {
         const cleanPath = f.storage_path.replace(/^\/+/, "");
         const { data: signed } = await supabaseAdmin.storage
           .from("product-files")
           .createSignedUrl(cleanPath, 900);
-
-        if (signed?.signedUrl) {
-          fileDownloads.push({
-            fileName: f.file_name,
-            signedUrl: signed.signedUrl,
-            sizeBytes: f.size_bytes || undefined,
-          });
-        }
-      }
-    }
+        if (!signed?.signedUrl) return null;
+        return {
+          fileName: f.file_name,
+          signedUrl: signed.signedUrl,
+          sizeBytes: f.size_bytes || undefined,
+        };
+      }),
+    );
+    const fileDownloads = signedEntries.filter(
+      (entry): entry is { fileName: string; signedUrl: string; sizeBytes: number | undefined } =>
+        entry !== null,
+    );
 
     return {
       expired: false,
       files: fileDownloads,
-      remainingDownloads: Math.max(0, tokenRow.max_downloads - (tokenRow.downloads_used + 1)),
+      remainingDownloads: Math.max(0, consumedTok.max_downloads - consumedTok.downloads_used),
       expiresAt: tokenRow.expires_at,
     };
   });
@@ -1228,12 +1788,44 @@ export const resendStoreDownloadReceipt = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    // Lookup latest paid order matching email
-    const { data: order, error } = await supabaseAdmin
+    // Rate-limit resend requests per IP to prevent email bombing & order enumeration
+    try {
+      const rlKey = await storeIpKey("store_resend");
+      const { data: allowed } = await supabaseAdmin.rpc("hit_rate", { _key: rlKey, _limit: 5 });
+      if (allowed === false) {
+        throw new Error("Too many receipt requests. Please wait a minute and try again.");
+      }
+    } catch (rlErr) {
+      if (rlErr instanceof Error && rlErr.message.includes("Too many receipt requests")) {
+        throw rlErr;
+      }
+    }
+
+    // Lookup paid order matching email (and tokenOrOrderId when provided)
+    let orderQuery = supabaseAdmin
       .from("orders")
       .select("*")
       .eq("buyer_email", data.email)
-      .eq("status", "paid")
+      .in("status", ["paid", "fulfilled"]);
+
+    if (data.tokenOrOrderId) {
+      if (isValidUuid(data.tokenOrOrderId)) {
+        orderQuery = orderQuery.eq("id", data.tokenOrOrderId);
+      } else {
+        const { data: tokenRow } = await supabaseAdmin
+          .from("download_tokens")
+          .select("order_id")
+          .eq("token", data.tokenOrOrderId)
+          .maybeSingle();
+
+        if (!tokenRow?.order_id) {
+          throw new Error("No completed order found for this email address.");
+        }
+        orderQuery = orderQuery.eq("id", tokenRow.order_id);
+      }
+    }
+
+    const { data: order, error } = await orderQuery
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
@@ -1243,7 +1835,7 @@ export const resendStoreDownloadReceipt = createServerFn({ method: "POST" })
     }
 
     // Generate fresh 30-day token
-    const freshToken = `dtk_${crypto.randomBytes(24).toString("base64url")}`;
+    const freshToken = `dtk_${randomBase64Url(24)}`;
     const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
 
     await supabaseAdmin.from("download_tokens").insert({
@@ -1270,137 +1862,220 @@ export const resendStoreDownloadReceipt = createServerFn({ method: "POST" })
 // G7 — Orders, Sales, Balance & Payout Requests
 // ============================================================================
 
-export const getStoreOrdersAndBalance = createServerFn({ method: "POST" })
-  .validator((d: { profileId: string }) => ({ profileId: String(d.profileId) }))
-  .handler(async ({ data }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-
-    // 1. Fetch orders
-    const { data: orders } = await supabaseAdmin
+// Shared balance computation helper (avoids nested serverFn invocation)
+async function computeStoreBalanceCore(supabaseAdmin: any, profileId: string) {
+  const [{ data: orders }, { data: payouts }] = await Promise.all([
+    supabaseAdmin
       .from("orders")
       .select("*, product:products(title)")
-      .eq("profile_id", data.profileId)
-      .order("created_at", { ascending: false });
-
-    // 2. Fetch payouts
-    const { data: payouts } = await supabaseAdmin
+      .eq("profile_id", profileId)
+      .order("created_at", { ascending: false }),
+    supabaseAdmin
       .from("payouts")
       .select("*")
-      .eq("profile_id", data.profileId)
-      .order("requested_at", { ascending: false });
+      .eq("profile_id", profileId)
+      .order("requested_at", { ascending: false }),
+  ]);
 
-    const allOrders = orders ?? [];
-    const allPayouts = payouts ?? [];
+  const allOrders = (orders ?? []) as any[];
+  const allPayouts = (payouts ?? []) as any[];
 
-    const paidOrders = allOrders.filter((o) => o.status === "paid" || o.status === "fulfilled");
-    const refundedOrders = allOrders.filter((o) => o.status === "refunded");
+  const paidOrders = allOrders.filter((o) => o.status === "paid" || o.status === "fulfilled");
+  const refundedOrders = allOrders.filter((o) => o.status === "refunded");
 
-    const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+  const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
 
-    // Sales become payout-eligible 7 days after purchase
-    let pendingBalanceInr = 0;
-    let eligibleGrossInr = 0;
+  // Sales become payout-eligible 7 days after purchase
+  let pendingBalanceInr = 0;
+  let eligibleGrossInr = 0;
 
-    for (const o of paidOrders) {
-      const orderDate = new Date(o.created_at);
-      const creatorAmount = o.creator_amount_inr || o.amount_inr;
-      if (orderDate > sevenDaysAgo) {
-        pendingBalanceInr += creatorAmount;
-      } else {
-        eligibleGrossInr += creatorAmount;
-      }
+  for (const o of paidOrders) {
+    const orderDate = new Date(o.created_at);
+    const creatorAmount = o.creator_amount_inr || o.amount_inr;
+    if (orderDate > sevenDaysAgo) {
+      pendingBalanceInr += creatorAmount;
+    } else {
+      eligibleGrossInr += creatorAmount;
     }
+  }
 
-    // Deduct payouts and refunds from eligible gross
-    const totalPaidOutInr = allPayouts
-      .filter((p) => p.status === "paid" || p.status === "processing" || p.status === "requested")
-      .reduce((sum, p) => sum + Math.round(p.amount_inr / 100), 0);
+  // Deduct payouts and refunds from eligible gross
+  const totalPaidOutInr = allPayouts
+    .filter((p) => p.status === "paid" || p.status === "processing" || p.status === "requested")
+    .reduce((sum, p) => sum + Math.round(p.amount_inr / 100), 0);
 
-    const totalRefundedInr = refundedOrders.reduce(
-      (sum, o) => sum + (o.creator_amount_inr || o.amount_inr),
-      0,
-    );
+  const totalRefundedInr = refundedOrders.reduce(
+    (sum, o) => sum + (o.creator_amount_inr || o.amount_inr),
+    0,
+  );
 
-    const availableBalanceInr = Math.max(0, eligibleGrossInr - totalPaidOutInr - totalRefundedInr);
+  const availableBalanceInr = Math.max(0, eligibleGrossInr - totalPaidOutInr - totalRefundedInr);
 
-    // Mask buyer emails in list view
-    const maskedOrders = allOrders.map((o) => ({
-      ...o,
-      maskedBuyerEmail: maskEmail(o.buyer_email),
-      productTitle: (o.product as { title: string } | null)?.title || "Digital Product",
-    }));
+  // Mask buyer emails in list view
+  const maskedOrders = allOrders.map((o) => ({
+    ...o,
+    buyer_email: maskEmail(o.buyer_email),
+    maskedBuyerEmail: maskEmail(o.buyer_email),
+    productTitle: (o.product as { title: string } | null)?.title || "Digital Product",
+  }));
 
-    return {
-      orders: maskedOrders,
-      payouts: allPayouts,
-      availableBalanceInr,
-      pendingBalanceInr,
-      totalSalesCount: paidOrders.length,
-      totalRevenueInr: paidOrders.reduce((s, o) => s + o.amount_inr, 0),
-    };
+  return {
+    orders: maskedOrders,
+    payouts: allPayouts,
+    availableBalanceInr,
+    pendingBalanceInr,
+    totalSalesCount: paidOrders.length,
+    totalRevenueInr: paidOrders.reduce((s, o) => s + o.amount_inr, 0),
+  };
+}
+
+export const getStoreOrdersAndBalance = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: { profileId: string }) => ({ profileId: String(d.profileId).trim() }))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await assertStoreProfileOwner(supabaseAdmin, data.profileId, context.userId);
+    return await computeStoreBalanceCore(supabaseAdmin, data.profileId);
   });
 
+const activePayoutLocks = new Map<string, Promise<unknown>>();
+
+async function withPayoutLock<T>(profileId: string, fn: () => Promise<T>): Promise<T> {
+  const prev = activePayoutLocks.get(profileId) ?? Promise.resolve();
+  let release!: () => void;
+  const current = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const chained = prev.then(
+    () => current,
+    () => current,
+  );
+  activePayoutLocks.set(profileId, chained);
+
+  try {
+    await prev.catch(() => undefined);
+    return await fn();
+  } finally {
+    release();
+    if (activePayoutLocks.get(profileId) === chained) {
+      activePayoutLocks.delete(profileId);
+    }
+  }
+}
+
 export const requestStorePayout = createServerFn({ method: "POST" })
-  .validator((d: { profileId: string }) => ({ profileId: String(d.profileId) }))
-  .handler(async ({ data }) => {
+  .middleware([requireSupabaseAuth])
+  .validator((d: { profileId: string }) => ({ profileId: String(d.profileId).trim() }))
+  .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await assertStoreProfileOwner(supabaseAdmin, data.profileId, context.userId);
 
-    // 1. Check approved payout settings
-    const { data: settings } = await supabaseAdmin
-      .from("payout_settings")
-      .select("*")
-      .eq("profile_id", data.profileId)
-      .maybeSingle();
+    return await withPayoutLock(data.profileId, async () => {
+      // 1. Check approved payout settings & prevent duplicate active payout requests in parallel
+      const [{ data: settings }, { data: activePayout }] = await Promise.all([
+        supabaseAdmin
+          .from("payout_settings")
+          .select("*")
+          .eq("profile_id", data.profileId)
+          .maybeSingle(),
+        supabaseAdmin
+          .from("payouts")
+          .select("id, status")
+          .eq("profile_id", data.profileId)
+          .in("status", ["requested", "processing"])
+          .limit(1)
+          .maybeSingle(),
+      ]);
 
-    if (!settings || settings.status !== "approved") {
-      throw new Error(
-        "You must have approved payout settings before you can request a payout. Please submit your bank/UPI details.",
-      );
-    }
+      if (!settings || settings.status !== "approved") {
+        throw new Error(
+          "You must have approved payout settings before you can request a payout. Please submit your bank/UPI details.",
+        );
+      }
 
-    // 2. Check balance calculation
-    const balanceRes = await getStoreOrdersAndBalance({ data: { profileId: data.profileId } });
-    if (balanceRes.availableBalanceInr < 500) {
-      throw new Error("Minimum payout is ₹500. Your available balance is ₹" + balanceRes.availableBalanceInr);
-    }
+      if (activePayout) {
+        throw new Error(
+          "You already have a payout request in progress. Please wait for it to finish before requesting another.",
+        );
+      }
 
-    // Amount in paise
-    const amountPaise = balanceRes.availableBalanceInr * 100;
+      // 2. Check balance calculation
+      const balanceRes = await computeStoreBalanceCore(supabaseAdmin, data.profileId);
+      if (balanceRes.availableBalanceInr < 500) {
+        throw new Error(
+          "Minimum payout is ₹500. Your available balance is ₹" + balanceRes.availableBalanceInr,
+        );
+      }
 
-    const { data: payout, error } = await supabaseAdmin
-      .from("payouts")
-      .insert({
-        profile_id: data.profileId,
-        amount_inr: amountPaise,
-        status: "requested",
-      })
-      .select()
-      .single();
+      // Amount in paise
+      const amountPaise = balanceRes.availableBalanceInr * 100;
 
-    if (error || !payout) {
-      throw new Error("Failed to submit payout request: " + (error?.message || ""));
-    }
+      const { data: payout, error } = await supabaseAdmin
+        .from("payouts")
+        .insert({
+          profile_id: data.profileId,
+          amount_inr: amountPaise,
+          status: "requested",
+        })
+        .select()
+        .single();
 
-    return { success: true, payoutId: payout.id, amountInr: balanceRes.availableBalanceInr };
+      if (error) {
+        if (error.code === "23505") {
+          throw new Error(
+            "You already have a payout request in progress. Please wait for it to finish before requesting another.",
+          );
+        }
+        throw new Error("Failed to submit payout request: " + (error.message || ""));
+      }
+
+      if (!payout) {
+        throw new Error("Failed to submit payout request.");
+      }
+
+      // Post-insert guard for environments without partial unique index enforcement
+      const { data: activeRows } = await supabaseAdmin
+        .from("payouts")
+        .select("id")
+        .eq("profile_id", data.profileId)
+        .in("status", ["requested", "processing"]);
+
+      if ((activeRows?.length ?? 0) > 1) {
+        await supabaseAdmin.from("payouts").delete().eq("id", payout.id);
+        throw new Error(
+          "You already have a payout request in progress. Please wait for it to finish before requesting another.",
+        );
+      }
+
+      return { success: true, payoutId: payout.id, amountInr: balanceRes.availableBalanceInr };
+    });
   });
 
 export const refundStoreOrder = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .validator((d: { orderId: string; profileId: string; reason?: string }) => ({
-    orderId: String(d.orderId),
-    profileId: String(d.profileId),
+    orderId: String(d.orderId).trim(),
+    profileId: String(d.profileId).trim(),
     reason: d.reason ? String(d.reason).trim() : "Requested by creator",
   }))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await assertStoreProfileOwner(supabaseAdmin, data.profileId, context.userId);
 
-    // 1. Update order status to refunded
-    const { error: ordErr } = await supabaseAdmin
+    // 1. Atomic conditional refund: only paid/fulfilled orders can be refunded
+    const { data: updatedOrder, error: ordErr } = await supabaseAdmin
       .from("orders")
       .update({ status: "refunded" })
       .eq("id", data.orderId)
-      .eq("profile_id", data.profileId);
+      .eq("profile_id", data.profileId)
+      .in("status", ["paid", "fulfilled"])
+      .select("id")
+      .maybeSingle();
 
     if (ordErr) throw new Error("Failed to process refund: " + ordErr.message);
+    if (!updatedOrder) {
+      throw new Error("Order not found or is not eligible for refund.");
+    }
 
     // 2. Immediately revoke any download tokens for this order
     await supabaseAdmin.from("download_tokens").delete().eq("order_id", data.orderId);
@@ -1412,113 +2087,131 @@ export const refundStoreOrder = createServerFn({ method: "POST" })
 // G9 — Admin Payouts, Approvals & Audits
 // ============================================================================
 
-export const getAdminStoreData = createServerFn({ method: "GET" }).handler(async () => {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+export const getAdminStoreData = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertStoreAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-  // Payout requests queue
-  const { data: payoutQueue } = await supabaseAdmin
-    .from("payouts")
-    .select("*, profile:profiles(username, display_name)")
-    .order("requested_at", { ascending: false });
+    const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
 
-  // Payout settings awaiting review
-  const { data: pendingSettings } = await supabaseAdmin
-    .from("payout_settings")
-    .select("*, profile:profiles(username, display_name)")
-    .order("created_at", { ascending: false });
+    // Execute independent admin audit queries in parallel for sub-100ms dashboard load
+    const [
+      { data: payoutQueue },
+      { data: pendingSettings },
+      { data: refundedOrders },
+      { data: stuckOrders },
+    ] = await Promise.all([
+      supabaseAdmin
+        .from("payouts")
+        .select("*, profile:profiles(username, display_name)")
+        .order("requested_at", { ascending: false }),
+      supabaseAdmin
+        .from("payout_settings")
+        .select("*, profile:profiles(username, display_name)")
+        .order("created_at", { ascending: false }),
+      supabaseAdmin
+        .from("orders")
+        .select("*, product:products(title), profile:profiles(username)")
+        .eq("status", "refunded")
+        .order("created_at", { ascending: false }),
+      supabaseAdmin
+        .from("orders")
+        .select("*, product:products(title), profile:profiles(username)")
+        .eq("status", "pending")
+        .lt("created_at", oneHourAgo)
+        .order("created_at", { ascending: false }),
+    ]);
 
-  // Refunded orders list
-  const { data: refundedOrders } = await supabaseAdmin
-    .from("orders")
-    .select("*, product:products(title), profile:profiles(username)")
-    .eq("status", "refunded")
-    .order("created_at", { ascending: false });
+    // Fetch payout settings for all profiles in the payoutQueue
+    const profileIds = Array.from(new Set((payoutQueue ?? []).map((p) => p.profile_id)));
+    const { data: creatorSettings } = profileIds.length
+      ? await supabaseAdmin.from("payout_settings").select("*").in("profile_id", profileIds)
+      : { data: [] };
 
-  // Failed / Stuck pending orders list (> 1 hour old)
-  const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-  const { data: stuckOrders } = await supabaseAdmin
-    .from("orders")
-    .select("*, product:products(title), profile:profiles(username)")
-    .eq("status", "pending")
-    .lt("created_at", oneHourAgo)
-    .order("created_at", { ascending: false });
+    const settingsMap = new Map((creatorSettings ?? []).map((s) => [s.profile_id, s]));
 
-  // Fetch payout settings for all profiles in the payoutQueue
-  const profileIds = Array.from(new Set((payoutQueue ?? []).map((p) => p.profile_id)));
-  const { data: creatorSettings } = await supabaseAdmin
-    .from("payout_settings")
-    .select("*")
-    .in("profile_id", profileIds.length ? profileIds : ["none"]);
-
-  const settingsMap = new Map((creatorSettings ?? []).map((s) => [s.profile_id, s]));
-
-  const maskedPayouts = (payoutQueue ?? []).map((p) => {
-    const s = settingsMap.get(p.profile_id);
-    return {
-      ...p,
-      amountRupees: Math.round(p.amount_inr / 100),
-      profileUsername: (p.profile as { username: string } | null)?.username || "unknown",
-      payoutMethod: s?.method || "unknown",
-      payoutAccountHolder: s?.account_holder_name || "—",
-      payoutDestination:
+    const maskedPayouts = (payoutQueue ?? []).map((p) => {
+      const s = settingsMap.get(p.profile_id);
+      const maskedDestination =
         s?.method === "upi"
-          ? s.upi_id || "—"
+          ? maskUpiId(s.upi_id)
           : s?.bank_account_number
-            ? `${s.bank_account_number} (IFSC: ${s.ifsc})`
-            : "—",
-      payoutRawDestination:
-        s?.method === "upi" ? s.upi_id || "" : s?.bank_account_number || "",
-      payoutIfsc: s?.ifsc || "",
+            ? `${maskBankAccount(s.bank_account_number)} (IFSC: ${s.ifsc || "—"})`
+            : "—";
+
+      return {
+        ...p,
+        amountRupees: Math.round(p.amount_inr / 100),
+        profileUsername: (p.profile as { username: string } | null)?.username || "unknown",
+        payoutMethod: s?.method || "unknown",
+        payoutAccountHolder: s?.account_holder_name || "—",
+        payoutDestination: maskedDestination,
+        payoutIfsc: s?.ifsc || "",
+      } as typeof p & {
+        amountRupees: number;
+        profileUsername: string;
+        payoutMethod: string;
+        payoutAccountHolder: string;
+        payoutDestination: string;
+        payoutIfsc: string;
+      };
+    });
+
+    const maskedSettings = (pendingSettings ?? []).map((s) => ({
+      ...s,
+      bank_account_number: s.bank_account_number ? maskBankAccount(s.bank_account_number) : null,
+      upi_id: s.upi_id ? maskUpiId(s.upi_id) : null,
+      maskedBankAccount: maskBankAccount(s.bank_account_number),
+      maskedUpiId: maskUpiId(s.upi_id),
+      profileUsername: (s.profile as { username: string } | null)?.username || "unknown",
+    }));
+
+    const maskedRefunds = (refundedOrders ?? []).map((r) => ({
+      ...r,
+      buyer_email: maskEmail(r.buyer_email),
+      maskedBuyerEmail: maskEmail(r.buyer_email),
+      productTitle: (r.product as { title: string } | null)?.title || "Digital Product",
+      profileUsername: (r.profile as { username: string } | null)?.username || "unknown",
+    }));
+
+    const maskedFailedOrders = (stuckOrders ?? []).map((o) => ({
+      ...o,
+      buyer_email: maskEmail(o.buyer_email),
+      maskedBuyerEmail: maskEmail(o.buyer_email),
+      productTitle: (o.product as { title: string } | null)?.title || "Digital Product",
+      profileUsername: (o.profile as { username: string } | null)?.username || "unknown",
+    }));
+
+    return {
+      payoutQueue: maskedPayouts,
+      pendingSettings: maskedSettings,
+      refundedOrders: maskedRefunds,
+      failedOrders: maskedFailedOrders,
+      fees: {
+        platformFeePercent: 0,
+        gatewayFeePercent: 2,
+        note: "0% platform fee on all plans. Only payment gateway ~2% applies.",
+      },
     };
   });
 
-  const maskedSettings = (pendingSettings ?? []).map((s) => ({
-    ...s,
-    maskedBankAccount: maskBankAccount(s.bank_account_number),
-    maskedUpiId: maskUpiId(s.upi_id),
-    profileUsername: (s.profile as { username: string } | null)?.username || "unknown",
-  }));
-
-  const maskedRefunds = (refundedOrders ?? []).map((r) => ({
-    ...r,
-    maskedBuyerEmail: maskEmail(r.buyer_email),
-    productTitle: (r.product as { title: string } | null)?.title || "Digital Product",
-    profileUsername: (r.profile as { username: string } | null)?.username || "unknown",
-  }));
-
-  const maskedFailedOrders = (stuckOrders ?? []).map((o) => ({
-    ...o,
-    maskedBuyerEmail: maskEmail(o.buyer_email),
-    productTitle: (o.product as { title: string } | null)?.title || "Digital Product",
-    profileUsername: (o.profile as { username: string } | null)?.username || "unknown",
-  }));
-
-  return {
-    payoutQueue: maskedPayouts,
-    pendingSettings: maskedSettings,
-    refundedOrders: maskedRefunds,
-    failedOrders: maskedFailedOrders,
-    fees: {
-      platformFeePercent: 0,
-      gatewayFeePercent: 2,
-      note: "0% platform fee on all plans. Only payment gateway ~2% applies.",
-    },
-  };
-});
-
 export const adminReviewPayoutSettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .validator((d: { settingsId: string; status: "approved" | "rejected"; note?: string }) => ({
-    settingsId: String(d.settingsId),
-    status: d.status,
-    note: d.note ? String(d.note) : undefined,
+    settingsId: String(d.settingsId).trim(),
+    status: d.status === "approved" ? ("approved" as const) : ("rejected" as const),
+    note: d.note ? String(d.note).trim() : undefined,
   }))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertStoreAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const { error } = await supabaseAdmin
       .from("payout_settings")
       .update({
         status: data.status,
+        reviewed_by: context.userId,
         updated_at: new Date().toISOString(),
       })
       .eq("id", data.settingsId);
@@ -1528,23 +2221,30 @@ export const adminReviewPayoutSettings = createServerFn({ method: "POST" })
   });
 
 export const adminProcessPayoutRequest = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .validator((d: { payoutId: string; status: "paid" | "rejected"; note?: string }) => ({
-    payoutId: String(d.payoutId),
-    status: d.status,
-    note: d.note ? String(d.note) : undefined,
+    payoutId: String(d.payoutId).trim(),
+    status: d.status === "paid" ? ("paid" as const) : ("rejected" as const),
+    note: d.note ? String(d.note).trim() : undefined,
   }))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertStoreAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    const { error } = await supabaseAdmin
+    // Atomic state guard: only requested or processing payouts can transition to paid/rejected
+    const { data: updated, error } = await supabaseAdmin
       .from("payouts")
       .update({
         status: data.status,
         paid_at: data.status === "paid" ? new Date().toISOString() : null,
         note: data.note || null,
       })
-      .eq("id", data.payoutId);
+      .eq("id", data.payoutId)
+      .in("status", ["requested", "processing"])
+      .select("id")
+      .maybeSingle();
 
     if (error) throw new Error("Failed to process payout request.");
+    if (!updated) throw new Error("Payout request not found or already finalized.");
     return { success: true };
   });

@@ -1,14 +1,22 @@
-import { createFileRoute, notFound } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { getPublicPage, recordEvent, submitLead } from "@/lib/public.functions";
+import { Wrench } from "lucide-react";
+import {
+  getPlatformStatusFn,
+  getPublicPage,
+  recordEvent,
+  submitLead,
+} from "@/lib/public.functions";
 import { PublicPageView } from "@/components/profile/PublicPageView";
 import { PublicProfilePending } from "@/components/profile/PublicProfilePending";
 import { FriendlyError, ProfileNotFound } from "@/components/NotFoundPage";
 import { PUBLIC_HOST, safeUrl } from "@/lib/validation";
 import { generateProfileSchema } from "@/lib/media";
+import { supabase } from "@/integrations/supabase/client";
 import type { Profile } from "@/lib/types";
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function buildProfileHead(profile: Omit<Profile, "user_id"> | null | undefined) {
   if (!profile) {
     return {
@@ -62,9 +70,34 @@ export function buildProfileHead(profile: Omit<Profile, "user_id"> | null | unde
 
 export const Route = createFileRoute("/$username")({
   loader: async ({ params }) => {
-    const data = await getPublicPage({ data: { username: params.username } });
+    let serviceUnavailable = false;
+    const [data, platformStatus] = await Promise.all([
+      getPublicPage({ data: { username: params.username } }).catch(() => {
+        serviceUnavailable = true;
+        return null;
+      }),
+      getPlatformStatusFn().catch(() => ({
+        maintenanceMode: false,
+        signupsAllowed: true,
+        announcementBanner: "",
+      })),
+    ]);
+    if (serviceUnavailable) {
+      return {
+        serviceUnavailable: true as const,
+        profile: null,
+        blocks: [],
+        products: [],
+        views: 0,
+        maintenanceMode: Boolean(platformStatus?.maintenanceMode),
+      };
+    }
     if (!data) throw notFound();
-    return data;
+    return {
+      ...data,
+      serviceUnavailable: false as const,
+      maintenanceMode: Boolean(platformStatus?.maintenanceMode),
+    };
   },
   head: ({ loaderData }) => {
     return buildProfileHead(loaderData?.profile);
@@ -79,19 +112,78 @@ function ProfilePage() {
   const data = Route.useLoaderData();
   const record = useServerFn(recordEvent);
   const lead = useServerFn(submitLead);
-  const schema = generateProfileSchema(data.profile);
+  const [isStaff, setIsStaff] = useState(false);
 
   useEffect(() => {
+    if (!data.maintenanceMode) return;
+    let active = true;
+    void supabase.auth
+      .getUser()
+      .then(async ({ data: authData }) => {
+        if (!active || !authData?.user) return;
+        const { data: roleRow } = await supabase
+          .from("user_roles")
+          .select("role, suspended")
+          .eq("user_id", authData.user.id)
+          .maybeSingle();
+        if (!active) return;
+        const staff =
+          !roleRow?.suspended && (roleRow?.role === "admin" || roleRow?.role === "moderator");
+        setIsStaff(Boolean(staff));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [data.maintenanceMode]);
+
+  useEffect(() => {
+    if (data.serviceUnavailable || !data.profile) return;
+    if (data.maintenanceMode && !isStaff) return;
     record({ data: { profileId: data.profile.id, type: "view" } }).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data.profile.id]);
+  }, [data.serviceUnavailable, data.profile?.id, data.maintenanceMode, isStaff]);
+
+  if (data.serviceUnavailable || !data.profile) {
+    return <FriendlyError />;
+  }
+
+  if (data.maintenanceMode && !isStaff) {
+    return (
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="flex min-h-screen flex-col items-center justify-center bg-pale px-4 text-center"
+      >
+        <div className="w-full max-w-md rounded-3xl border border-border bg-card p-8 shadow-sm space-y-4">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-lavender text-primary">
+            <Wrench className="h-7 w-7" />
+          </div>
+          <h1 className="text-2xl font-extrabold text-violet-ink">Scheduled Maintenance</h1>
+          <p className="text-sm text-muted-foreground leading-relaxed">
+            QRslice is undergoing brief scheduled maintenance. Creator pages will be back online
+            shortly.
+          </p>
+          <div className="pt-2">
+            <Link
+              to="/"
+              className="inline-flex items-center justify-center rounded-full border border-border bg-background px-5 py-2 text-xs font-bold text-foreground hover:bg-muted transition"
+            >
+              Back to QRslice
+            </Link>
+          </div>
+        </div>
+      </main>
+    );
+  }
 
   return (
-    <div className="min-h-screen">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
-      />
+    <main id="main-content" tabIndex={-1} className="min-h-screen">
+      {data.maintenanceMode && isStaff && (
+        <div className="bg-amber-500/15 border-b border-amber-500/30 px-4 py-1.5 text-center text-xs font-semibold text-amber-900 dark:text-amber-200">
+          Maintenance mode is active — visible to staff only.
+        </div>
+      )}
       <PublicPageView
         profile={data.profile}
         blocks={data.blocks}
@@ -107,6 +199,6 @@ function ProfilePage() {
           onLead: (email) => lead({ data: { profileId: data.profile.id, email } }),
         }}
       />
-    </div>
+    </main>
   );
 }

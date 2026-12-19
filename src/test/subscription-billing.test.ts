@@ -13,19 +13,19 @@ import {
 
 describe("Phase 5: Subscription Billing, Checkout, and Administration Suite", () => {
   describe("1. Subscription Plan Pricing & INR Rates", () => {
-    it("returns correct INR prices for Pro plan (₹149/mo, ₹1788/yr)", () => {
+    it("returns correct INR prices for Pro plan (₹149/mo, ₹1430/yr)", () => {
       expect(getPlanPrice("pro", "monthly")).toBe(149);
-      expect(getPlanPrice("pro", "annual")).toBe(1788);
+      expect(getPlanPrice("pro", "annual")).toBe(1430);
       expect(PLAN_PRICING.pro.monthlyAmount).toBe(149);
-      expect(PLAN_PRICING.pro.annualAmount).toBe(1788);
+      expect(PLAN_PRICING.pro.annualAmount).toBe(1430);
       expect(PLAN_PRICING.pro.currency).toBe("INR");
     });
 
-    it("returns correct INR prices for Business plan (₹299/mo, ₹3588/yr)", () => {
+    it("returns correct INR prices for Business plan (₹299/mo, ₹2870/yr)", () => {
       expect(getPlanPrice("business", "monthly")).toBe(299);
-      expect(getPlanPrice("business", "annual")).toBe(3588);
+      expect(getPlanPrice("business", "annual")).toBe(2870);
       expect(PLAN_PRICING.business.monthlyAmount).toBe(299);
-      expect(PLAN_PRICING.business.annualAmount).toBe(3588);
+      expect(PLAN_PRICING.business.annualAmount).toBe(2870);
       expect(PLAN_PRICING.business.currency).toBe("INR");
     });
 
@@ -73,7 +73,7 @@ describe("Phase 5: Subscription Billing, Checkout, and Administration Suite", ()
 
       expect(session.plan).toBe("business");
       expect(session.billingCycle).toBe("annual");
-      expect(session.amount).toBe(3588);
+      expect(session.amount).toBe(2870);
       expect(session.currency).toBe("INR");
 
       const start = new Date(session.currentPeriodStart);

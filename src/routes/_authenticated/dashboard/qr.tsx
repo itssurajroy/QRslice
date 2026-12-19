@@ -1,7 +1,7 @@
 import { panelHead } from "@/lib/metadata";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, useEffect } from "react";
+import { useState, useEffect, lazy, Suspense } from "react";
 import { toast } from "sonner";
 import {
   QrCode,
@@ -28,7 +28,43 @@ import {
   Tag,
   Filter,
 } from "lucide-react";
-import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
+const LazyQrTimelineChart = lazy(async () => {
+  const { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } =
+    await import("recharts");
+  return {
+    default: function QrTimelineChart({
+      data,
+      statsDays,
+    }: {
+      data: Array<{ date: string; scans: number }>;
+      statsDays: number;
+    }) {
+      return (
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={data}>
+            <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 3" />
+            <XAxis
+              dataKey="date"
+              tickLine={false}
+              axisLine={false}
+              fontSize={10}
+              tickFormatter={(val) => (statsDays === 1 ? val.slice(11) : val.slice(5))}
+            />
+            <YAxis
+              allowDecimals={false}
+              tickLine={false}
+              axisLine={false}
+              fontSize={10}
+              width={24}
+            />
+            <Tooltip />
+            <Bar dataKey="scans" name="Scans" fill="var(--chart-1)" radius={[3, 3, 0, 0]} />
+          </BarChart>
+        </ResponsiveContainer>
+      );
+    },
+  };
+});
 import { supabase } from "@/integrations/supabase/client";
 import { useProfile, dynamicQrsQuery } from "@/lib/dashboard";
 import { Card, ProBadge } from "@/components/dashboard/ProBadge";
@@ -83,7 +119,7 @@ import {
 } from "@/lib/campaign.functions";
 import { calculateCampaignAggregations, generateCampaignSlug } from "@/lib/campaigns";
 import type { DynamicQr, DynamicQrStyle, Campaign } from "@/lib/types";
-import { PUBLIC_HOST } from "@/lib/validation";
+import { PUBLIC_HOST, publicUrl } from "@/lib/validation";
 import { isPaid } from "@/lib/plans";
 import { CheckoutModal } from "@/components/dashboard/CheckoutModal";
 
@@ -250,11 +286,11 @@ function CreatorQrStudioPage() {
     }
   }
 
-  const profileUrl = `${PUBLIC_HOST}/${profile.username}`;
+  const profileUrl = publicUrl(profile.username);
 
   function handleExportProfile(res: 512 | 1024 | 2048 | "svg") {
     if (!isPaid(profile.plan) && res !== 512) {
-      toast.info("Pro — billing opens soon");
+      toast.info("Pro plan required — upgrade to unlock high-resolution and SVG exports.");
       setCheckoutOpen(true);
       return;
     }
@@ -287,12 +323,12 @@ function CreatorQrStudioPage() {
 
   function handleExportDynamicQr(qr: DynamicQr, res: 512 | 1024 | 2048 | "svg") {
     if (!isPaid(profile.plan) && res !== 512) {
-      toast.info("Pro — billing opens soon");
+      toast.info("Pro plan required — upgrade to unlock high-resolution and SVG exports.");
       setCheckoutOpen(true);
       return;
     }
     const qrStyle = (qr.qr_style || {}) as Record<string, string>;
-    const redirectUrl = `${PUBLIC_HOST}/r/${qr.code}`;
+    const redirectUrl = `https://${PUBLIC_HOST}/r/${qr.code}`;
     const itemDarkColor = qrStyle["darkColor"] || "#2E1065";
     const itemFrameLabel = qrStyle["frameLabel"] || "";
     const itemFrameStyle =
@@ -367,8 +403,8 @@ function CreatorQrStudioPage() {
     if (!isCreateOpen) return;
     let alive = true;
     const previewTarget = newSlug.trim()
-      ? `${PUBLIC_HOST}/r/${newSlug.trim()}`
-      : "https://qrslice.com/r/demo";
+      ? `https://${PUBLIC_HOST}/r/${newSlug.trim()}`
+      : `https://${PUBLIC_HOST}/r/demo`;
 
     renderCompositeQrPng({
       payload: previewTarget,
@@ -549,7 +585,7 @@ function CreatorQrStudioPage() {
   const slugValidation = validateQrSlug(newSlug);
 
   return (
-    <div className="space-y-8 p-6 md:p-8 max-w-6xl">
+    <div className="space-y-8 sm:p-2 max-w-6xl min-w-0">
       {/* Studio Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -583,12 +619,19 @@ function CreatorQrStudioPage() {
           <div className="space-y-5 lg:col-span-7">
             <div>
               <div className="flex items-center justify-between mb-2">
-                <label className="text-xs font-bold text-foreground block uppercase tracking-wider">
+                <span
+                  id="profile-qr-color-label"
+                  className="text-xs font-bold text-foreground block uppercase tracking-wider"
+                >
                   QR Accent Colour
-                </label>
+                </span>
                 {!isPaid(profile.plan) && <ProBadge />}
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div
+                role="group"
+                aria-labelledby="profile-qr-color-label"
+                className="flex flex-wrap gap-2"
+              >
                 {PALETTES.map((p) => {
                   const isDefault = p.dark.toLowerCase() === "#2e1065";
                   const locked = !isPaid(profile.plan) && !isDefault;
@@ -598,7 +641,9 @@ function CreatorQrStudioPage() {
                       type="button"
                       onClick={() => {
                         if (locked) {
-                          toast.info("Pro — billing opens soon");
+                          toast.info(
+                            "Pro plan required — upgrade to unlock custom QR accent colors.",
+                          );
                           setCheckoutOpen(true);
                           return;
                         }
@@ -623,10 +668,17 @@ function CreatorQrStudioPage() {
             </div>
 
             <div>
-              <label className="text-xs font-bold text-foreground mb-2 block uppercase tracking-wider">
+              <span
+                id="profile-frame-template-label"
+                className="text-xs font-bold text-foreground mb-2 block uppercase tracking-wider"
+              >
                 Frame Template
-              </label>
-              <div className="flex flex-wrap gap-2">
+              </span>
+              <div
+                role="group"
+                aria-labelledby="profile-frame-template-label"
+                className="flex flex-wrap gap-2"
+              >
                 {FRAME_TEMPLATES.map((t) => (
                   <button
                     key={t.id}
@@ -646,10 +698,17 @@ function CreatorQrStudioPage() {
 
             {profileFrameStyle !== "none" && (
               <div>
-                <label className="text-xs font-bold text-foreground mb-2 block uppercase tracking-wider">
+                <span
+                  id="profile-cta-label"
+                  className="text-xs font-bold text-foreground mb-2 block uppercase tracking-wider"
+                >
                   Call-to-Action Label
-                </label>
-                <div className="flex flex-wrap gap-2">
+                </span>
+                <div
+                  role="group"
+                  aria-labelledby="profile-cta-label"
+                  className="flex flex-wrap gap-2"
+                >
                   {FRAME_PRESETS.filter((f) => f.id !== "custom").map((f) => (
                     <button
                       key={f.id}
@@ -676,12 +735,19 @@ function CreatorQrStudioPage() {
             {/* Print Export Resolution Selector */}
             <div>
               <div className="flex items-center justify-between mb-2">
-                <label className="text-xs font-bold text-foreground block uppercase tracking-wider">
+                <span
+                  id="profile-export-resolution-label"
+                  className="text-xs font-bold text-foreground block uppercase tracking-wider"
+                >
                   Print Export Resolution
-                </label>
+                </span>
                 {!isPaid(profile.plan) && <ProBadge />}
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div
+                role="group"
+                aria-labelledby="profile-export-resolution-label"
+                className="flex flex-wrap gap-2"
+              >
                 {[
                   { id: 512 as const, label: "Standard (512px)", pro: false },
                   { id: 1024 as const, label: "High-Res (1024px)", pro: true },
@@ -695,7 +761,9 @@ function CreatorQrStudioPage() {
                       type="button"
                       onClick={() => {
                         if (locked) {
-                          toast.info("Pro — billing opens soon");
+                          toast.info(
+                            "Pro plan required — upgrade to unlock high-resolution and SVG exports.",
+                          );
                           setCheckoutOpen(true);
                           return;
                         }
@@ -875,6 +943,7 @@ function CreatorQrStudioPage() {
                     <Button
                       size="icon"
                       variant="ghost"
+                      aria-label={`Edit campaign ${c.name}`}
                       className="h-7 w-7 text-muted-foreground hover:text-foreground"
                       onClick={() => {
                         setEditingCampaign(c);
@@ -886,6 +955,7 @@ function CreatorQrStudioPage() {
                     <Button
                       size="icon"
                       variant="ghost"
+                      aria-label={`Delete campaign ${c.name}`}
                       className="h-7 w-7 text-muted-foreground hover:text-destructive"
                       onClick={() => setCampaignToDelete(c)}
                     >
@@ -997,6 +1067,7 @@ function CreatorQrStudioPage() {
           <div className="py-8 text-center text-xs text-muted-foreground">
             No dynamic QR codes match the selected campaign filter.{" "}
             <button
+              type="button"
               onClick={() => setSelectedCampaignFilter("all")}
               className="font-bold text-primary hover:underline ml-1"
             >
@@ -1051,8 +1122,11 @@ function CreatorQrStudioPage() {
           <form onSubmit={handleCreateSubmit} className="space-y-4 pt-2">
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5 sm:col-span-2">
-                <label className="text-xs font-bold text-foreground">QR Title</label>
+                <label htmlFor="dynamic-qr-title" className="text-xs font-bold text-foreground">
+                  QR Title
+                </label>
                 <Input
+                  id="dynamic-qr-title"
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
                   placeholder="e.g. Summer Promo Flyer"
@@ -1062,8 +1136,11 @@ function CreatorQrStudioPage() {
               </div>
 
               <div className="space-y-1.5 sm:col-span-2">
-                <label className="text-xs font-bold text-foreground">Destination URL</label>
+                <label htmlFor="dynamic-qr-dest" className="text-xs font-bold text-foreground">
+                  Destination URL
+                </label>
                 <Input
+                  id="dynamic-qr-dest"
                   value={newDest}
                   onChange={(e) => setNewDest(e.target.value)}
                   placeholder="https://yourbrand.com/landing"
@@ -1078,7 +1155,9 @@ function CreatorQrStudioPage() {
               {/* Slug with Auto Generator */}
               <div className="space-y-1.5 sm:col-span-2">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-foreground">Custom Short Slug</label>
+                  <label htmlFor="dynamic-qr-slug" className="text-xs font-bold text-foreground">
+                    Custom Short Slug
+                  </label>
                   <button
                     type="button"
                     onClick={() => setNewSlug(generateRandomSlug(7))}
@@ -1092,6 +1171,7 @@ function CreatorQrStudioPage() {
                     /r/
                   </span>
                   <Input
+                    id="dynamic-qr-slug"
                     value={newSlug}
                     onChange={(e) =>
                       setNewSlug(e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, ""))
@@ -1111,10 +1191,11 @@ function CreatorQrStudioPage() {
 
               {/* Campaign Assignment */}
               <div className="space-y-1.5 sm:col-span-2">
-                <label className="text-xs font-bold text-foreground">
+                <label htmlFor="dynamic-qr-campaign" className="text-xs font-bold text-foreground">
                   Marketing Campaign (Optional)
                 </label>
                 <select
+                  id="dynamic-qr-campaign"
                   value={newCampaignId}
                   onChange={(e) => setNewCampaignId(e.target.value)}
                   className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
@@ -1134,8 +1215,17 @@ function CreatorQrStudioPage() {
 
               {/* Style Options */}
               <div className="space-y-1.5 sm:col-span-2">
-                <label className="text-xs font-bold text-foreground">QR Accent Colour</label>
-                <div className="flex flex-wrap gap-2">
+                <span
+                  id="dynamic-qr-color-label"
+                  className="text-xs font-bold text-foreground block"
+                >
+                  QR Accent Colour
+                </span>
+                <div
+                  role="group"
+                  aria-labelledby="dynamic-qr-color-label"
+                  className="flex flex-wrap gap-2"
+                >
                   {PALETTES.map((p) => (
                     <button
                       key={p.name}
@@ -1156,8 +1246,17 @@ function CreatorQrStudioPage() {
 
               {/* Frame Style Template */}
               <div className="space-y-1.5 sm:col-span-2">
-                <label className="text-xs font-bold text-foreground">Frame Style Template</label>
-                <div className="flex flex-wrap gap-2">
+                <span
+                  id="dynamic-qr-frame-label"
+                  className="text-xs font-bold text-foreground block"
+                >
+                  Frame Style Template
+                </span>
+                <div
+                  role="group"
+                  aria-labelledby="dynamic-qr-frame-label"
+                  className="flex flex-wrap gap-2"
+                >
                   {FRAME_TEMPLATES.map((t) => (
                     <button
                       key={t.id}
@@ -1178,8 +1277,17 @@ function CreatorQrStudioPage() {
               {/* Frame Label */}
               {newFrameStyle !== "none" && (
                 <div className="space-y-1.5 sm:col-span-2">
-                  <label className="text-xs font-bold text-foreground">Call-to-Action Label</label>
-                  <div className="flex flex-wrap gap-2 mb-2">
+                  <span
+                    id="dynamic-qr-cta-label"
+                    className="text-xs font-bold text-foreground block"
+                  >
+                    Call-to-Action Label
+                  </span>
+                  <div
+                    role="group"
+                    aria-labelledby="dynamic-qr-cta-label"
+                    className="flex flex-wrap gap-2 mb-2"
+                  >
                     {FRAME_PRESETS.map((f) => (
                       <button
                         key={f.id}
@@ -1198,6 +1306,7 @@ function CreatorQrStudioPage() {
                   </div>
                   {newFrameLabel === "custom" && (
                     <Input
+                      aria-label="Custom Call-to-Action Label"
                       value={customFrameText}
                       onChange={(e) => setCustomFrameText(e.target.value)}
                       placeholder="e.g. GET 20% OFF"
@@ -1210,8 +1319,10 @@ function CreatorQrStudioPage() {
 
               {/* Brand Logo URL (Optional) */}
               <div className="space-y-1.5 sm:col-span-2">
-                <label className="text-xs font-bold text-foreground flex items-center justify-between">
-                  <span>Center Logo Badge (Optional)</span>
+                <div className="flex items-center justify-between">
+                  <label htmlFor="dynamic-qr-logo" className="text-xs font-bold text-foreground">
+                    Center Logo Badge (Optional)
+                  </label>
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
@@ -1233,9 +1344,10 @@ function CreatorQrStudioPage() {
                       </button>
                     )}
                   </div>
-                </label>
+                </div>
                 <div className="flex items-center gap-2">
                   <Input
+                    id="dynamic-qr-logo"
                     value={newLogoUrl}
                     onChange={(e) => setNewLogoUrl(e.target.value)}
                     placeholder="https://example.com/logo.png"
@@ -1328,13 +1440,15 @@ function CreatorQrStudioPage() {
               </DialogTitle>
             </div>
             <div className="flex items-center gap-2 pt-1 text-xs text-muted-foreground flex-wrap">
-              <span className="font-mono font-semibold text-primary">
-                {PUBLIC_HOST}/r/{selectedQrForStats?.code}
+              <span className="font-mono font-semibold text-primary break-all">
+                https://{PUBLIC_HOST}/r/{selectedQrForStats?.code}
               </span>
               <button
                 type="button"
                 onClick={() => {
-                  navigator.clipboard.writeText(`${PUBLIC_HOST}/r/${selectedQrForStats?.code}`);
+                  navigator.clipboard.writeText(
+                    `https://${PUBLIC_HOST}/r/${selectedQrForStats?.code}`,
+                  );
                   toast.success("Short link copied!");
                 }}
                 className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 font-medium"
@@ -1342,7 +1456,7 @@ function CreatorQrStudioPage() {
                 <Copy className="h-3 w-3" /> Copy
               </button>
               <a
-                href={`${PUBLIC_HOST}/r/${selectedQrForStats?.code}`}
+                href={`https://${PUBLIC_HOST}/r/${selectedQrForStats?.code}`}
                 target="_blank"
                 rel="noreferrer"
                 className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 font-medium"
@@ -1357,12 +1471,13 @@ function CreatorQrStudioPage() {
           </DialogHeader>
 
           {/* Timeframe Selector */}
-          <div className="flex items-center justify-between border-y border-border py-2 mt-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-y border-border py-2 mt-2">
             <span className="text-xs font-semibold text-muted-foreground">Analytics Timeframe</span>
-            <div className="flex gap-1">
+            <div className="flex flex-wrap gap-1">
               {[1, 7, 14, 30, 90].map((d) => (
                 <button
                   key={d}
+                  type="button"
                   onClick={() => {
                     if (d > 7 && !isPaid(profile.plan)) {
                       setCheckoutOpen(true);
@@ -1386,7 +1501,7 @@ function CreatorQrStudioPage() {
           </div>
 
           {/* Metric Badges */}
-          <div className="grid grid-cols-3 gap-3 pt-2">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
             <div className="rounded-xl border border-border bg-card p-3">
               <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
                 Total Scans
@@ -1421,7 +1536,7 @@ function CreatorQrStudioPage() {
             <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
               Scan Activity Timeline
             </h4>
-            <div className="h-44 w-full rounded-xl border border-border bg-card p-3">
+            <div className="h-44 w-full min-w-0 rounded-xl border border-border bg-card p-3">
               {quickStatsQuery.isLoading ? (
                 <Skeleton className="h-full w-full rounded-lg" />
               ) : (quickStatsQuery.data?.timeline?.length ?? 0) === 0 ? (
@@ -1429,27 +1544,12 @@ function CreatorQrStudioPage() {
                   No scans recorded in this period yet.
                 </div>
               ) : (
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={quickStatsQuery.data?.timeline}>
-                    <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 3" />
-                    <XAxis
-                      dataKey="date"
-                      tickLine={false}
-                      axisLine={false}
-                      fontSize={10}
-                      tickFormatter={(val) => (statsDays === 1 ? val.slice(11) : val.slice(5))}
-                    />
-                    <YAxis
-                      allowDecimals={false}
-                      tickLine={false}
-                      axisLine={false}
-                      fontSize={10}
-                      width={24}
-                    />
-                    <Tooltip />
-                    <Bar dataKey="scans" name="Scans" fill="var(--chart-1)" radius={[3, 3, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
+                <Suspense fallback={<Skeleton className="h-full w-full rounded-lg" />}>
+                  <LazyQrTimelineChart
+                    data={quickStatsQuery.data?.timeline ?? []}
+                    statsDays={statsDays}
+                  />
+                </Suspense>
               )}
             </div>
           </div>
@@ -1650,7 +1750,7 @@ function DynamicQrItemRow({
   onExport: (qr: DynamicQr, res: 512 | 1024 | 2048 | "svg") => void;
   onAssignCampaign: (qr: DynamicQr, campaignId: string | null) => void;
 }) {
-  const redirectUrl = `${PUBLIC_HOST}/r/${qr.code}`;
+  const redirectUrl = publicUrl(`r/${qr.code}`);
   const qrStyle = (qr.qr_style || {}) as Record<string, string>;
   const itemDarkColor = qrStyle["darkColor"] || "#2E1065";
   const itemFrameLabel = qrStyle["frameLabel"] || "";
@@ -1731,12 +1831,15 @@ function DynamicQrItemRow({
             </div>
 
             {/* Redirect Slug */}
-            <div className="flex items-center gap-2">
-              <span className="font-mono text-xs font-semibold text-primary">{redirectUrl}</span>
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="font-mono text-xs font-semibold text-primary truncate">
+                {redirectUrl}
+              </span>
               <button
                 type="button"
+                aria-label={`Copy short link for ${qr.title}`}
                 onClick={() => onCopySlug(qr.id, redirectUrl)}
-                className="text-muted-foreground hover:text-foreground transition"
+                className="text-muted-foreground hover:text-foreground transition shrink-0"
                 title="Copy short link"
               >
                 {copiedSlug === qr.id ? (
@@ -1749,7 +1852,8 @@ function DynamicQrItemRow({
                 href={redirectUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="text-muted-foreground hover:text-foreground transition"
+                aria-label={`Open redirect for ${qr.title}`}
+                className="text-muted-foreground hover:text-foreground transition shrink-0"
                 title="Open redirect"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
@@ -1760,6 +1864,7 @@ function DynamicQrItemRow({
             {isEditing ? (
               <div className="flex items-center gap-2 pt-2 max-w-lg">
                 <Input
+                  aria-label={`Destination URL for ${qr.title}`}
                   value={editUrl}
                   onChange={(e) => onEditUrlChange(e.target.value)}
                   placeholder="https://..."
@@ -1890,6 +1995,7 @@ function DynamicQrItemRow({
           <Button
             variant="ghost"
             size="sm"
+            aria-label={`Delete ${qr.title}`}
             onClick={() => onDelete(qr)}
             className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive"
           >
@@ -2012,8 +2118,11 @@ function CampaignEditorDialog({
 
         <form onSubmit={handleSave} className="space-y-4 pt-2">
           <div>
-            <label className="text-xs font-bold text-foreground block mb-1">Campaign Name</label>
+            <label htmlFor="campaign-name" className="text-xs font-bold text-foreground block mb-1">
+              Campaign Name
+            </label>
             <Input
+              id="campaign-name"
               value={name}
               onChange={(e) => {
                 const val = e.target.value;
@@ -2029,8 +2138,11 @@ function CampaignEditorDialog({
           </div>
 
           <div>
-            <label className="text-xs font-bold text-foreground block mb-1">Campaign Slug</label>
+            <label htmlFor="campaign-slug" className="text-xs font-bold text-foreground block mb-1">
+              Campaign Slug
+            </label>
             <Input
+              id="campaign-slug"
               value={slug}
               onChange={(e) => {
                 setIsSlugManuallyEdited(true);
@@ -2042,10 +2154,14 @@ function CampaignEditorDialog({
           </div>
 
           <div>
-            <label className="text-xs font-bold text-foreground block mb-1">
+            <label
+              htmlFor="campaign-description"
+              className="text-xs font-bold text-foreground block mb-1"
+            >
               Description (Optional)
             </label>
             <Input
+              id="campaign-description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Flyers and billboard codes for summer launch"
@@ -2059,10 +2175,14 @@ function CampaignEditorDialog({
             </span>
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="text-[11px] font-semibold text-muted-foreground block mb-0.5">
+                <label
+                  htmlFor="campaign-utm-source"
+                  className="text-[11px] font-semibold text-muted-foreground block mb-0.5"
+                >
                   utm_source
                 </label>
                 <Input
+                  id="campaign-utm-source"
                   value={utmSource}
                   onChange={(e) => setUtmSource(e.target.value)}
                   placeholder="qrslice"
@@ -2070,10 +2190,14 @@ function CampaignEditorDialog({
                 />
               </div>
               <div>
-                <label className="text-[11px] font-semibold text-muted-foreground block mb-0.5">
+                <label
+                  htmlFor="campaign-utm-medium"
+                  className="text-[11px] font-semibold text-muted-foreground block mb-0.5"
+                >
                   utm_medium
                 </label>
                 <Input
+                  id="campaign-utm-medium"
                   value={utmMedium}
                   onChange={(e) => setUtmMedium(e.target.value)}
                   placeholder="qr"
@@ -2083,10 +2207,14 @@ function CampaignEditorDialog({
             </div>
 
             <div>
-              <label className="text-[11px] font-semibold text-muted-foreground block mb-0.5">
+              <label
+                htmlFor="campaign-utm-campaign"
+                className="text-[11px] font-semibold text-muted-foreground block mb-0.5"
+              >
                 utm_campaign
               </label>
               <Input
+                id="campaign-utm-campaign"
                 value={utmCampaign}
                 onChange={(e) => setUtmCampaign(e.target.value)}
                 placeholder={slug || "campaign-name"}
@@ -2096,10 +2224,14 @@ function CampaignEditorDialog({
 
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="text-[11px] font-semibold text-muted-foreground block mb-0.5">
+                <label
+                  htmlFor="campaign-utm-term"
+                  className="text-[11px] font-semibold text-muted-foreground block mb-0.5"
+                >
                   utm_term (optional)
                 </label>
                 <Input
+                  id="campaign-utm-term"
                   value={utmTerm}
                   onChange={(e) => setUtmTerm(e.target.value)}
                   placeholder="flyer"
@@ -2107,10 +2239,14 @@ function CampaignEditorDialog({
                 />
               </div>
               <div>
-                <label className="text-[11px] font-semibold text-muted-foreground block mb-0.5">
+                <label
+                  htmlFor="campaign-utm-content"
+                  className="text-[11px] font-semibold text-muted-foreground block mb-0.5"
+                >
                   utm_content (optional)
                 </label>
                 <Input
+                  id="campaign-utm-content"
                   value={utmContent}
                   onChange={(e) => setUtmContent(e.target.value)}
                   placeholder="cta-top"
@@ -2121,8 +2257,10 @@ function CampaignEditorDialog({
           </div>
 
           <div className="flex items-center justify-between border-t border-border pt-3">
-            <span className="text-xs font-bold text-foreground">Active Tracking</span>
-            <Switch checked={isActive} onCheckedChange={setIsActive} />
+            <label htmlFor="campaign-active-switch" className="text-xs font-bold text-foreground">
+              Active Tracking
+            </label>
+            <Switch id="campaign-active-switch" checked={isActive} onCheckedChange={setIsActive} />
           </div>
 
           <DialogFooter className="pt-2 gap-2">

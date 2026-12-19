@@ -106,6 +106,19 @@ export interface ScanTelemetryPayload {
 export async function recordScanTelemetry(telemetry: ScanTelemetryPayload): Promise<void> {
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    // 0. Rate-limit scan telemetry per code + IP hash
+    try {
+      const rlKey = `qr_scan:${telemetry.code}:${telemetry.ipHash || "anon"}`.slice(0, 64);
+      const { data: allowed } = await supabaseAdmin.rpc("hit_rate", {
+        _key: rlKey,
+        _limit: 60,
+      });
+      if (allowed === false) return;
+    } catch {
+      // Continue if hit_rate RPC is unavailable
+    }
+
     // 1. Record detailed scan event into dynamic_qr_scans
     await supabaseAdmin.from("dynamic_qr_scans").insert({
       qr_id: telemetry.qrId || null,
@@ -158,8 +171,10 @@ export async function resolveDynamicQrCore(
     destination_url: string;
     title: string;
     is_active: boolean;
+    campaign_id?: string | null;
   } | null = null;
 
+  let usedAdmin = false;
   try {
     // Prefer admin client to differentiate between inactive vs non-existent QRs
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -169,6 +184,7 @@ export async function resolveDynamicQrCore(
       .eq("code", code)
       .maybeSingle();
     dynamicQr = record ?? null;
+    usedAdmin = true;
   } catch {
     // Fallback to publishable client
     try {
@@ -189,6 +205,152 @@ export async function resolveDynamicQrCore(
   }
 
   if (!dynamicQr.is_active) {
+    return {
+      found: true,
+      isActive: false,
+      destinationUrl: null,
+      title: dynamicQr.title,
+      id: dynamicQr.id,
+      profileId: dynamicQr.profile_id,
+    };
+  }
+
+  // Verify creator profile is active and account is not suspended
+  try {
+    if (usedAdmin) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: prof } = await supabaseAdmin
+        .from("profiles")
+        .select("active, user_id")
+        .eq("id", dynamicQr.profile_id)
+        .maybeSingle();
+      if (!prof || !prof.active) {
+        return {
+          found: true,
+          isActive: false,
+          destinationUrl: null,
+          title: dynamicQr.title,
+          id: dynamicQr.id,
+          profileId: dynamicQr.profile_id,
+        };
+      }
+      const { data: roleRow } = await supabaseAdmin
+        .from("user_roles")
+        .select("suspended")
+        .eq("user_id", prof.user_id)
+        .maybeSingle();
+      if (roleRow?.suspended) {
+        return {
+          found: true,
+          isActive: false,
+          destinationUrl: null,
+          title: dynamicQr.title,
+          id: dynamicQr.id,
+          profileId: dynamicQr.profile_id,
+        };
+      }
+    } else {
+      const sb = publicClient();
+      let prof: { active: boolean; user_id?: string | null } | null = null;
+      const { data: profWithUser, error: profErr } = await sb
+        .from("profiles")
+        .select("active, user_id")
+        .eq("id", dynamicQr.profile_id)
+        .maybeSingle();
+      if (profErr) {
+        const { data: profBase } = await sb
+          .from("profiles")
+          .select("active")
+          .eq("id", dynamicQr.profile_id)
+          .maybeSingle();
+        prof = profBase ?? null;
+      } else {
+        prof = profWithUser ?? null;
+      }
+      if (!prof || !prof.active) {
+        return {
+          found: true,
+          isActive: false,
+          destinationUrl: null,
+          title: dynamicQr.title,
+          id: dynamicQr.id,
+          profileId: dynamicQr.profile_id,
+        };
+      }
+      if (prof.user_id) {
+        try {
+          const { data: roleRow, error: roleErr } = await sb
+            .from("user_roles")
+            .select("suspended")
+            .eq("user_id", prof.user_id)
+            .maybeSingle();
+          if (!roleErr && roleRow?.suspended) {
+            return {
+              found: true,
+              isActive: false,
+              destinationUrl: null,
+              title: dynamicQr.title,
+              id: dynamicQr.id,
+              profileId: dynamicQr.profile_id,
+            };
+          }
+        } catch {
+          // Ignore if user_roles is not queryable by anon client
+        }
+      }
+    }
+  } catch {
+    return {
+      found: true,
+      isActive: false,
+      destinationUrl: null,
+      title: dynamicQr.title,
+      id: dynamicQr.id,
+      profileId: dynamicQr.profile_id,
+    };
+  }
+
+  let destinationUrl = dynamicQr.destination_url;
+  if (dynamicQr.campaign_id) {
+    try {
+      let campaign: {
+        utm_source: string | null;
+        utm_medium: string | null;
+        utm_campaign: string | null;
+        utm_term: string | null;
+        utm_content: string | null;
+        is_active: boolean | null;
+      } | null = null;
+
+      try {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { data: record } = await supabaseAdmin
+          .from("campaigns")
+          .select("utm_source, utm_medium, utm_campaign, utm_term, utm_content, is_active")
+          .eq("id", dynamicQr.campaign_id)
+          .maybeSingle();
+        campaign = record;
+      } catch {
+        const sb = publicClient();
+        const { data: record } = await sb
+          .from("campaigns")
+          .select("utm_source, utm_medium, utm_campaign, utm_term, utm_content, is_active")
+          .eq("id", dynamicQr.campaign_id)
+          .maybeSingle();
+        campaign = record;
+      }
+
+      if (campaign && campaign.is_active !== false) {
+        const { injectUtmParameters } = await import("@/lib/campaigns");
+        destinationUrl = injectUtmParameters(destinationUrl, campaign);
+      }
+    } catch {
+      // Continue with raw destinationUrl if campaign query fails
+    }
+  }
+
+  // Enforce safe redirect target before recording scan or returning destinationUrl
+  if (!isSafeUrl(destinationUrl)) {
     return {
       found: true,
       isActive: false,
@@ -220,49 +382,10 @@ export async function resolveDynamicQrCore(
     timestamp: new Date().toISOString(),
   });
 
-  let destinationUrl = dynamicQr.destination_url;
-  if ((dynamicQr as any).campaign_id) {
-    try {
-      let campaign: {
-        utm_source: string | null;
-        utm_medium: string | null;
-        utm_campaign: string | null;
-        utm_term: string | null;
-        utm_content: string | null;
-        is_active: boolean | null;
-      } | null = null;
-
-      try {
-        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-        const { data: record } = await supabaseAdmin
-          .from("campaigns")
-          .select("utm_source, utm_medium, utm_campaign, utm_term, utm_content, is_active")
-          .eq("id", (dynamicQr as any).campaign_id)
-          .maybeSingle();
-        campaign = record;
-      } catch {
-        const sb = publicClient();
-        const { data: record } = await sb
-          .from("campaigns")
-          .select("utm_source, utm_medium, utm_campaign, utm_term, utm_content, is_active")
-          .eq("id", (dynamicQr as any).campaign_id)
-          .maybeSingle();
-        campaign = record;
-      }
-
-      if (campaign && campaign.is_active !== false) {
-        const { injectUtmParameters } = await import("@/lib/campaigns");
-        destinationUrl = injectUtmParameters(destinationUrl, campaign);
-      }
-    } catch {
-      // Continue with raw destinationUrl if campaign query fails
-    }
-  }
-
   return {
     found: true,
     isActive: true,
-    destinationUrl,
+    destinationUrl: destinationUrl.trim(),
     title: dynamicQr.title,
     id: dynamicQr.id,
     profileId: dynamicQr.profile_id,
@@ -307,7 +430,15 @@ export const resolveDynamicQr = createServerFn({ method: "GET" })
     } catch {
       // In non-server context
     }
-    return resolveDynamicQrCore(data.code, { userAgent, referrer, ipHash });
+    const res = await resolveDynamicQrCore(data.code, { userAgent, referrer, ipHash });
+    if (res.destinationUrl && !isSafeUrl(res.destinationUrl)) {
+      return {
+        ...res,
+        isActive: false,
+        destinationUrl: null,
+      };
+    }
+    return res;
   });
 
 /**

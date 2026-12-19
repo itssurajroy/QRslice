@@ -89,7 +89,7 @@ export function SupportView() {
             status.
           </p>
         </div>
-        <div className="flex items-center gap-1.5 bg-pale p-1 rounded-xl">
+        <div className="flex flex-wrap items-center gap-1.5 bg-pale p-1 rounded-xl">
           {(["all", "open", "answered", "closed"] as const).map((st) => (
             <Button
               key={st}
@@ -236,10 +236,14 @@ export function SupportView() {
 
             {/* Reply Input Box */}
             <div className="space-y-2 pt-2 border-t border-border">
-              <label className="text-xs font-bold text-foreground block">
+              <label
+                htmlFor="support-reply-textarea"
+                className="text-xs font-bold text-foreground block"
+              >
                 Official Staff Response:
               </label>
               <Textarea
+                id="support-reply-textarea"
                 rows={3}
                 placeholder="Type your message to the creator..."
                 value={replyText}

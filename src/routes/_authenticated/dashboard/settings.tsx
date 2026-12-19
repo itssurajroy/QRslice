@@ -33,6 +33,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Field } from "@/components/AuthShell";
 import { PLANS, isPaid } from "@/lib/plans";
+import { isValidUpiId } from "@/lib/validation";
 import { deleteMyAccount } from "@/lib/account.functions";
 import { downloadCsv } from "@/lib/csv";
 import { Switch } from "@/components/ui/switch";
@@ -74,11 +75,13 @@ function Settings() {
 
   // Payments / UPI state (R3)
   const [upiId, setUpiId] = useState(profile.upi_id ?? "");
+  const [upiError, setUpiError] = useState<string | null>(null);
   const [savingUpi, setSavingUpi] = useState(false);
 
   // Support ticket form state (F9)
   const [ticketSubject, setTicketSubject] = useState("");
   const [ticketMessage, setTicketMessage] = useState("");
+  const [ticketErrors, setTicketErrors] = useState<{ subject?: string; message?: string }>({});
   const [submittingTicket, setSubmittingTicket] = useState(false);
 
   const getSubStatus = useServerFn(getSubscriptionStatus);
@@ -112,21 +115,32 @@ function Settings() {
   const currentPlanId = subQuery.data?.plan || profile.plan || "free";
   const plan = PLANS.find((p) => p.id === currentPlanId) ?? PLANS[0];
   const [domain, setDomain] = useState(profile.custom_domain ?? "");
+  const [domainError, setDomainError] = useState<string | null>(null);
+  const [savingDomain, setSavingDomain] = useState(false);
   const [qrColor, setQrColor] = useState(profile.qr_color ?? "#2E1065");
+  const [qrColorError, setQrColorError] = useState<string | null>(null);
 
-  async function updateSettings(values: Partial<typeof profile>) {
+  async function updateSettings(values: Partial<typeof profile>): Promise<boolean> {
     const { error } = await supabase.from("profiles").update(values).eq("id", profile.id);
     if (error) {
-      toast.error("Couldn't save. Please try again.");
-      return;
+      toast.error(error.message || "Couldn't save. Please try again.");
+      return false;
     }
     await qc.invalidateQueries({ queryKey: ["my-profile"] });
     toast.success("Saved");
+    return true;
   }
 
   async function saveUpi() {
-    setSavingUpi(true);
     const cleaned = upiId.trim();
+    if (cleaned && !isValidUpiId(cleaned)) {
+      const msg = "Enter a valid UPI ID (e.g. name@okhdfcbank).";
+      setUpiError(msg);
+      toast.error(msg);
+      return;
+    }
+    setUpiError(null);
+    setSavingUpi(true);
     const { error } = await supabase
       .from("profiles")
       .update({ upi_id: cleaned || null })
@@ -134,16 +148,26 @@ function Settings() {
     setSavingUpi(false);
 
     if (error) {
-      toast.error("Failed to save UPI ID.");
+      const msg = error.message || "Failed to save UPI ID.";
+      setUpiError(msg);
+      toast.error(msg);
       return;
     }
     await qc.invalidateQueries({ queryKey: ["my-profile"] });
-    toast.success("UPI ID updated! 0% fee tip jar active on your page.");
+    toast.success(
+      cleaned
+        ? "UPI ID updated! 0% fee tip jar active on your page."
+        : "UPI ID cleared from your profile.",
+    );
   }
 
   async function handleCreateTicket(e: React.FormEvent) {
     e.preventDefault();
-    if (!ticketSubject.trim() || !ticketMessage.trim()) {
+    const errs: { subject?: string; message?: string } = {};
+    if (!ticketSubject.trim()) errs.subject = "Please enter a subject.";
+    if (!ticketMessage.trim()) errs.message = "Please enter a message.";
+    setTicketErrors(errs);
+    if (Object.keys(errs).length > 0) {
       toast.error("Please enter both subject and message.");
       return;
     }
@@ -159,6 +183,7 @@ function Settings() {
       toast.success("Support ticket submitted! Our team will respond shortly.");
       setTicketSubject("");
       setTicketMessage("");
+      setTicketErrors({});
       await qc.invalidateQueries({ queryKey: ["my-support-tickets", profile.id] });
     } catch (err: any) {
       toast.error(err.message || "Failed to submit ticket. Please try again.");
@@ -179,7 +204,7 @@ function Settings() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-bold">Settings</h2>
+        <h1 className="text-2xl font-bold">Settings</h1>
         <p className="text-xs text-muted-foreground mt-1">
           Manage your subscription entitlements, payments & UPI, account security, and creator page
           configurations.
@@ -187,7 +212,7 @@ function Settings() {
       </div>
 
       <Tabs defaultValue="billing" className="space-y-6">
-        <TabsList className="bg-pale/80 p-1 rounded-2xl border border-border flex flex-wrap">
+        <TabsList className="bg-pale/80 p-1 rounded-2xl border border-border flex flex-wrap h-auto w-full justify-start">
           <TabsTrigger value="billing" className="gap-2 rounded-xl text-xs font-semibold">
             <CreditCard className="h-3.5 w-3.5" />
             Plan & Billing
@@ -435,15 +460,26 @@ function Settings() {
             <div className="space-y-4 max-w-lg">
               <Field
                 label="UPI ID / VPA Handle"
+                htmlFor="settings-upi-id"
+                error={upiError}
                 help="Supporter funds transfer directly into the bank account linked to this UPI ID (e.g. yourname@okhdfcbank or 9876543210@paytm)."
               >
-                <div className="flex gap-2">
+                <div className="flex flex-col sm:flex-row gap-2">
                   <Input
+                    id="settings-upi-id"
                     placeholder="name@okhdfcbank"
                     value={upiId}
-                    onChange={(e) => setUpiId(e.target.value)}
+                    onChange={(e) => {
+                      setUpiId(e.target.value);
+                      if (upiError) setUpiError(null);
+                    }}
                   />
-                  <Button disabled={savingUpi} onClick={saveUpi} className="font-bold">
+                  <Button
+                    type="button"
+                    disabled={savingUpi}
+                    onClick={saveUpi}
+                    className="font-bold"
+                  >
                     {savingUpi ? "Saving..." : "Save UPI"}
                   </Button>
                 </div>
@@ -455,8 +491,10 @@ function Settings() {
                   <span>Non-Custodial Direct Payments:</span>
                 </div>
                 <p className="text-muted-foreground leading-relaxed">
-                  QRslice never stores, escrows, or holds your money. Clicking Pay initiates direct UPI app
-                  intents (Google Pay, PhonePe, Paytm, BHIM) that transfer 100% of the funds straight into the bank account linked to your UPI ID without any intermediary delay or platform wallet.
+                  QRslice never stores, escrows, or holds your money. Clicking Pay initiates direct
+                  UPI app intents (Google Pay, PhonePe, Paytm, BHIM) that transfer 100% of the funds
+                  straight into the bank account linked to your UPI ID without any intermediary
+                  delay or platform wallet.
                 </p>
               </div>
 
@@ -485,7 +523,7 @@ function Settings() {
         {/* Tab 3: Branding & Custom Domain (F7 & R3) */}
         <TabsContent value="branding" className="space-y-6">
           {/* De-duplicate notice directing to Leads tab (R3) */}
-          <div className="flex items-center justify-between p-4 rounded-2xl border border-primary/20 bg-primary/5 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl border border-primary/20 bg-primary/5 text-xs">
             <div className="flex items-center gap-2.5">
               <Users className="h-4 w-4 text-primary" />
               <div>
@@ -507,17 +545,22 @@ function Settings() {
 
           <Card title="Custom Page QR Code" action={!isPaid(profile.plan) && <ProBadge />}>
             <div className="space-y-4">
-              <Field label="Custom QR Brand Color">
+              <Field label="Custom QR Brand Color" htmlFor="settings-qr-color" error={qrColorError}>
                 <div className="flex flex-wrap gap-2">
                   <Input
+                    id="settings-qr-color"
                     type="color"
                     aria-label="QR colour"
                     className="w-16 h-10 cursor-pointer"
                     value={qrColor}
                     disabled={!isPaid(profile.plan)}
-                    onChange={(e) => setQrColor(e.target.value)}
+                    onChange={(e) => {
+                      setQrColor(e.target.value);
+                      if (qrColorError) setQrColorError(null);
+                    }}
                   />
                   <Button
+                    type="button"
                     variant="outline"
                     disabled={!isPaid(profile.plan)}
                     className={
@@ -525,10 +568,17 @@ function Settings() {
                         ? "opacity-50 cursor-not-allowed pointer-events-none"
                         : "font-semibold text-xs"
                     }
-                    onClick={() => {
-                      if (isPaid(profile.plan)) {
-                        updateSettings({ qr_color: qrColor });
+                    onClick={async () => {
+                      if (!isPaid(profile.plan)) return;
+                      if (!/^#[0-9a-f]{6}$/i.test(qrColor.trim())) {
+                        const msg = "Select a valid hex colour (e.g. #2E1065).";
+                        setQrColorError(msg);
+                        toast.error(msg);
+                        return;
                       }
+                      setQrColorError(null);
+                      const ok = await updateSettings({ qr_color: qrColor.trim() });
+                      if (!ok) setQrColorError("Could not update QR colour. Please try again.");
                     }}
                   >
                     Save Color
@@ -572,32 +622,52 @@ function Settings() {
             {profile.plan === "business" ? (
               <div className="space-y-5">
                 <div className="space-y-2 max-w-lg">
-                  <label className="text-xs font-bold text-foreground">
-                    Your Domain / Subdomain
-                  </label>
-                  <div className="flex flex-wrap gap-2">
-                    <Input
-                      className="min-w-0 flex-1 font-mono text-xs"
-                      placeholder="links.yourdomain.com"
-                      value={domain}
-                      onChange={(e) => setDomain(e.target.value)}
-                    />
-                    <Button
-                      onClick={() => {
-                        if (
-                          domain &&
-                          !/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i.test(domain)
-                        ) {
-                          toast.error("Enter a valid domain name.");
-                          return;
-                        }
-                        updateSettings({ custom_domain: domain.toLowerCase() || null });
-                      }}
-                      className="font-bold text-xs"
-                    >
-                      Save Domain
-                    </Button>
-                  </div>
+                  <Field
+                    label="Your Domain / Subdomain"
+                    htmlFor="settings-custom-domain"
+                    error={domainError}
+                  >
+                    <div className="flex flex-wrap gap-2">
+                      <Input
+                        id="settings-custom-domain"
+                        className="min-w-0 flex-1 font-mono text-xs"
+                        placeholder="links.yourdomain.com"
+                        value={domain}
+                        onChange={(e) => {
+                          setDomain(e.target.value);
+                          if (domainError) setDomainError(null);
+                        }}
+                      />
+                      <Button
+                        type="button"
+                        disabled={savingDomain}
+                        onClick={async () => {
+                          const cleaned = domain.trim().toLowerCase();
+                          if (
+                            cleaned &&
+                            !/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i.test(cleaned)
+                          ) {
+                            const msg = "Enter a valid domain name (e.g. links.yourdomain.com).";
+                            setDomainError(msg);
+                            toast.error(msg);
+                            return;
+                          }
+                          setDomainError(null);
+                          setSavingDomain(true);
+                          const ok = await updateSettings({ custom_domain: cleaned || null });
+                          setSavingDomain(false);
+                          if (!ok) {
+                            setDomainError(
+                              "Could not update custom domain. Check domain format or Business plan eligibility.",
+                            );
+                          }
+                        }}
+                        className="font-bold text-xs"
+                      >
+                        {savingDomain ? "Saving..." : "Save Domain"}
+                      </Button>
+                    </div>
+                  </Field>
                 </div>
 
                 {/* DNS Configuration Wizard Guide (F7) */}
@@ -678,22 +748,32 @@ function Settings() {
             desc="Have an issue or question about your creator page? Send a direct message to our engineering and support team."
           >
             <form onSubmit={handleCreateTicket} className="space-y-4 max-w-lg">
-              <Field label="Subject">
+              <Field label="Subject" htmlFor="ticket-subject" error={ticketErrors.subject}>
                 <Input
+                  id="ticket-subject"
                   maxLength={100}
                   placeholder="e.g. Question about custom QR frame / Page setup"
                   value={ticketSubject}
-                  onChange={(e) => setTicketSubject(e.target.value)}
+                  onChange={(e) => {
+                    setTicketSubject(e.target.value);
+                    if (ticketErrors.subject)
+                      setTicketErrors((x) => ({ ...x, subject: undefined }));
+                  }}
                 />
               </Field>
 
-              <Field label="Message">
+              <Field label="Message" htmlFor="ticket-message" error={ticketErrors.message}>
                 <Textarea
+                  id="ticket-message"
                   rows={4}
                   maxLength={1000}
                   placeholder="Describe your issue or question in detail..."
                   value={ticketMessage}
-                  onChange={(e) => setTicketMessage(e.target.value)}
+                  onChange={(e) => {
+                    setTicketMessage(e.target.value);
+                    if (ticketErrors.message)
+                      setTicketErrors((x) => ({ ...x, message: undefined }));
+                  }}
                 />
               </Field>
 
@@ -715,15 +795,22 @@ function Settings() {
               <div className="divide-y divide-border rounded-xl border border-border">
                 {myTicketsQuery.data.map((ticket: any) => (
                   <div key={ticket.id} className="p-4 space-y-2 text-xs">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2 min-w-0">
                         <span className="font-bold text-foreground text-sm">{ticket.subject}</span>
                         <Badge
-                          variant={ticket.status === "resolved" ? "secondary" : "outline"}
-                          className={`text-[10px] uppercase font-bold ${ticket.status === "open"
+                          variant={
+                            ticket.status === "answered" || ticket.status === "closed"
+                              ? "secondary"
+                              : "outline"
+                          }
+                          className={`text-[10px] uppercase font-bold ${
+                            ticket.status === "open"
                               ? "bg-amber-500/10 text-amber-700 border-amber-500/20"
-                              : "bg-emerald-500/10 text-emerald-700 border-emerald-500/20"
-                            }`}
+                              : ticket.status === "closed"
+                                ? "bg-muted text-muted-foreground border-border"
+                                : "bg-emerald-500/10 text-emerald-700 border-emerald-500/20"
+                          }`}
                         >
                           {ticket.status}
                         </Badge>
@@ -747,12 +834,12 @@ function Settings() {
                           <div key={idx} className="space-y-1 text-xs">
                             <p className="text-foreground">{reply.message || reply.text}</p>
                             <span className="text-[10px] text-muted-foreground block">
-                              {reply.author || "Support Engineer"} ·{" "}
+                              {reply.sender || reply.author || "Support Engineer"} ·{" "}
                               {reply.createdAt
                                 ? new Date(reply.createdAt).toLocaleTimeString([], {
-                                  hour: "2-digit",
-                                  minute: "2-digit",
-                                })
+                                    hour: "2-digit",
+                                    minute: "2-digit",
+                                  })
                                 : "Just now"}
                             </span>
                           </div>
@@ -774,11 +861,11 @@ function Settings() {
         <TabsContent value="account" className="space-y-6">
           <Card title="Account Profile">
             <div className="space-y-4 max-w-lg">
-              <Field label="Full Name">
-                <Input value={name || profile.display_name || ""} readOnly />
+              <Field label="Full Name" htmlFor="account-full-name">
+                <Input id="account-full-name" value={name || profile.display_name || ""} readOnly />
               </Field>
-              <Field label="Email Address">
-                <Input value={user.data?.email ?? ""} readOnly />
+              <Field label="Email Address" htmlFor="account-email">
+                <Input id="account-email" value={user.data?.email ?? ""} readOnly />
               </Field>
               <div className="flex flex-wrap gap-2 pt-2">
                 <Button variant="outline" size="sm" asChild className="text-xs font-semibold">
@@ -806,8 +893,9 @@ function Settings() {
               This action cannot be reversed.
             </p>
             <div className="mt-4 space-y-3">
-              <Field label="Type DELETE to confirm">
+              <Field label="Type DELETE to confirm" htmlFor="delete-account-confirm">
                 <Input
+                  id="delete-account-confirm"
                   value={confirm}
                   onChange={(e) => setConfirm(e.target.value)}
                   className="max-w-xs text-xs"

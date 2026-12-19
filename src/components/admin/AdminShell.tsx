@@ -61,7 +61,7 @@ export function AdminPending() {
           ))}
         </div>
       </aside>
-      <div className="lg:pl-60">
+      <div className="min-w-0 lg:pl-60">
         <header className="border-b border-border bg-card px-4 py-4 md:px-8 flex items-center justify-between">
           <Skeleton className="h-7 w-36 rounded-lg" />
           <div className="flex gap-2">
@@ -69,7 +69,11 @@ export function AdminPending() {
             <Skeleton className="h-8 w-28 rounded-lg" />
           </div>
         </header>
-        <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 md:p-8">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="mx-auto max-w-7xl space-y-6 px-4 py-6 md:p-8"
+        >
           <AdminSkeleton />
         </main>
       </div>
@@ -84,7 +88,7 @@ export function AdminShell() {
     select: (s) => ({ path: s.location.pathname, isLoading: s.isLoading }),
   });
   const profileQuery = useQuery(myProfileQuery);
-  const username = profileQuery.data?.username || "suraj";
+  const username = profileQuery.data?.username;
 
   const signOut = async () => {
     await qc.cancelQueries();
@@ -117,7 +121,7 @@ export function AdminShell() {
           Sign out
         </Button>
       </aside>
-      <div className="lg:pl-60">
+      <div className="min-w-0 lg:pl-60">
         <header className="border-b border-border bg-card px-4 py-4 md:px-8">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h1 className="text-xl font-bold text-foreground">QRslice Admin</h1>
@@ -134,17 +138,19 @@ export function AdminShell() {
                   Creator Dashboard
                 </Link>
               </Button>
-              <Button size="sm" variant="ghost" asChild>
-                <a
-                  href={`/${username}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="gap-1.5 text-xs text-muted-foreground hover:text-foreground"
-                >
-                  <ExternalLink className="h-3.5 w-3.5" />
-                  View public page
-                </a>
-              </Button>
+              {username && (
+                <Button size="sm" variant="ghost" asChild>
+                  <a
+                    href={`/${username}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    View public page
+                  </a>
+                </Button>
+              )}
               <Button
                 size="icon"
                 variant="ghost"
@@ -170,7 +176,12 @@ export function AdminShell() {
             ))}
           </nav>
         </header>
-        <main key={path} className="mx-auto max-w-7xl space-y-6 px-4 py-6 md:p-8">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          key={path}
+          className="mx-auto max-w-7xl space-y-6 px-4 py-6 md:p-8"
+        >
           {isLoading ? (
             <AdminSkeleton />
           ) : (

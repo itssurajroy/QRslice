@@ -44,7 +44,15 @@ describe("App routing", () => {
     ["/refund-policy", "/refund-policy"],
     ["/cookie-policy", "/cookie-policy"],
     ["/contact", "/contact"],
-  ])("matches %s before the username route", (path, routeId) => {
+    ["/moderator", "/_authenticated/moderator"],
+    ["/forgot-password", "/forgot-password"],
+    ["/reset-password", "/reset-password"],
+    ["/s/test-short", "/s/$code"],
+    ["/d/dtk_test123", "/d/$token"],
+    ["/creator_one/media-kit", "/$username_/media-kit"],
+    ["/creator_one/store/notion-pack", "/$username_/store/$slug"],
+    ["/creator_one", "/$username"],
+  ])("matches %s to %s without route collision", (path, routeId) => {
     const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
     expect(router.matchRoutes(path).at(-1)?.routeId).toBe(routeId);
   });

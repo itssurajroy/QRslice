@@ -1,11 +1,6 @@
 import { useState } from "react";
 import { Check, ShieldCheck, Sparkles, ExternalLink, Info } from "lucide-react";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 
 export interface VerifiedBadgeProps {
@@ -15,12 +10,7 @@ export interface VerifiedBadgeProps {
   size?: "sm" | "md" | "lg";
 }
 
-export function VerifiedBadge({
-  badge,
-  username,
-  category,
-  size = "md",
-}: VerifiedBadgeProps) {
+export function VerifiedBadge({ badge, username, category, size = "md" }: VerifiedBadgeProps) {
   const [modalOpen, setModalOpen] = useState(false);
 
   if (!badge || badge === "none") return null;
@@ -42,9 +32,7 @@ export function VerifiedBadge({
           setModalOpen(true);
         }}
         title={
-          isGold
-            ? `Official Gold Verified Badge • @${username}`
-            : `Verified Creator • @${username}`
+          isGold ? `Official Gold Verified Badge • @${username}` : `Verified Creator • @${username}`
         }
         className="inline-flex items-center justify-center transition-transform hover:scale-110 focus:outline-hidden cursor-pointer"
         aria-label={isGold ? "Official Gold Verified Badge" : "Verified Badge"}
@@ -124,9 +112,7 @@ export function VerifiedBadge({
           <div className="space-y-4 pt-3 text-xs leading-relaxed">
             {isGold ? (
               <div className="rounded-xl border border-amber-200/80 bg-amber-50/70 p-3.5 text-amber-900">
-                <p className="font-semibold">
-                  This profile holds an Official Gold Verified Badge.
-                </p>
+                <p className="font-semibold">This profile holds an Official Gold Verified Badge.</p>
                 <p className="mt-1 text-[11px] text-amber-800/90 leading-normal">
                   The gold badge is a limited form of recognition reserved for established public
                   figures, global organizations, and recognized brands with high public visibility

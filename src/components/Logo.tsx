@@ -10,9 +10,9 @@ export interface LogoProps {
 }
 
 /**
- * Official QrSlice Brand Logo
- * Features the signature gradient ring 'Q' with interior QR matrix and cursor pointer slice,
- * paired with 'Qr' (midnight violet) and 'Slice' (electric violet) typography.
+ * Official QRslice Brand Logo
+ * Features the signature purple-gradient ring 'Q' with interior QR matrix and cursor pointer slice,
+ * paired with 'QR' (dark indigo / white) and 'slice' (electric purple) wordmark typography.
  */
 export function Logo({
   className = "",
@@ -22,10 +22,10 @@ export function Logo({
   inverted = false,
 }: LogoProps) {
   const iconSizes = {
-    xs: 20,
-    sm: 26,
-    md: 32,
-    lg: 40,
+    xs: 24,
+    sm: 30,
+    md: 36,
+    lg: 42,
     xl: 52,
   };
 
@@ -41,24 +41,29 @@ export function Logo({
 
   const content = (
     <span className={`inline-flex items-center gap-2 select-none ${className}`}>
-      {/* 1. Official QrSlice Q-Ring + Cursor Emblem */}
+      {/* 1. Official QRslice Icon Emblem (transparent) */}
       {variant !== "wordmark" && (
-        <img
-          src="/logo-icon.png"
-          alt="QrSlice Icon"
-          width={iconPx}
-          height={iconPx}
-          className="flex-none object-contain drop-shadow-xs transition-transform duration-200 group-hover:scale-105"
-        />
+        <span
+          className="inline-flex flex-none items-center justify-center rounded-lg"
+          style={{ width: iconPx, height: iconPx }}
+        >
+          <img
+            src="/logo-icon-only-transparent.png"
+            alt="QRslice"
+            width={iconPx}
+            height={iconPx}
+            className="h-full w-full object-contain transition-transform duration-200 group-hover:scale-105"
+          />
+        </span>
       )}
 
-      {/* 2. Official Wordmark: Qr (dark/white) + Slice (vibrant violet) */}
+      {/* 2. Official Wordmark: QR (dark indigo / white) + slice (primary purple) */}
       {variant !== "icon" && (
         <span
-          className={`inline-flex items-baseline font-black tracking-tight ${textSizes[size]} leading-none`}
+          className={`inline-flex items-baseline font-extrabold tracking-tight ${textSizes[size]} leading-none`}
         >
-          <span className={inverted ? "text-white" : "text-slate-900"}>Qr</span>
-          <span className={inverted ? "text-purple-300" : "text-violet-600"}>Slice</span>
+          <span className={inverted ? "text-white" : "text-[#17142B]"}>QR</span>
+          <span className={inverted ? "text-purple-300" : "text-[#5738F5]"}>slice</span>
         </span>
       )}
     </span>

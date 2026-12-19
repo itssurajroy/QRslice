@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { getPlatformPublicStatus } from "@/lib/admin.functions";
 import {
   AuthShell,
   Field,
@@ -12,6 +13,21 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { isValidEmail } from "@/lib/validation";
+
+function getSafeRedirectPath(raw: unknown): string {
+  if (typeof raw !== "string") return "/dashboard";
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.startsWith("/\\")) {
+    return "/dashboard";
+  }
+  try {
+    const parsed = new URL(trimmed, "https://qrslice.local");
+    if (parsed.origin !== "https://qrslice.local") return "/dashboard";
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return "/dashboard";
+  }
+}
 import {
   AlertCircle,
   Loader2,
@@ -56,17 +72,48 @@ export function SignUp() {
   const [busy, setBusy] = useState(false);
   const [oauthBusy, setOauthBusy] = useState(false);
   const [successNotice, setSuccessNotice] = useState<string | null>(null);
+  const [signupsAllowed, setSignupsAllowed] = useState(true);
 
-  const suggestedHandle = name.trim().toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 24);
+  const redirectTarget = getSafeRedirectPath(
+    typeof window !== "undefined"
+      ? new URLSearchParams(window.location.search).get("redirect")
+      : null,
+  );
+
+  useEffect(() => {
+    let active = true;
+    getPlatformPublicStatus()
+      .then((status) => {
+        if (active && status && typeof status.signupsAllowed === "boolean") {
+          setSignupsAllowed(status.signupsAllowed);
+        }
+      })
+      .catch(() => {
+        if (active) setSignupsAllowed(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const suggestedHandle = name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "")
+    .slice(0, 24);
 
   const handleGoogleSignUp = async () => {
+    if (!signupsAllowed) {
+      setErrors({ form: "New registrations are currently closed. Please try again later." });
+      return;
+    }
     try {
       setOauthBusy(true);
       setErrors({});
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${window.location.origin}/dashboard`,
+          redirectTo: `${window.location.origin}${redirectTarget}`,
         },
       });
       if (error) {
@@ -81,6 +128,10 @@ export function SignUp() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!signupsAllowed) {
+      setErrors({ form: "New registrations are currently closed. Please try again later." });
+      return;
+    }
     const er: Record<string, string> = {};
 
     if (!name.trim()) er.name = "Please enter your full name or creator handle.";
@@ -104,7 +155,7 @@ export function SignUp() {
           full_name: name.trim(),
           receive_updates: receiveUpdates,
         },
-        emailRedirectTo: `${window.location.origin}/dashboard`,
+        emailRedirectTo: `${window.location.origin}${redirectTarget}`,
       },
     });
 
@@ -136,7 +187,7 @@ export function SignUp() {
       return;
     }
 
-    await nav({ to: "/dashboard" });
+    await nav({ to: redirectTarget as "/dashboard" });
   };
 
   return (
@@ -154,11 +205,35 @@ export function SignUp() {
       }
     >
       <div className="space-y-4">
+        {!signupsAllowed && (
+          <div
+            role="status"
+            className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950 space-y-2"
+          >
+            <div className="flex items-center gap-2 font-bold text-amber-900">
+              <AlertCircle className="h-4 w-4 shrink-0 text-amber-700" />
+              New Registrations Currently Closed
+            </div>
+            <p className="leading-relaxed text-amber-900/90">
+              Creator sign-ups are temporarily paused. If you already have an account, you can sign
+              in below or reach out to our team for access updates.
+            </p>
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <Link to="/sign-in" className="font-bold text-primary hover:underline">
+                Sign in to existing account &rarr;
+              </Link>
+              <Link to="/contact" className="font-semibold text-amber-900 hover:underline">
+                Contact support
+              </Link>
+            </div>
+          </div>
+        )}
+
         {/* Social Sign Up */}
         <GoogleOAuthButton
           text="Sign up with Google"
           onClick={handleGoogleSignUp}
-          disabled={busy || oauthBusy}
+          disabled={!signupsAllowed || busy || oauthBusy}
         />
 
         {/* Divider */}
@@ -198,11 +273,7 @@ export function SignUp() {
           <Field label="Your Name or Creator Brand" htmlFor="name" error={errors.name}>
             <div className="space-y-1.5">
               <div className="relative">
-                <input
-                  type="hidden"
-                  id="handle-hidden"
-                  value={suggestedHandle}
-                />
+                <input type="hidden" id="handle-hidden" value={suggestedHandle} />
                 <User className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none transition-colors" />
                 <Input
                   id="name"
@@ -219,7 +290,7 @@ export function SignUp() {
                     }
                   }}
                   autoComplete="name"
-                  disabled={busy || oauthBusy}
+                  disabled={!signupsAllowed || busy || oauthBusy}
                   className="h-11 pl-10 pr-3.5 text-sm bg-background border-input focus-visible:ring-2 focus-visible:ring-primary/20 focus-visible:border-primary transition-all rounded-xl"
                 />
               </div>
@@ -253,7 +324,7 @@ export function SignUp() {
                   }
                 }}
                 autoComplete="email"
-                disabled={busy || oauthBusy}
+                disabled={!signupsAllowed || busy || oauthBusy}
                 className="h-11 pl-10 pr-3.5 text-sm bg-background border-input focus-visible:ring-2 focus-visible:ring-primary/20 focus-visible:border-primary transition-all rounded-xl"
               />
             </div>
@@ -276,7 +347,7 @@ export function SignUp() {
               autoComplete="new-password"
               placeholder="At least 8 characters..."
               required
-              disabled={busy || oauthBusy}
+              disabled={!signupsAllowed || busy || oauthBusy}
             />
             <PasswordStrengthMeter password={password} />
           </Field>
@@ -350,7 +421,7 @@ export function SignUp() {
           <Button
             type="submit"
             className="w-full h-11 font-bold text-sm bg-primary hover:bg-primary-deep text-primary-foreground shadow-xs hover:shadow-md transition-all active:scale-[0.99] rounded-xl cursor-pointer"
-            disabled={busy || oauthBusy}
+            disabled={!signupsAllowed || busy || oauthBusy}
           >
             {busy ? (
               <>

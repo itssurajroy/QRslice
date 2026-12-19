@@ -1,13 +1,5 @@
 import { useState, useEffect } from "react";
-import {
-  Download,
-  Copy,
-  Check,
-  AlertTriangle,
-  ArrowRight,
-  Sparkles,
-  ExternalLink,
-} from "lucide-react";
+import { Download, Copy, Check, AlertTriangle, ArrowRight, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,8 +14,6 @@ import {
   checkColorContrast,
   type QrErrorCorrectionLevel,
 } from "@/lib/qr-engine";
-
-export { downloadQrPng, downloadQrSvg };
 
 export interface SharedQrPreviewProps {
   payload: string;
@@ -88,7 +78,7 @@ export function SharedQrPreview({
         setSvgStr(svg);
         setLoading(false);
       })
-      .catch((err) => {
+      .catch(() => {
         if (!alive) return;
         setLoading(false);
         setPngUrl(null);
@@ -213,20 +203,20 @@ export function SharedQrPreview({
           </div>
         )}
 
-        <div className="relative flex h-64 w-64 items-center justify-center overflow-hidden rounded-xl bg-white shadow-inner">
+        <div className="relative flex w-full max-w-[16rem] aspect-square items-center justify-center overflow-hidden rounded-xl bg-white shadow-inner">
           {loading ? (
             <div className="flex flex-col items-center gap-2 text-xs text-muted-foreground animate-pulse">
               <Sparkles className="h-6 w-6 text-primary animate-spin" />
               <span>Generating vector QR...</span>
             </div>
           ) : pngUrl ? (
-            <div className="relative">
+            <div className="relative h-full w-full">
               <img
                 src={pngUrl}
                 alt="Generated QR Code"
                 loading="lazy"
                 decoding="async"
-                className="h-60 w-60 object-contain transition-transform"
+                className="h-full w-full p-2 object-contain transition-transform"
               />
               {customLogoUrl && (
                 <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
@@ -272,6 +262,7 @@ export function SharedQrPreview({
       {/* Download & Copy Buttons */}
       <div className="mt-6 flex w-full flex-col gap-2.5">
         <Button
+          type="button"
           onClick={handleDownloadPng}
           disabled={!pngUrl || loading}
           className="w-full gap-2 rounded-2xl py-6 font-bold shadow-md shadow-primary/20"
@@ -282,6 +273,7 @@ export function SharedQrPreview({
 
         <div className="grid grid-cols-2 gap-2">
           <Button
+            type="button"
             variant="outline"
             onClick={handleDownloadSvg}
             disabled={!svgStr || loading}
@@ -292,6 +284,7 @@ export function SharedQrPreview({
           </Button>
 
           <Button
+            type="button"
             variant="outline"
             onClick={handleCopy}
             disabled={!pngUrl || loading}
@@ -311,7 +304,6 @@ export function SharedQrPreview({
 }
 
 export function QrSliceConversionCard({
-  toolContext = "custom QR code",
   strongCta = false,
 }: {
   toolContext?: string;
@@ -326,11 +318,11 @@ export function QrSliceConversionCard({
         </div>
         <h2 className="text-2xl font-black text-violet-ink sm:text-3xl">
           {strongCta
-            ? "Connect this QR to a dynamic, high-converting QrSlice page"
+            ? "Connect this QR to a dynamic, high-converting QRslice page"
             : "Turn this QR into an all-in-one creator storefront"}
         </h2>
         <p className="mt-3 text-sm text-muted-foreground leading-relaxed md:text-base">
-          Create your own QrSlice page with links, videos, digital downloads, and 0% fee UPI
+          Create your own QRslice page with links, videos, digital downloads, and 0% fee UPI
           payments — all accessible through one dynamic QR code that never expires.
         </p>
 
@@ -341,7 +333,7 @@ export function QrSliceConversionCard({
             className="rounded-full px-8 font-bold shadow-lg shadow-primary/20"
           >
             <a href="/sign-up">
-              Create Your Free QrSlice Page
+              Create Your Free QRslice Page
               <ArrowRight className="ml-2 h-4 w-4" />
             </a>
           </Button>

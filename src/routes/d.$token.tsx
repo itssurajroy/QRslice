@@ -5,7 +5,6 @@ import {
   AlertCircle,
   CheckCircle2,
   FileText,
-  Mail,
   Loader2,
   Clock,
   ArrowRight,
@@ -14,7 +13,12 @@ import {
 import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { serveStoreDownload, resendStoreDownloadReceipt } from "@/lib/store.functions";
+import {
+  getStoreDownloadDetails,
+  serveStoreDownload,
+  resendStoreDownloadReceipt,
+} from "@/lib/store.functions";
+import { isValidEmail } from "@/lib/validation";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/d/$token")({
@@ -27,17 +31,32 @@ export const Route = createFileRoute("/d/$token")({
   component: DownloadTokenPage,
 });
 
+type DownloadDetailsState =
+  | {
+      expired: true;
+      message: string;
+    }
+  | {
+      expired: false;
+      files: Array<{ id?: string; fileName: string; sizeBytes?: number }>;
+      remainingDownloads: number;
+      maxDownloads: number;
+      downloadsUsed: number;
+      expiresAt: string;
+      productTitle?: string;
+      orderId?: string;
+    };
+
 export function DownloadTokenPage() {
   const { token } = Route.useParams();
 
   const [loading, setLoading] = useState(true);
-  const [downloadData, setDownloadData] = useState<{
-    expired: boolean;
-    message?: string;
-    files?: { fileName: string; signedUrl: string; sizeBytes?: number }[];
-    remainingDownloads?: number;
-    expiresAt?: string;
-  } | null>(null);
+  const [downloadData, setDownloadData] = useState<DownloadDetailsState | null>(null);
+
+  // Cache signed URLs per session so multi-file downloads consume only 1 download count
+  const [signedUrls, setSignedUrls] = useState<Record<string, string>>({});
+  const [downloadingFile, setDownloadingFile] = useState<string | null>(null);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
 
   // Resend form state for expired links
   const [resendEmail, setResendEmail] = useState("");
@@ -47,24 +66,44 @@ export function DownloadTokenPage() {
 
   useEffect(() => {
     let active = true;
-    void serveStoreDownload({ data: { token } })
+    setLoading(true);
+    setSignedUrls({});
+    setDownloadError(null);
+
+    void getStoreDownloadDetails({ data: { token } })
       .then((res) => {
-        if (active) {
-          setDownloadData(res);
-          setLoading(false);
-        }
-      })
-      .catch((err: unknown) => {
-        if (active) {
+        if (!active) return;
+        if (res.expired) {
           setDownloadData({
             expired: true,
             message:
-              err instanceof Error
-                ? err.message
-                : "This download link has expired. Enter your email below to have the receipt re-sent.",
+              res.message ||
+              "This download link has expired. Enter your email below to have the receipt re-sent.",
           });
-          setLoading(false);
+        } else {
+          setDownloadData({
+            expired: false,
+            files: res.files ?? [],
+            remainingDownloads: res.remainingDownloads ?? 5,
+            maxDownloads: res.maxDownloads ?? 5,
+            downloadsUsed: res.downloadsUsed ?? 0,
+            expiresAt: res.expiresAt,
+            productTitle: res.productTitle,
+            orderId: res.orderId,
+          });
         }
+        setLoading(false);
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        setDownloadData({
+          expired: true,
+          message:
+            err instanceof Error
+              ? err.message
+              : "This download link has expired. Enter your email below to have the receipt re-sent.",
+        });
+        setLoading(false);
       });
 
     return () => {
@@ -72,9 +111,76 @@ export function DownloadTokenPage() {
     };
   }, [token]);
 
+  const handleDownloadFile = async (fileName: string) => {
+    setDownloadError(null);
+
+    // Reuse cached signed URL within the same browser session without burning extra download counts
+    const cached = signedUrls[fileName];
+    if (cached) {
+      window.open(cached, "_blank", "noopener,noreferrer");
+      toast.success(`Starting download: ${fileName}`);
+      return;
+    }
+
+    setDownloadingFile(fileName);
+    try {
+      const res = await serveStoreDownload({ data: { token } });
+      if (res.expired) {
+        setDownloadData({
+          expired: true,
+          message:
+            res.message ||
+            "This download link has expired. Enter your email below to have the receipt re-sent.",
+        });
+        toast.error(res.message);
+        return;
+      }
+
+      const returnedFiles = res.files ?? [];
+      if (returnedFiles.length === 0) {
+        setDownloadError("No downloadable files were found for this order.");
+        toast.error("No downloadable files found.");
+        return;
+      }
+
+      const urlMap: Record<string, string> = {};
+      for (const f of returnedFiles) {
+        urlMap[f.fileName] = f.signedUrl;
+      }
+      setSignedUrls(urlMap);
+
+      setDownloadData((prev) => {
+        if (!prev || prev.expired) return prev;
+        const nextRemaining =
+          typeof res.remainingDownloads === "number"
+            ? res.remainingDownloads
+            : Math.max(0, prev.remainingDownloads - 1);
+        return {
+          ...prev,
+          remainingDownloads: nextRemaining,
+          downloadsUsed: Math.max(0, prev.maxDownloads - nextRemaining),
+        };
+      });
+
+      const target = returnedFiles.find((f) => f.fileName === fileName) || returnedFiles[0];
+      if (target?.signedUrl) {
+        window.open(target.signedUrl, "_blank", "noopener,noreferrer");
+        toast.success(`Starting download: ${target.fileName}`);
+      }
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error ? err.message : "Download failed. Please check your email receipt.";
+      setDownloadError(msg);
+      toast.error(msg);
+    } finally {
+      setDownloadingFile(null);
+    }
+  };
+
   const handleResendReceipt = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!resendEmail.trim() || !resendEmail.includes("@")) {
+    const cleaned = resendEmail.trim().toLowerCase();
+    if (!isValidEmail(cleaned)) {
       setResendError("Please enter a valid email address.");
       return;
     }
@@ -82,7 +188,7 @@ export function DownloadTokenPage() {
     setResendError(null);
     try {
       await resendStoreDownloadReceipt({
-        data: { email: resendEmail.trim().toLowerCase(), tokenOrOrderId: token },
+        data: { email: cleaned, tokenOrOrderId: token },
       });
       setResendSuccess(true);
       toast.success("Receipt and fresh download link sent to your email!");
@@ -113,26 +219,33 @@ export function DownloadTokenPage() {
             to="/"
             className="text-xs font-semibold text-muted-foreground hover:text-ink transition flex items-center gap-1"
           >
-            Back to website <ArrowRight className="h-3 w-3" />
+            Back to website <ArrowRight className="h-3 w-3" aria-hidden="true" />
           </Link>
         </div>
       </header>
 
       {/* Main Download Card */}
-      <main className="flex-1 flex items-center justify-center p-4 sm:p-8">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="flex-1 flex items-center justify-center p-4 sm:p-8"
+      >
         <div className="w-full max-w-lg bg-card rounded-3xl border border-border p-6 sm:p-10 shadow-sm space-y-6">
           {loading ? (
-            <div className="py-12 flex flex-col items-center justify-center space-y-3">
-              <Loader2 className="h-8 w-8 text-primary animate-spin" />
+            <div
+              className="py-12 flex flex-col items-center justify-center space-y-3"
+              role="status"
+            >
+              <Loader2 className="h-8 w-8 text-primary animate-spin" aria-hidden="true" />
               <p className="text-sm font-semibold text-muted-foreground">
                 Verifying secure download token...
               </p>
             </div>
-          ) : downloadData?.expired ? (
+          ) : !downloadData || downloadData.expired ? (
             /* Expired Download State & Resend Form */
             <div className="space-y-6 animate-in fade-in">
               <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-600 flex items-center justify-center">
-                <Clock className="h-6 w-6" />
+                <Clock className="h-6 w-6" aria-hidden="true" />
               </div>
 
               <div className="space-y-2">
@@ -140,36 +253,59 @@ export function DownloadTokenPage() {
                   Download Link Expired
                 </h1>
                 <p className="text-sm text-muted-foreground leading-relaxed">
-                  This download link has expired. Enter your email below to have the receipt re-sent.
+                  {downloadData?.message ||
+                    "This download link has expired. Enter your email below to have the receipt re-sent."}
                 </p>
               </div>
 
               {resendSuccess ? (
-                <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-4 text-xs text-emerald-900 space-y-1.5">
-                  <div className="flex items-center gap-2 font-bold text-emerald-700">
-                    <CheckCircle2 className="h-4 w-4" />
+                <div
+                  role="status"
+                  className="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-4 text-xs text-emerald-900 space-y-2"
+                >
+                  <div className="flex items-center gap-2 font-bold text-sm text-emerald-700">
+                    <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                     Receipt Sent!
                   </div>
                   <p className="text-muted-foreground">
-                    We've emailed a new download link to <strong>{resendEmail}</strong>. Please check your inbox.
+                    We've emailed a new download link to <strong>{resendEmail}</strong>. Please
+                    check your inbox.
                   </p>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setResendSuccess(false)}
+                    className="h-8 px-2 text-xs font-semibold text-primary"
+                  >
+                    Try a different email
+                  </Button>
                 </div>
               ) : (
-                <form onSubmit={handleResendReceipt} className="space-y-4">
+                <form onSubmit={handleResendReceipt} noValidate className="space-y-4">
                   {resendError && (
-                    <div className="rounded-xl border border-destructive/20 bg-destructive/5 p-3 text-xs text-destructive flex items-start gap-2">
-                      <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                    <div
+                      role="alert"
+                      className="rounded-xl border border-destructive/20 bg-destructive/5 p-3 text-xs text-destructive flex items-start gap-2"
+                    >
+                      <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
                       <div>{resendError}</div>
                     </div>
                   )}
 
                   <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-ink">Purchase Email Address</label>
+                    <label htmlFor="resend-email" className="text-xs font-semibold text-ink">
+                      Purchase Email Address
+                    </label>
                     <Input
+                      id="resend-email"
                       type="email"
                       placeholder="you@domain.com"
                       value={resendEmail}
-                      onChange={(e) => setResendEmail(e.target.value)}
+                      onChange={(e) => {
+                        setResendEmail(e.target.value);
+                        if (resendError) setResendError(null);
+                      }}
                       required
                       className="h-11 text-sm"
                       disabled={resendBusy}
@@ -183,7 +319,7 @@ export function DownloadTokenPage() {
                   >
                     {resendBusy ? (
                       <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
                         Re-sending receipt...
                       </>
                     ) : (
@@ -197,63 +333,102 @@ export function DownloadTokenPage() {
             /* Active Download State */
             <div className="space-y-6 animate-in fade-in">
               <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
-                  <CheckCircle2 className="h-6 w-6" />
+                <div className="w-12 h-12 shrink-0 rounded-2xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
+                  <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
                 </div>
-                <div>
-                  <h1 className="text-2xl font-extrabold text-ink tracking-tight">
-                    Your Files Are Ready
+                <div className="min-w-0">
+                  <h1 className="text-2xl font-extrabold text-ink tracking-tight truncate">
+                    {downloadData.productTitle || "Your Files Are Ready"}
                   </h1>
                   <p className="text-xs text-muted-foreground">
-                    Remaining downloads: {downloadData?.remainingDownloads ?? 5} of 5
+                    Remaining downloads: {downloadData.remainingDownloads} of{" "}
+                    {downloadData.maxDownloads}
                   </p>
                 </div>
               </div>
 
+              {downloadError && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-destructive/20 bg-destructive/5 p-3 text-xs text-destructive flex items-start gap-2"
+                >
+                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+                  <div>{downloadError}</div>
+                </div>
+              )}
+
               {/* Files List */}
               <div className="space-y-3">
                 <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                  Available Files
+                  Available Files ({downloadData.files.length})
                 </div>
-                <div className="space-y-2.5">
-                  {downloadData?.files?.map((file, idx) => (
-                    <div
-                      key={idx}
-                      className="p-4 rounded-2xl border border-border bg-pale/50 flex items-center justify-between gap-3"
-                    >
-                      <div className="flex items-center gap-3 truncate">
-                        <FileText className="h-5 w-5 text-primary shrink-0" />
-                        <div className="truncate">
-                          <div className="font-semibold text-sm text-ink truncate">{file.fileName}</div>
-                          <div className="text-xs text-muted-foreground">
-                            Digital File{formatBytes(file.sizeBytes)}
-                          </div>
-                        </div>
-                      </div>
 
-                      <a
-                        href={file.signedUrl}
-                        download={file.fileName}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-bold shrink-0 transition"
-                      >
-                        <Download className="h-3.5 w-3.5" />
-                        Download
-                      </a>
-                    </div>
-                  ))}
-                </div>
+                {downloadData.files.length === 0 ? (
+                  <div className="rounded-2xl border border-dashed border-border bg-pale/40 p-5 text-center text-xs text-muted-foreground">
+                    No downloadable files are attached to this product yet. Please check your email
+                    receipt or contact the creator.
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {downloadData.files.map((file, idx) => {
+                      const isBusy = downloadingFile === file.fileName;
+                      const isCached = Boolean(signedUrls[file.fileName]);
+                      return (
+                        <div
+                          key={file.id || idx}
+                          className="p-4 rounded-2xl border border-border bg-pale/50 flex items-center justify-between gap-3"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <FileText
+                              className="h-5 w-5 text-primary shrink-0"
+                              aria-hidden="true"
+                            />
+                            <div className="min-w-0">
+                              <div className="font-semibold text-sm text-ink truncate">
+                                {file.fileName}
+                              </div>
+                              <div className="text-xs text-muted-foreground">
+                                Digital File{formatBytes(file.sizeBytes)}
+                                {isCached ? " • Ready" : ""}
+                              </div>
+                            </div>
+                          </div>
+
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={isBusy}
+                            onClick={() => handleDownloadFile(file.fileName)}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 h-9 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-bold shrink-0 transition"
+                          >
+                            {isBusy ? (
+                              <>
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                                Preparing...
+                              </>
+                            ) : (
+                              <>
+                                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                                Download
+                              </>
+                            )}
+                          </Button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
-              {/* Download Expiry Warning */}
+              {/* Download Expiry Info */}
               <div className="p-3.5 rounded-2xl border border-border/80 bg-muted/30 text-xs text-muted-foreground space-y-1">
                 <div className="flex items-center gap-1.5 font-semibold text-ink">
-                  <ShieldCheck className="h-4 w-4 text-emerald-500" />
+                  <ShieldCheck className="h-4 w-4 text-emerald-500" aria-hidden="true" />
                   <span>Secure Expiring Link</span>
                 </div>
                 <p className="text-[11px] leading-relaxed">
-                  This download link is cryptographically signed and valid for 30 days. You can download each file up to 5 times.
+                  This download link is cryptographically signed and valid for 30 days. You can
+                  trigger up to {downloadData.maxDownloads} download sessions.
                 </p>
               </div>
             </div>

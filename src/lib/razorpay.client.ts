@@ -144,15 +144,15 @@ export async function verifyPaymentApi(params: {
 /**
  * High-level helper: Creates order, opens Razorpay modal, and verifies payment signature on completion.
  */
-export async function triggerRazorpayStandardCheckout(
-  options: RazorpayCheckoutOptions,
-): Promise<{
+export async function triggerRazorpayStandardCheckout(options: RazorpayCheckoutOptions): Promise<{
   payment: RazorpaySuccessResponse;
   verification: RazorpayVerifyResponse;
 }> {
   const scriptLoaded = await loadRazorpayCheckoutScript();
   if (!scriptLoaded || !window.Razorpay) {
-    throw new Error("Unable to initialize Razorpay checkout. Please check your internet connection.");
+    throw new Error(
+      "Unable to initialize Razorpay checkout. Please check your internet connection.",
+    );
   }
 
   // 1. Create order if not already provided
@@ -172,10 +172,7 @@ export async function triggerRazorpayStandardCheckout(
     orderCurrency = createdOrder.currency;
   }
 
-  const razorpayKey =
-    options.key ||
-    import.meta.env.VITE_RAZORPAY_KEY_ID ||
-    "";
+  const razorpayKey = options.key || import.meta.env.VITE_RAZORPAY_KEY_ID || "";
 
   if (!razorpayKey) {
     throw new Error("Razorpay Key ID is not configured (VITE_RAZORPAY_KEY_ID).");
@@ -238,9 +235,7 @@ export async function triggerRazorpayStandardCheckout(
     rzpInstance.on("payment.failed", (response: any) => {
       resolved = true;
       const errorMsg =
-        response.error?.description ||
-        response.error?.reason ||
-        "Payment transaction failed.";
+        response.error?.description || response.error?.reason || "Payment transaction failed.";
       if (options.onError) {
         options.onError(new Error(errorMsg));
       }

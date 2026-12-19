@@ -1,4 +1,5 @@
-import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
+import { useEffect } from "react";
+import { createFileRoute, Outlet, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { myProfileQuery } from "@/lib/dashboard";
 import { ClaimUsername } from "@/components/dashboard/ClaimUsername";
@@ -9,9 +10,12 @@ import { checkAccess } from "@/lib/admin";
 import { panelHead } from "@/lib/metadata";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
-  beforeLoad: async () => {
+  beforeLoad: async ({ context }) => {
+    if (!context.user) {
+      return { access: null };
+    }
     const access = await checkAccess();
-    if (access.suspended) throw redirect({ to: "/sign-in" });
+    return { access };
   },
   head: () => panelHead("Dashboard", "Manage your QRslice creator page."),
   pendingComponent: DashboardPending,
@@ -19,12 +23,29 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 });
 
 function DashboardLayout() {
-  const { user } = Route.useRouteContext();
-  const q = useQuery(myProfileQuery);
+  const { user, access } = Route.useRouteContext();
+  const navigate = useNavigate();
+  const isSuspended = Boolean(access?.suspended);
+  const q = useQuery({
+    ...myProfileQuery,
+    enabled: Boolean(user) && !isSuspended,
+  });
+
+  useEffect(() => {
+    if (user && isSuspended) {
+      void navigate({ to: "/sign-in", replace: true });
+    }
+  }, [user, isSuspended, navigate]);
+
+  if (!user || isSuspended) return <DashboardPending />;
   if (q.isLoading) return <DashboardPending />;
   if (q.isError) return <FriendlyError />;
   if (!q.data)
-    return <ClaimUsername defaultName={(user.user_metadata?.full_name as string) ?? ""} />;
+    return (
+      <main id="main-content" tabIndex={-1}>
+        <ClaimUsername defaultName={(user.user_metadata?.full_name as string) ?? ""} />
+      </main>
+    );
   return (
     <DashboardShell profile={q.data}>
       <Outlet />

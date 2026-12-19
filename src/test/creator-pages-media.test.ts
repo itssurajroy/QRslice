@@ -263,7 +263,9 @@ describe("Phase 3: Creator Media, Blocks & Customization Suite", () => {
       const clean = sanitizeHtml(raw);
       expect(clean).toContain("<h3>VIP Announcement</h3>");
       expect(clean).toContain("<b>latest</b>");
-      expect(clean).toContain('<a href="https://example.com">Visit site</a>');
+      expect(clean).toContain(
+        '<a href="https://example.com" rel="noopener noreferrer">Visit site</a>',
+      );
     });
   });
 

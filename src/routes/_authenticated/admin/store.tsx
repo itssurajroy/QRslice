@@ -5,7 +5,8 @@ import { FriendlyError } from "@/components/NotFoundPage";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export const Route = createFileRoute("/_authenticated/admin/store")({
-  head: () => panelHead("Admin Store & Payouts", "Manage creator payouts, banking setups, and refunds."),
+  head: () =>
+    panelHead("Admin Store & Payouts", "Manage creator payouts, banking setups, and refunds."),
   component: StoreAdminView,
   errorComponent: FriendlyError,
   notFoundComponent: () => <p>Page not found.</p>,

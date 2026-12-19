@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { Cookie, ShieldCheck, Settings2, Check, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+export { openCookiePreferences } from "./cookie-preferences";
 
 export interface CookiePreferences {
   necessary: boolean;
@@ -295,13 +296,4 @@ export function CookieConsentBanner() {
       </div>
     </div>
   );
-}
-
-/**
- * Utility helper to trigger opening the Cookie Preferences dialog from anywhere in the app
- */
-export function openCookiePreferences() {
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent("open-cookie-settings"));
-  }
 }

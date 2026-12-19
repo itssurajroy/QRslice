@@ -1,7 +1,48 @@
-import { describe, it, expect } from "vitest";
-import { PLANS, isPaid, Plan } from "@/lib/plans";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { PLANS, isPaid } from "@/lib/plans";
+import { canUse, adminDestination, allowedTheme, pageLimit, qrSize } from "@/lib/access";
+import { RESERVED_USERNAMES, validateUsername } from "@/lib/validation";
+
+const mocks = vi.hoisted(() => ({
+  getAccess: vi.fn(),
+  getAdminData: vi.fn(),
+  getUser: vi.fn(),
+  roleRow: null as { role: string; suspended?: boolean } | null,
+  roleError: null as unknown,
+  rpc: vi.fn(),
+}));
+
+vi.mock("@/lib/admin.functions", () => ({
+  getAccess: mocks.getAccess,
+  getAdminData: mocks.getAdminData,
+}));
+
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    auth: {
+      getUser: mocks.getUser,
+    },
+    from: (_table: string) => ({
+      select: (_cols: string) => ({
+        eq: (_col: string, _val: string) => ({
+          maybeSingle: async () => ({ data: mocks.roleRow, error: mocks.roleError }),
+        }),
+      }),
+    }),
+    rpc: mocks.rpc,
+  },
+}));
+
+import { checkAccess, userPlan, planCounts, type AdminData } from "@/lib/admin";
 
 describe("QRslice Admin Panel Overhaul Verification Suite", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.roleRow = null;
+    mocks.roleError = null;
+    mocks.getUser.mockResolvedValue({ data: { user: null } });
+  });
+
   describe("1. Canonical Pricing Source of Truth & Plan Rules", () => {
     it("enforces canonical pricing across all tiers (Free ₹0, Pro ₹149/mo, Business ₹299/mo)", () => {
       const freePlan = PLANS.find((p) => p.id === "free");
@@ -29,131 +70,122 @@ describe("QRslice Admin Panel Overhaul Verification Suite", () => {
     });
   });
 
-  describe("2. Telemetry & Engagement Chart Integrity (A1, A2)", () => {
-    it("zero-fills inactive days instead of generating fake flat lines at 1.0", () => {
-      const dayMap = new Map<string, { date: string; views: number; clicks: number }>();
-      const now = new Date();
-      for (let i = 6; i >= 0; i--) {
-        const d = new Date(now);
-        d.setDate(d.getDate() - i);
-        const key = d.toLocaleDateString("en-IN", { month: "short", day: "numeric" });
-        dayMap.set(key, { date: key, views: 0, clicks: 0 });
+  describe("2. Entitlements, Theme Gating & Routing Helpers (@/lib/access)", () => {
+    it("enforces feature gates per plan and grants admin override", () => {
+      expect(canUse("free", "store")).toBe(false);
+      expect(canUse("pro", "store")).toBe(true);
+      expect(canUse("pro", "custom-domain")).toBe(false);
+      expect(canUse("pro", "priority-support")).toBe(false);
+      expect(canUse("business", "custom-domain")).toBe(true);
+      expect(canUse("business", "priority-support")).toBe(true);
+      expect(canUse("free", "custom-domain", true)).toBe(true);
+      expect(canUse("free", "store", true)).toBe(true);
+    });
+
+    it("enforces page limits, QR resolution, and theme eligibility", () => {
+      expect(pageLimit("free")).toBe(1);
+      expect(pageLimit("pro")).toBe(1);
+      expect(pageLimit("business")).toBe(3);
+      expect(pageLimit("free", true)).toBe(10);
+
+      expect(qrSize("free")).toBe(512);
+      expect(qrSize("pro")).toBe(2048);
+      expect(qrSize("free", true)).toBe(2048);
+
+      expect(allowedTheme("free", "midnight")).toBe("violet");
+      expect(allowedTheme("free", "violet-ink")).toBe("violet-ink");
+      expect(allowedTheme("pro", "midnight")).toBe("midnight");
+      expect(allowedTheme("free", "midnight", true)).toBe("midnight");
+      expect(allowedTheme("business", "nonexistent-theme")).toBe("violet");
+    });
+
+    it("routes visitors accurately via adminDestination", () => {
+      expect(adminDestination(false, false)).toBe("/sign-in");
+      expect(adminDestination(false, true)).toBe("/sign-in");
+      expect(adminDestination(true, false)).toBe("/dashboard");
+      expect(adminDestination(true, true)).toBe("/admin");
+    });
+  });
+
+  describe("3. Reserved Handles & Username Validation (@/lib/validation)", () => {
+    it("blocks reserved system/staff usernames and enforces handle rules", () => {
+      for (const term of ["admin", "moderator", "support", "dashboard", "qrslice"]) {
+        expect(RESERVED_USERNAMES).toContain(term);
+        const res = validateUsername(term);
+        expect(res.ok).toBe(false);
       }
 
-      const recentEvents: Array<{ type: "view" | "click"; created_at: string }> = [];
-
-      recentEvents.forEach((ev) => {
-        const d = new Date(ev.created_at);
-        const key = d.toLocaleDateString("en-IN", { month: "short", day: "numeric" });
-        if (dayMap.has(key)) {
-          const item = dayMap.get(key)!;
-          if (ev.type === "click") item.clicks++;
-          else item.views++;
-        }
-      });
-
-      const chartData = Array.from(dayMap.values());
-      expect(chartData).toHaveLength(7);
-      // All days without events must be exactly 0, never Math.max(1, ...)
-      chartData.forEach((day) => {
-        expect(day.views).toBe(0);
-        expect(day.clicks).toBe(0);
-      });
-    });
-
-    it("correctly plots real daily event telemetry", () => {
-      const now = new Date();
-      const todayKey = now.toLocaleDateString("en-IN", { month: "short", day: "numeric" });
-      const dayMap = new Map<string, { date: string; views: number; clicks: number }>();
-      dayMap.set(todayKey, { date: todayKey, views: 0, clicks: 0 });
-
-      const events: Array<{ type: "view" | "click"; created_at: string }> = [
-        { type: "view", created_at: now.toISOString() },
-        { type: "view", created_at: now.toISOString() },
-        { type: "click", created_at: now.toISOString() },
-      ];
-
-      events.forEach((ev) => {
-        const d = new Date(ev.created_at);
-        const key = d.toLocaleDateString("en-IN", { month: "short", day: "numeric" });
-        if (dayMap.has(key)) {
-          const item = dayMap.get(key)!;
-          if (ev.type === "click") item.clicks++;
-          else item.views++;
-        }
-      });
-
-      const today = dayMap.get(todayKey)!;
-      expect(today.views).toBe(2);
-      expect(today.clicks).toBe(1);
+      expect(validateUsername("ab").ok).toBe(false);
+      expect(validateUsername("a".repeat(31)).ok).toBe(false);
+      expect(validateUsername("Bad-Handle!").ok).toBe(false);
+      expect(validateUsername("suraj_creator99")).toEqual({ ok: true });
     });
   });
 
-  describe("3. Security Safeguards & Owner Protection (A5, A7)", () => {
-    it("protects Staff Administrator from suspension", () => {
-      const targetUser = { id: "user-admin-id", role: "admin", suspended: false };
-      const canSuspend = targetUser.role !== "admin";
-      expect(canSuspend).toBe(false);
+  describe("4. Client Access Resolution & Plan Aggregation (@/lib/admin)", () => {
+    it("returns server getAccess result directly when server fn succeeds", async () => {
+      mocks.getAccess.mockResolvedValueOnce({
+        admin: true,
+        moderator: true,
+        suspended: false,
+      });
+
+      const access = await checkAccess();
+      expect(access).toEqual({ admin: true, moderator: true, suspended: false });
+      expect(mocks.getUser).not.toHaveBeenCalled();
     });
 
-    it("permits standard creator suspension with reason audit logging", () => {
-      const targetUser = { id: "user-creator-id", role: "creator", suspended: false };
-      const canSuspend = targetUser.role !== "admin";
-      expect(canSuspend).toBe(true);
+    it("falls back to Supabase auth + user_roles when getAccess throws", async () => {
+      mocks.getAccess.mockRejectedValue(new Error("ServerFn unavailable"));
 
-      const auditEntry = {
-        action: "user_suspended",
-        actor: "surajrai1204@gmail.com",
-        target: targetUser.id,
-        details: "Account suspended. Reason: Terms of service violation",
-        created_at: new Date().toISOString(),
-      };
-      expect(auditEntry.action).toBe("user_suspended");
-      expect(auditEntry.details).toContain("Terms of service violation");
+      // Unauthenticated fallback -> all false
+      mocks.getUser.mockResolvedValueOnce({ data: { user: null } });
+      expect(await checkAccess()).toEqual({ admin: false, moderator: false, suspended: false });
+
+      // Active admin
+      mocks.getUser.mockResolvedValueOnce({ data: { user: { id: "u-admin" } } });
+      mocks.roleRow = { role: "admin", suspended: false };
+      expect(await checkAccess()).toEqual({ admin: true, moderator: true, suspended: false });
+
+      // Active moderator
+      mocks.getUser.mockResolvedValueOnce({ data: { user: { id: "u-mod" } } });
+      mocks.roleRow = { role: "moderator", suspended: false };
+      expect(await checkAccess()).toEqual({ admin: false, moderator: true, suspended: false });
+
+      // Suspended admin -> locked out (admin: false, moderator: false, suspended: true)
+      mocks.getUser.mockResolvedValueOnce({ data: { user: { id: "u-admin-susp" } } });
+      mocks.roleRow = { role: "admin", suspended: true };
+      expect(await checkAccess()).toEqual({ admin: false, moderator: false, suspended: true });
+
+      // Suspended moderator -> locked out
+      mocks.getUser.mockResolvedValueOnce({ data: { user: { id: "u-mod-susp" } } });
+      mocks.roleRow = { role: "moderator", suspended: true };
+      expect(await checkAccess()).toEqual({ admin: false, moderator: false, suspended: true });
+
+      // Missing user_roles row -> regular non-privileged user
+      mocks.getUser.mockResolvedValueOnce({ data: { user: { id: "u-regular" } } });
+      mocks.roleRow = null;
+      expect(await checkAccess()).toEqual({ admin: false, moderator: false, suspended: false });
     });
-  });
 
-  describe("4. Operational Platform Controls (M5)", () => {
-    it("supports maintenance mode toggle and announcement banner settings", () => {
-      const platformSettings = {
-        maintenanceMode: false,
-        signupsAllowed: true,
-        announcementBanner: {
-          active: false,
-          message: "",
-          type: "info" as "info" | "warning",
-        },
-      };
+    it("computes userPlan and planCounts across AdminData", () => {
+      const mockAdminData = {
+        users: [{ id: "u1" }, { id: "u2" }, { id: "u3" }, { id: "u4" }],
+        profiles: [
+          { user_id: "u1", plan: "pro" },
+          { user_id: "u2", plan: "business" },
+          { user_id: "u3", plan: "free" },
+          // u4 has no profile -> defaults to "free"
+        ],
+      } as unknown as AdminData;
 
-      // Toggle maintenance mode
-      platformSettings.maintenanceMode = true;
-      expect(platformSettings.maintenanceMode).toBe(true);
-
-      // Set announcement banner
-      platformSettings.announcementBanner = {
-        active: true,
-        message: "Scheduled maintenance on Sunday 2:00 AM IST",
-        type: "warning",
-      };
-      expect(platformSettings.announcementBanner.active).toBe(true);
-      expect(platformSettings.announcementBanner.type).toBe("warning");
-    });
-  });
-
-  describe("5. Plan Feature & Limit Editor (M3)", () => {
-    it("allows customizing perks and enforcing page limits per plan tier", () => {
-      const planConfig = {
-        free: { limitPages: 1, perks: ["1 Link Page", "Basic Analytics"] },
-        pro: { limitPages: 1, perks: ["Everything in Free", "Custom Colors"] },
-        business: { limitPages: 3, perks: ["Everything in Pro", "Custom Domain", "3 Pages"] },
-      };
-
-      expect(planConfig.free.limitPages).toBe(1);
-      expect(planConfig.business.limitPages).toBe(3);
-
-      // Add a custom perk
-      planConfig.pro.perks.push("Priority CDN Caching");
-      expect(planConfig.pro.perks).toContain("Priority CDN Caching");
+      expect(userPlan(mockAdminData, "u1")).toBe("pro");
+      expect(userPlan(mockAdminData, "u4")).toBe("free");
+      expect(planCounts(mockAdminData)).toEqual([
+        { plan: "free", count: 2 },
+        { plan: "pro", count: 1 },
+        { plan: "business", count: 1 },
+      ]);
     });
   });
 });

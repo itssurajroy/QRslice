@@ -357,377 +357,394 @@ export function BioGeneratorTool() {
       <ToolJsonLd toolId="bio-generator" />
       <MarketingNav />
 
-      {/* Header */}
-      <section className="relative overflow-hidden pt-16 pb-12 md:pt-20 md:pb-16 text-center">
-        <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-lavender/50 via-background to-background" />
-        <div className="container-app max-w-3xl">
-          <div className="inline-flex items-center gap-2 rounded-full bg-lavender/80 px-4 py-1.5 text-xs font-bold text-violet-ink mb-6">
-            <Sparkles className="h-3.5 w-3.5 text-primary" />
-            100% Free Creator Tool • No Sign-up Required
+      <main id="main-content" tabIndex={-1}>
+        {/* Header */}
+        <section className="relative overflow-hidden pt-16 pb-12 md:pt-20 md:pb-16 text-center">
+          <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-lavender/50 via-background to-background" />
+          <div className="container-app max-w-3xl">
+            <div className="inline-flex items-center gap-2 rounded-full bg-lavender/80 px-4 py-1.5 text-xs font-bold text-violet-ink mb-6">
+              <Sparkles className="h-3.5 w-3.5 text-primary" />
+              100% Free Creator Tool • No Sign-up Required
+            </div>
+            <h1 className="text-3xl font-extrabold tracking-tight text-violet-ink sm:text-5xl">
+              Creator Bio & Caption Generator
+            </h1>
+            <p className="mt-4 text-base text-muted-foreground md:text-lg">
+              Generate punchy, high-converting social bios and captions with real-time character
+              limit warnings and a live mobile preview card.
+            </p>
           </div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-violet-ink sm:text-5xl">
-            Creator Bio & Caption Generator
-          </h1>
-          <p className="mt-4 text-base text-muted-foreground md:text-lg">
-            Generate punchy, high-converting social bios and captions with real-time character limit
-            warnings and a live mobile preview card.
-          </p>
-        </div>
-      </section>
+        </section>
 
-      {/* Main Workspace */}
-      <section className="pb-16 md:pb-24">
-        <div className="container-app max-w-6xl">
-          <div className="grid gap-8 lg:grid-cols-12 items-start">
-            {/* Left Controls Card (7 cols) */}
-            <div className="lg:col-span-7 rounded-3xl border border-border bg-card p-6 md:p-8 shadow-sm space-y-7">
-              {/* Platform Selector */}
-              <div>
-                <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                  Target Social Platform
-                </Label>
-                <div className="mt-2.5 flex flex-wrap gap-2">
-                  {(Object.keys(PLATFORMS) as Platform[]).map((p) => (
-                    <button
-                      key={p}
-                      type="button"
-                      onClick={() => setPlatform(p)}
-                      className={`rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
-                        platform === p
-                          ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                          : "border-border bg-pale/40 text-foreground hover:bg-pale"
-                      }`}
-                    >
-                      {PLATFORMS[p].name}
-                      <span className="ml-1.5 opacity-75 font-mono text-[10px]">
-                        ({PLATFORMS[p].charLimit}c)
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Creator Niche Selector */}
-              <div className="border-t border-border pt-6">
-                <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                  Creator Niche
-                </Label>
-                <div className="mt-2.5 flex flex-wrap gap-2">
-                  {NICHES.map((n) => (
-                    <button
-                      key={n.id}
-                      type="button"
-                      onClick={() => handleNicheChange(n.id)}
-                      className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
-                        niche === n.id
-                          ? "border-violet-ink bg-violet-ink text-white"
-                          : "border-border/80 bg-pale/30 text-foreground hover:bg-pale"
-                      }`}
-                    >
-                      {n.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Tone Selector */}
-              <div className="border-t border-border pt-6">
-                <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                  Tone of Voice
-                </Label>
-                <div className="mt-2.5 flex flex-wrap gap-2">
-                  {TONES.map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => setTone(t.id)}
-                      className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
-                        tone === t.id
-                          ? "border-primary bg-primary/10 text-primary font-semibold"
-                          : "border-border/80 bg-pale/30 text-muted-foreground hover:text-foreground"
-                      }`}
-                    >
-                      {t.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Customizer Inputs */}
-              <div className="border-t border-border pt-6 space-y-4">
-                <div className="flex items-center justify-between">
-                  <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                    Customize Details
-                  </Label>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={handleShuffle}
-                    className="h-8 rounded-lg text-xs text-primary hover:text-primary"
-                  >
-                    <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
-                    Shuffle Hooks
-                  </Button>
-                </div>
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="creator-name" className="text-xs font-semibold">
-                      Name or Handle
-                    </Label>
-                    <Input
-                      id="creator-name"
-                      value={creatorName}
-                      onChange={(e) => setCreatorName(e.target.value)}
-                      placeholder="Alex Rivera or @alexrivera"
-                      className="rounded-xl text-xs h-10"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor="proof-point" className="text-xs font-semibold">
-                      Proof Point / Credibility
-                    </Label>
-                    <Input
-                      id="proof-point"
-                      value={proofPoint}
-                      onChange={(e) => setProofPoint(e.target.value)}
-                      placeholder="Ex-Google • 100k+ builders"
-                      className="rounded-xl text-xs h-10"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="what-you-do" className="text-xs font-semibold">
-                    What You Do / Core Value Offer
-                  </Label>
-                  <Input
-                    id="what-you-do"
-                    value={whatYouDo}
-                    onChange={(e) => setWhatYouDo(e.target.value)}
-                    placeholder="Building software & explaining AI agents"
-                    className="rounded-xl text-xs h-10"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="cta" className="text-xs font-semibold">
-                    Call To Action (CTA)
-                  </Label>
-                  <Input
-                    id="cta"
-                    value={callToAction}
-                    onChange={(e) => setCallToAction(e.target.value)}
-                    placeholder="Grab my free launch guide"
-                    className="rounded-xl text-xs h-10"
-                  />
-                </div>
-
-                {/* Style Switches */}
-                <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs text-muted-foreground font-medium">Emoji Style:</span>
-                    {(["rich", "subtle", "none"] as EmojiStyle[]).map((st) => (
+        {/* Main Workspace */}
+        <section className="pb-16 md:pb-24">
+          <div className="container-app max-w-6xl">
+            <div className="grid gap-8 lg:grid-cols-12 items-start">
+              {/* Left Controls Card (7 cols) */}
+              <div className="lg:col-span-7 min-w-0 rounded-3xl border border-border bg-card p-5 sm:p-6 md:p-8 shadow-sm space-y-7">
+                {/* Platform Selector */}
+                <div>
+                  <span className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    Target Social Platform
+                  </span>
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    {(Object.keys(PLATFORMS) as Platform[]).map((p) => (
                       <button
-                        key={st}
+                        key={p}
                         type="button"
-                        onClick={() => setEmojiStyle(st)}
-                        className={`rounded-lg px-2.5 py-1 text-xs capitalize transition ${
-                          emojiStyle === st
-                            ? "bg-lavender text-violet-ink font-bold"
-                            : "text-muted-foreground hover:text-foreground"
+                        onClick={() => setPlatform(p)}
+                        className={`rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+                          platform === p
+                            ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                            : "border-border bg-pale/40 text-foreground hover:bg-pale"
                         }`}
                       >
-                        {st}
+                        {PLATFORMS[p].name}
+                        <span className="ml-1.5 opacity-75 font-mono text-[10px]">
+                          ({PLATFORMS[p].charLimit}c)
+                        </span>
                       </button>
                     ))}
                   </div>
-
-                  <button
-                    type="button"
-                    onClick={() => setIncludeHashtags(!includeHashtags)}
-                    className={`flex items-center gap-1.5 rounded-lg border px-3 py-1 text-xs font-semibold transition ${
-                      includeHashtags
-                        ? "border-primary bg-primary/10 text-primary"
-                        : "border-border text-muted-foreground"
-                    }`}
-                  >
-                    <Hash className="h-3.5 w-3.5" />
-                    {includeHashtags ? "Hashtags On" : "Add Hashtags"}
-                  </button>
                 </div>
-              </div>
-            </div>
 
-            {/* Right Column: Generated Variants & Phone Mockup (5 cols) */}
-            <div className="lg:col-span-5 space-y-6">
-              {/* Smartphone Mockup Preview */}
-              <div className="rounded-3xl border border-border bg-card p-6 shadow-sm space-y-4">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                    <Smartphone className="h-3.5 w-3.5 text-primary" />
-                    Live Phone Preview
+                {/* Creator Niche Selector */}
+                <div className="border-t border-border pt-6">
+                  <span className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    Creator Niche
                   </span>
-                  <Badge
-                    variant="outline"
-                    className={`rounded-full text-[10px] font-bold ${
-                      isOverLimit
-                        ? "border-destructive text-destructive bg-destructive/10"
-                        : isNearLimit
-                          ? "border-amber-500 text-amber-600 bg-amber-50"
-                          : "border-success text-success bg-success/10"
-                    }`}
-                  >
-                    {charCount} / {activePlatform.charLimit} chars
-                  </Badge>
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    {NICHES.map((n) => (
+                      <button
+                        key={n.id}
+                        type="button"
+                        onClick={() => handleNicheChange(n.id)}
+                        className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
+                          niche === n.id
+                            ? "border-violet-ink bg-violet-ink text-white"
+                            : "border-border/80 bg-pale/30 text-foreground hover:bg-pale"
+                        }`}
+                      >
+                        {n.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
-                {/* Simulated Phone Header Card */}
-                <div className="rounded-2xl border border-border/80 bg-white p-5 shadow-sm space-y-3 text-foreground">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-12 w-12 flex-none items-center justify-center rounded-full bg-violet-ink text-white font-extrabold text-sm shadow">
-                      {creatorName.slice(0, 2).toUpperCase() || "QR"}
+                {/* Tone Selector */}
+                <div className="border-t border-border pt-6">
+                  <span className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    Tone of Voice
+                  </span>
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    {TONES.map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setTone(t.id)}
+                        className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
+                          tone === t.id
+                            ? "border-primary bg-primary/10 text-primary font-semibold"
+                            : "border-border/80 bg-pale/30 text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        {t.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Customizer Inputs */}
+                <div className="border-t border-border pt-6 space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                      Customize Details
+                    </span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={handleShuffle}
+                      className="h-8 rounded-lg text-xs text-primary hover:text-primary"
+                    >
+                      <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+                      Shuffle Hooks
+                    </Button>
+                  </div>
+
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="creator-name" className="text-xs font-semibold">
+                        Name or Handle
+                      </Label>
+                      <Input
+                        id="creator-name"
+                        value={creatorName}
+                        onChange={(e) => setCreatorName(e.target.value)}
+                        placeholder="Alex Rivera or @alexrivera"
+                        className="rounded-xl text-xs h-10"
+                      />
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-1">
-                        <span className="text-xs font-bold truncate">{creatorName}</span>
-                        <CheckCircle2 className="h-3.5 w-3.5 text-primary flex-none" />
-                      </div>
-                      <p className="text-[11px] text-muted-foreground font-mono">
-                        {activePlatform.handlePrefix}
-                        {creatorName.toLowerCase().replace(/\s+/g, "") || "creator"}
-                      </p>
+
+                    <div className="space-y-1.5">
+                      <Label htmlFor="proof-point" className="text-xs font-semibold">
+                        Proof Point / Credibility
+                      </Label>
+                      <Input
+                        id="proof-point"
+                        value={proofPoint}
+                        onChange={(e) => setProofPoint(e.target.value)}
+                        placeholder="Ex-Google • 100k+ builders"
+                        className="rounded-xl text-xs h-10"
+                      />
                     </div>
                   </div>
 
-                  {/* Active Bio Preview Text */}
-                  <p className="text-xs leading-relaxed whitespace-pre-line text-foreground/90 font-sans">
-                    {activeBio.text}
-                  </p>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="what-you-do" className="text-xs font-semibold">
+                      What You Do / Core Value Offer
+                    </Label>
+                    <Input
+                      id="what-you-do"
+                      value={whatYouDo}
+                      onChange={(e) => setWhatYouDo(e.target.value)}
+                      placeholder="Building software & explaining AI agents"
+                      className="rounded-xl text-xs h-10"
+                    />
+                  </div>
 
-                  {/* Mockup Link Button */}
-                  <div className="pt-2">
-                    <div className="flex items-center justify-between rounded-xl bg-lavender/60 border border-lavender px-3 py-2 text-xs font-semibold text-violet-ink transition hover:bg-lavender">
-                      <div className="flex items-center gap-1.5 truncate">
-                        <Globe className="h-3.5 w-3.5 text-primary flex-none" />
-                        <span className="truncate">{activePlatform.linkCallout}</span>
-                      </div>
-                      <ArrowRight className="h-3.5 w-3.5 flex-none opacity-60" />
+                  <div className="space-y-1.5">
+                    <Label htmlFor="cta" className="text-xs font-semibold">
+                      Call To Action (CTA)
+                    </Label>
+                    <Input
+                      id="cta"
+                      value={callToAction}
+                      onChange={(e) => setCallToAction(e.target.value)}
+                      placeholder="Grab my free launch guide"
+                      className="rounded-xl text-xs h-10"
+                    />
+                  </div>
+
+                  {/* Style Switches */}
+                  <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-muted-foreground font-medium">
+                        Emoji Style:
+                      </span>
+                      {(["rich", "subtle", "none"] as EmojiStyle[]).map((st) => (
+                        <button
+                          key={st}
+                          type="button"
+                          onClick={() => setEmojiStyle(st)}
+                          className={`rounded-lg px-2.5 py-1 text-xs capitalize transition ${
+                            emojiStyle === st
+                              ? "bg-lavender text-violet-ink font-bold"
+                              : "text-muted-foreground hover:text-foreground"
+                          }`}
+                        >
+                          {st}
+                        </button>
+                      ))}
                     </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setIncludeHashtags(!includeHashtags)}
+                      className={`flex items-center gap-1.5 rounded-lg border px-3 py-1 text-xs font-semibold transition ${
+                        includeHashtags
+                          ? "border-primary bg-primary/10 text-primary"
+                          : "border-border text-muted-foreground"
+                      }`}
+                    >
+                      <Hash className="h-3.5 w-3.5" />
+                      {includeHashtags ? "Hashtags On" : "Add Hashtags"}
+                    </button>
                   </div>
                 </div>
               </div>
 
-              {/* 5 Distinct Bio Variants List */}
-              <div className="space-y-3">
-                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">
-                  Generated Variations (Click to Preview)
-                </span>
+              {/* Right Column: Generated Variants & Phone Mockup (5 cols) */}
+              <div className="lg:col-span-5 min-w-0 space-y-6">
+                {/* Smartphone Mockup Preview */}
+                <div className="rounded-3xl border border-border bg-card p-6 shadow-sm space-y-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                      <Smartphone className="h-3.5 w-3.5 text-primary" />
+                      Live Phone Preview
+                    </span>
+                    <Badge
+                      variant="outline"
+                      className={`rounded-full text-[10px] font-bold ${
+                        isOverLimit
+                          ? "border-destructive text-destructive bg-destructive/10"
+                          : isNearLimit
+                            ? "border-amber-500 text-amber-600 bg-amber-50"
+                            : "border-success text-success bg-success/10"
+                      }`}
+                    >
+                      {charCount} / {activePlatform.charLimit} chars
+                    </Badge>
+                  </div>
 
-                {bioVariants.map((v, idx) => (
-                  <div
-                    key={v.id}
-                    onClick={() => setSelectedBioIndex(idx)}
-                    className={`cursor-pointer rounded-2xl border p-4 transition-all ${
-                      selectedBioIndex === idx
-                        ? "border-primary bg-primary/[0.03] shadow-md shadow-primary/5"
-                        : "border-border bg-card hover:border-primary/40"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2 mb-2">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-violet-ink">{v.title}</span>
-                        <span className="rounded bg-lavender/70 px-1.5 py-0.5 text-[10px] font-semibold text-violet-ink">
-                          {v.badge}
-                        </span>
+                  {/* Simulated Phone Header Card */}
+                  <div className="rounded-2xl border border-border/80 bg-white p-5 shadow-sm space-y-3 text-foreground">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-12 w-12 flex-none items-center justify-center rounded-full bg-violet-ink text-white font-extrabold text-sm shadow">
+                        {creatorName.slice(0, 2).toUpperCase() || "QR"}
                       </div>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          copyBioText(v.text, idx);
-                        }}
-                        className="h-7 px-2.5 text-xs text-primary hover:text-primary"
-                      >
-                        {copiedIndex === idx ? (
-                          <>
-                            <Check className="mr-1 h-3 w-3 text-success" />
-                            Copied
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="mr-1 h-3 w-3" />
-                            Copy
-                          </>
-                        )}
-                      </Button>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-1">
+                          <span className="text-xs font-bold truncate">{creatorName}</span>
+                          <CheckCircle2 className="h-3.5 w-3.5 text-primary flex-none" />
+                        </div>
+                        <p className="text-[11px] text-muted-foreground font-mono">
+                          {activePlatform.handlePrefix}
+                          {creatorName.toLowerCase().replace(/\s+/g, "") || "creator"}
+                        </p>
+                      </div>
                     </div>
 
-                    <p className="text-xs text-muted-foreground leading-relaxed whitespace-pre-line line-clamp-3">
-                      {v.text}
+                    {/* Active Bio Preview Text */}
+                    <p className="text-xs leading-relaxed whitespace-pre-line text-foreground/90 font-sans">
+                      {activeBio.text}
                     </p>
 
-                    <div className="mt-2.5 flex items-center justify-between text-[11px] text-muted-foreground">
-                      <span>{v.text.length} characters</span>
-                      <span className="text-primary font-medium">Click to preview in phone</span>
+                    {/* Mockup Link Button */}
+                    <div className="pt-2">
+                      <div className="flex items-center justify-between rounded-xl bg-lavender/60 border border-lavender px-3 py-2 text-xs font-semibold text-violet-ink transition hover:bg-lavender">
+                        <div className="flex items-center gap-1.5 truncate">
+                          <Globe className="h-3.5 w-3.5 text-primary flex-none" />
+                          <span className="truncate">{activePlatform.linkCallout}</span>
+                        </div>
+                        <ArrowRight className="h-3.5 w-3.5 flex-none opacity-60" />
+                      </div>
                     </div>
                   </div>
-                ))}
-              </div>
+                </div>
 
-              {/* Hashtag Drawer */}
-              <div className="rounded-2xl border border-border bg-card p-4 space-y-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                  <Hash className="h-3.5 w-3.5 text-primary" />
-                  Trending {NICHES.find((n) => n.id === niche)?.label} Hashtags
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {HASHTAG_BANK[niche].map((tag) => (
-                    <button
-                      key={tag}
-                      type="button"
-                      onClick={() => copyHashtag(tag)}
-                      className="rounded-lg bg-pale/70 px-2.5 py-1 text-xs text-foreground/80 hover:bg-lavender hover:text-violet-ink transition"
+                {/* 5 Distinct Bio Variants List */}
+                <div className="space-y-3">
+                  <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">
+                    Generated Variations (Click to Preview)
+                  </span>
+
+                  {bioVariants.map((v, idx) => (
+                    <div
+                      key={v.id}
+                      className={`rounded-2xl border p-4 transition-all ${
+                        selectedBioIndex === idx
+                          ? "border-primary bg-primary/[0.03] shadow-md shadow-primary/5"
+                          : "border-border bg-card hover:border-primary/40"
+                      }`}
                     >
-                      {tag}
-                    </button>
+                      <div className="flex items-center justify-between gap-2 mb-2">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedBioIndex(idx)}
+                          aria-pressed={selectedBioIndex === idx}
+                          className="flex flex-wrap items-center gap-2 text-left min-w-0 flex-1 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        >
+                          <span className="text-xs font-bold text-violet-ink">{v.title}</span>
+                          <span className="rounded bg-lavender/70 px-1.5 py-0.5 text-[10px] font-semibold text-violet-ink">
+                            {v.badge}
+                          </span>
+                        </button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => copyBioText(v.text, idx)}
+                          aria-label={`Copy ${v.title} bio`}
+                          className="h-7 px-2.5 text-xs text-primary hover:text-primary shrink-0"
+                        >
+                          {copiedIndex === idx ? (
+                            <>
+                              <Check className="mr-1 h-3 w-3 text-success" />
+                              Copied
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="mr-1 h-3 w-3" />
+                              Copy
+                            </>
+                          )}
+                        </Button>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setSelectedBioIndex(idx)}
+                        aria-pressed={selectedBioIndex === idx}
+                        className="block w-full text-left rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      >
+                        <p className="text-xs text-muted-foreground leading-relaxed whitespace-pre-line line-clamp-3">
+                          {v.text}
+                        </p>
+
+                        <div className="mt-2.5 flex items-center justify-between text-[11px] text-muted-foreground">
+                          <span>{v.text.length} characters</span>
+                          <span className="text-primary font-medium">
+                            {selectedBioIndex === idx ? "Previewing in phone" : "Select to preview"}
+                          </span>
+                        </div>
+                      </button>
+                    </div>
                   ))}
                 </div>
-              </div>
 
-              {/* Conversion CTA Card */}
-              <div className="rounded-3xl border border-lavender bg-pale/70 p-6 text-left space-y-3">
-                <div className="flex items-center gap-2 text-xs font-bold text-violet-ink">
-                  <ShieldCheck className="h-4 w-4 text-primary" />
-                  Turn your social bio into revenue
+                {/* Hashtag Drawer */}
+                <div className="rounded-2xl border border-border bg-card p-4 space-y-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                    <Hash className="h-3.5 w-3.5 text-primary" />
+                    Trending {NICHES.find((n) => n.id === niche)?.label} Hashtags
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {HASHTAG_BANK[niche].map((tag) => (
+                      <button
+                        key={tag}
+                        type="button"
+                        onClick={() => copyHashtag(tag)}
+                        className="rounded-lg bg-pale/70 px-2.5 py-1 text-xs text-foreground/80 hover:bg-lavender hover:text-violet-ink transition"
+                      >
+                        {tag}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  Drop your dynamic QRslice link in your bio. Sell digital products, receive instant
-                  UPI tips, and keep 100% of your revenue.
-                </p>
-                <Button
-                  asChild
-                  className="w-full rounded-2xl py-5 font-semibold shadow-md shadow-primary/20"
-                >
-                  <Link to="/sign-up">
-                    Create Your Bio Page Free
-                    <ArrowRight className="ml-2 h-4 w-4" />
-                  </Link>
-                </Button>
+
+                {/* Conversion CTA Card */}
+                <div className="rounded-3xl border border-lavender bg-pale/70 p-6 text-left space-y-3">
+                  <div className="flex items-center gap-2 text-xs font-bold text-violet-ink">
+                    <ShieldCheck className="h-4 w-4 text-primary" />
+                    Turn your social bio into revenue
+                  </div>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    Drop your dynamic QRslice link in your bio. Sell digital products, receive
+                    instant UPI tips, and keep 100% of your revenue.
+                  </p>
+                  <Button
+                    asChild
+                    className="w-full rounded-2xl py-5 font-semibold shadow-md shadow-primary/20"
+                  >
+                    <Link to="/sign-up">
+                      Create Your Bio Page Free
+                      <ArrowRight className="ml-2 h-4 w-4" />
+                    </Link>
+                  </Button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* Related Free Tools */}
-      <section className="pb-16">
-        <div className="container-app max-w-6xl">
-          <RelatedTools currentToolId="bio-generator" />
-        </div>
-      </section>
+        {/* Related Free Tools */}
+        <section className="pb-16">
+          <div className="container-app max-w-6xl">
+            <RelatedTools currentToolId="bio-generator" />
+          </div>
+        </section>
+      </main>
 
       <MarketingFooter />
     </div>

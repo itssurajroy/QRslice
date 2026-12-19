@@ -1,5 +1,5 @@
-import { Link, useNavigate } from "@tanstack/react-router";
-import { useState, useEffect } from "react";
+import { Link } from "@tanstack/react-router";
+import { useState, useEffect, useRef } from "react";
 import {
   Menu,
   X,
@@ -27,7 +27,7 @@ import {
 import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { openCookiePreferences } from "@/components/legal/CookieConsentBanner";
+import { openCookiePreferences } from "@/components/legal/cookie-preferences";
 
 const QR_TOOLS_NAV = [
   {
@@ -115,21 +115,39 @@ export function MarketingNav() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const toolsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const handleScroll = () => {
       setScrolled(window.scrollY > 15);
     };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setToolsOpen(false);
+        setMobileOpen(false);
+      }
+    };
+    const handleClickOutside = (e: MouseEvent) => {
+      if (toolsRef.current && !toolsRef.current.contains(e.target as Node)) {
+        setToolsOpen(false);
+      }
+    };
     window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
+    window.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+      window.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
   }, []);
 
   return (
     <header
       className={`sticky top-0 z-50 transition-all duration-300 ${
         scrolled
-          ? "border-b border-border/60 bg-background/85 backdrop-blur-xl shadow-xs py-2.5"
-          : "border-b border-border/30 bg-background/60 backdrop-blur-lg py-3.5"
+          ? "border-b border-border bg-white/95 backdrop-blur-xl shadow-xs py-2.5"
+          : "border-b border-border/60 bg-white/90 backdrop-blur-lg py-3.5"
       }`}
     >
       <div className="container-app flex items-center justify-between">
@@ -155,20 +173,18 @@ export function MarketingNav() {
               Pricing
             </Link>
 
-            {/* Free QR Tools Mega-Dropdown */}
-            <div
-              className="relative"
-              onMouseEnter={() => setToolsOpen(true)}
-              onMouseLeave={() => setToolsOpen(false)}
-            >
+            {/* Free QR Tools Mega-Dropdown (click + keyboard accessible) */}
+            <div ref={toolsRef} className="relative">
               <button
                 type="button"
-                onClick={() => setToolsOpen(!toolsOpen)}
+                onClick={() => setToolsOpen((open) => !open)}
                 aria-expanded={toolsOpen}
+                aria-haspopup="menu"
+                aria-controls="free-tools-menu"
                 className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${
                   toolsOpen
-                    ? "bg-primary/10 text-primary font-semibold"
-                    : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
+                    ? "bg-lavender text-violet-ink font-semibold"
+                    : "text-muted-foreground hover:text-foreground hover:bg-pale"
                 }`}
               >
                 Free Tools
@@ -180,13 +196,16 @@ export function MarketingNav() {
               </button>
 
               {toolsOpen && (
-                <div className="absolute -left-12 top-full pt-3 w-[660px] animate-in fade-in slide-in-from-top-1 duration-150 z-50">
-                  <div className="rounded-3xl border border-border/80 bg-card/98 p-5 shadow-2xl backdrop-blur-2xl ring-1 ring-black/5 dark:ring-white/10">
+                <div
+                  id="free-tools-menu"
+                  className="absolute -left-12 top-full pt-3 w-[660px] animate-in fade-in slide-in-from-top-1 duration-150 z-50"
+                >
+                  <div className="rounded-3xl border border-border bg-card p-5 shadow-2xl ring-1 ring-black/5">
                     {/* Header banner inside dropdown */}
                     <Link
                       to="/tools"
                       onClick={() => setToolsOpen(false)}
-                      className="flex items-center justify-between rounded-2xl px-4 py-3 bg-gradient-to-r from-violet-600/10 via-purple-600/10 to-indigo-600/10 hover:from-violet-600/15 hover:to-indigo-600/15 text-violet-900 dark:text-violet-200 transition border border-violet-500/20 group mb-4"
+                      className="flex items-center justify-between rounded-2xl px-4 py-3 bg-pale hover:bg-lavender text-violet-ink transition border border-lavender group mb-4"
                     >
                       <div className="flex items-center gap-2.5">
                         <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs">
@@ -347,11 +366,11 @@ export function MarketingNav() {
 
           <Button
             asChild
-            className="rounded-full px-5 py-2.5 bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 text-white font-bold shadow-md shadow-violet-500/25 hover:shadow-lg hover:shadow-violet-500/40 transition-all hover:scale-[1.02] active:scale-[0.98]"
+            className="rounded-full px-6 py-2.5 bg-primary hover:bg-primary-deep text-primary-foreground font-bold shadow-sm transition-all"
           >
-            <Link to="/sign-up">
-              Get Started Free
-              <ArrowRight className="ml-1.5 h-4 w-4" />
+            <Link to="/sign-up" className="inline-flex items-center gap-2">
+              <span>Get Started Free</span>
+              <ArrowRight className="h-4 w-4 shrink-0" />
             </Link>
           </Button>
         </div>
@@ -359,8 +378,10 @@ export function MarketingNav() {
         {/* Mobile Menu Button */}
         <button
           type="button"
-          className="rounded-xl p-2.5 text-foreground lg:hidden hover:bg-muted/70 transition border border-border/40"
+          className="rounded-xl p-2.5 text-foreground lg:hidden hover:bg-pale transition border border-border min-h-[44px] min-w-[44px] flex items-center justify-center"
           aria-label="Toggle navigation menu"
+          aria-expanded={mobileOpen}
+          aria-controls="mobile-nav-drawer"
           onClick={() => setMobileOpen(!mobileOpen)}
         >
           {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -369,7 +390,10 @@ export function MarketingNav() {
 
       {/* Mobile Menu Drawer */}
       {mobileOpen && (
-        <div className="border-t border-border/70 bg-card/95 backdrop-blur-2xl px-5 py-6 lg:hidden animate-in slide-in-from-top-2 duration-200 max-h-[85vh] overflow-y-auto">
+        <div
+          id="mobile-nav-drawer"
+          className="border-t border-border/70 bg-card/95 backdrop-blur-2xl px-5 py-6 lg:hidden animate-in slide-in-from-top-2 duration-200 max-h-[85vh] overflow-y-auto"
+        >
           <nav className="flex flex-col gap-2">
             <Link
               to="/features"
@@ -424,7 +448,7 @@ export function MarketingNav() {
               onClick={() => setMobileOpen(false)}
               className="flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-semibold text-foreground hover:bg-muted/70"
             >
-              About QrSlice
+              About QRslice
               <ArrowRight className="h-4 w-4 text-muted-foreground" />
             </Link>
 
@@ -450,7 +474,7 @@ export function MarketingNav() {
               </Button>
               <Button
                 asChild
-                className="w-full justify-center rounded-xl py-5 font-bold bg-gradient-to-r from-violet-600 to-indigo-600 text-white shadow-md"
+                className="w-full justify-center rounded-xl py-5 font-bold bg-primary hover:bg-primary-deep text-primary-foreground shadow-sm"
               >
                 <Link to="/sign-up" onClick={() => setMobileOpen(false)}>
                   Get Started Free
@@ -465,359 +489,117 @@ export function MarketingNav() {
 }
 
 export function MarketingFooter() {
-  const [handle, setHandle] = useState("");
-  const navigate = useNavigate();
-
-  const handleClaimSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const clean = handle.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
-    if (clean) {
-      navigate({
-        to: "/sign-up",
-        search: { username: clean },
-      });
-    } else {
-      navigate({ to: "/sign-up" });
-    }
-  };
-
   return (
-    <footer className="relative border-t border-[#E5E7EB] bg-white pt-16 pb-12 text-[#171714]">
-      <div className="container-app relative z-10">
-        {/* Top Handle Claim Quick-Banner */}
-        <div className="mb-14 rounded-2xl border border-violet-900/20 bg-[#2E1065] p-6 sm:p-8 shadow-xs flex flex-col lg:flex-row items-center justify-between gap-6">
-          <div className="max-w-xl text-center lg:text-left">
-            <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-bold text-[#EDE9FE] mb-2.5">
-              <Sparkles className="h-3.5 w-3.5 text-[#EDE9FE]" />
-              Claim Your Unique Identity
-            </div>
-            <h3 className="text-xl sm:text-2xl font-black tracking-tight text-white">
-              Reserve your creator handle on QRslice today
-            </h3>
-            <p className="mt-1 text-xs sm:text-sm text-purple-200">
-              One fast page for your links, digital products, and direct UPI tips. 100% free with 0% platform fee.
+    <footer className="relative border-t border-border bg-white pt-14 pb-10 text-[#17142B]">
+      <div className="container-app">
+        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
+          {/* Column 1: Brand */}
+          <div className="space-y-4">
+            <Logo size="md" />
+            <p className="text-sm text-[#52525B] leading-relaxed max-w-xs">
+              Link-in-bio pages, digital downloads, UPI support buttons, and printable QR codes for
+              creators in India.
             </p>
           </div>
 
-          <form
-            onSubmit={handleClaimSubmit}
-            className="flex w-full lg:w-auto items-center gap-2 max-w-md rounded-xl bg-white p-1.5 border border-white/20 shadow-xs"
-          >
-            <span className="pl-3 text-xs font-bold text-muted-foreground select-none">qrslice.com/</span>
-            <input
-              type="text"
-              placeholder="yourname"
-              value={handle}
-              onChange={(e) => setHandle(e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, ""))}
-              className="w-full min-w-0 bg-transparent text-sm font-semibold text-[#171714] placeholder:text-muted-foreground focus:outline-none"
-            />
-            <Button
-              type="submit"
-              size="sm"
-              className="rounded-lg px-4 py-2 font-bold bg-[#7C3AED] text-white hover:bg-[#6D28D9] shadow-xs transition-colors shrink-0"
-            >
-              Claim Free
-            </Button>
-          </form>
-        </div>
-
-        {/* 5-Column Navigation Grid */}
-        <div className="grid gap-10 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
-          {/* Column 1: Brand & Positioning */}
-          <div className="space-y-4 sm:col-span-2 md:col-span-3 lg:col-span-1">
-            <Logo size="lg" />
-            <p className="text-sm text-muted-foreground leading-relaxed">
-              One lightning-fast page for your links, digital products, and direct UPI tips. Built
-              for creators and independent businesses with 0% platform fee.
-            </p>
-
-            {/* Key Platform Value Badges */}
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-                <ShieldCheck className="h-3.5 w-3.5" /> 100% Free Static QR
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-violet-50 border border-violet-200 px-2.5 py-1 text-xs font-semibold text-violet-700">
-                <Zap className="h-3.5 w-3.5" /> 0% Platform Fee
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 border border-indigo-200 px-2.5 py-1 text-xs font-semibold text-indigo-700">
-                <IndianRupee className="h-3.5 w-3.5" /> Direct UPI Tips
-              </span>
-            </div>
-
-            {/* Social Links */}
-            <div className="pt-2">
-              <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">
-                Connect With QRslice
-              </p>
-              <div className="flex items-center gap-2.5 text-muted-foreground">
-                <a
-                  href="https://x.com/qrslice"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="Twitter / X"
-                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-border/80 hover:border-primary hover:text-primary hover:bg-violet-50 transition-colors"
-                >
-                  <svg className="h-4 w-4 fill-current" viewBox="0 0 24 24">
-                    <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
-                  </svg>
-                </a>
-                <a
-                  href="https://github.com/qrslice"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="GitHub"
-                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-border/80 hover:border-primary hover:text-primary hover:bg-violet-50 transition-colors"
-                >
-                  <svg className="h-4 w-4 fill-current" viewBox="0 0 24 24">
-                    <path
-                      fillRule="evenodd"
-                      clipRule="evenodd"
-                      d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"
-                    />
-                  </svg>
-                </a>
-                <a
-                  href="https://instagram.com/qrslice"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="Instagram"
-                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-border/80 hover:border-primary hover:text-primary hover:bg-violet-50 transition-colors"
-                >
-                  <svg className="h-4 w-4 fill-current" viewBox="0 0 24 24">
-                    <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z" />
-                  </svg>
-                </a>
-              </div>
-            </div>
-          </div>
-
-          {/* Column 2: Product & Platform */}
+          {/* Column 2: Platform */}
           <div>
-            <h4 className="text-xs font-black uppercase tracking-wider text-muted-foreground">
+            <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#52525B]">
               Platform
             </h4>
             <ul className="mt-4 space-y-2.5 text-sm">
               <li>
-                <Link
-                  to="/features"
-                  className="text-foreground/80 hover:text-primary transition-colors font-medium"
-                >
-                  Features Overview
+                <Link to="/features" className="text-[#17142B] hover:text-primary font-medium">
+                  Features
                 </Link>
               </li>
               <li>
-                <Link
-                  to="/pricing"
-                  className="text-foreground/80 hover:text-primary transition-colors font-medium"
-                >
-                  Pricing Plans
+                <Link to="/pricing" className="text-[#17142B] hover:text-primary font-medium">
+                  Pricing
                 </Link>
               </li>
               <li>
-                <Link
-                  to="/about"
-                  className="text-foreground/80 hover:text-primary transition-colors font-medium"
-                >
+                <Link to="/about" className="text-[#17142B] hover:text-primary font-medium">
                   About QRslice
                 </Link>
               </li>
               <li>
-                <Link
-                  to="/sign-up"
-                  className="text-foreground/80 hover:text-primary transition-colors font-medium"
-                >
-                  Claim Username
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/contact"
-                  className="text-foreground/80 hover:text-primary transition-colors font-medium"
-                >
-                  Help & Support
+                <Link to="/contact" className="text-[#17142B] hover:text-primary font-medium">
+                  Contact &amp; Support
                 </Link>
               </li>
             </ul>
           </div>
 
-          {/* Column 3: Free QR Generators */}
+          {/* Column 3: Free Tools */}
           <div>
-            <h4 className="text-xs font-black uppercase tracking-wider text-muted-foreground">
-              Free QR Tools
+            <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#52525B]">
+              Free Tools
             </h4>
             <ul className="mt-4 space-y-2.5 text-sm">
               <li>
-                <Link to="/tools" className="font-bold text-primary hover:underline transition-colors">
-                  All 14 Tools Directory →
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/tools/url-qr-generator"
-                  className="text-foreground/80 hover:text-primary transition-colors"
-                >
-                  URL QR Generator
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/tools/upi-qr-generator"
-                  className="text-foreground/80 hover:text-primary transition-colors"
-                >
-                  UPI Payment QR
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/tools/wifi-qr-generator"
-                  className="text-foreground/80 hover:text-primary transition-colors"
-                >
-                  WiFi QR Generator
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/tools/whatsapp-qr-generator"
-                  className="text-foreground/80 hover:text-primary transition-colors"
-                >
-                  WhatsApp QR
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/tools/vcard-qr-generator"
-                  className="text-foreground/80 hover:text-primary transition-colors"
-                >
-                  vCard Contact QR
+                <Link to="/tools" className="font-semibold text-primary hover:underline">
+                  All Free Tools →
                 </Link>
               </li>
               <li>
                 <Link
                   to="/tools/custom-qr-generator"
-                  className="text-foreground/80 hover:text-primary transition-colors"
+                  className="text-[#17142B] hover:text-primary font-medium"
                 >
-                  Custom QR Designer
+                  QR Code Designer
                 </Link>
               </li>
               <li>
                 <Link
-                  to="/tools/qr-code-scanner"
-                  className="text-foreground/80 hover:text-primary transition-colors"
+                  to="/tools/upi-qr-generator"
+                  className="text-[#17142B] hover:text-primary font-medium"
                 >
-                  QR Code Scanner
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          {/* Column 4: Creator Calculators & Growth */}
-          <div>
-            <h4 className="text-xs font-black uppercase tracking-wider text-muted-foreground">
-              Creator Tools
-            </h4>
-            <ul className="mt-4 space-y-2.5 text-sm">
-              <li>
-                <Link
-                  to="/tools/link-in-bio-qr-generator"
-                  className="text-foreground/80 hover:text-primary transition-colors"
-                >
-                  Bio Link QR
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/tools/income-calculator"
-                  className="text-foreground/80 hover:text-primary transition-colors"
-                >
-                  Income Calculator
+                  UPI QR Generator
                 </Link>
               </li>
               <li>
                 <Link
                   to="/tools/invoice-generator"
-                  className="text-foreground/80 hover:text-primary transition-colors"
+                  className="text-[#17142B] hover:text-primary font-medium"
                 >
                   Invoice Generator
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/tools/rate-calculator"
-                  className="text-foreground/80 hover:text-primary transition-colors"
-                >
-                  Rate Calculator
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/tools/bio-generator"
-                  className="text-foreground/80 hover:text-primary transition-colors"
-                >
-                  Bio & Caption Generator
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/tools/utm-builder"
-                  className="text-foreground/80 hover:text-primary transition-colors"
-                >
-                  UTM Campaign Builder
                 </Link>
               </li>
             </ul>
           </div>
 
-          {/* Column 5: Legal & Compliance */}
+          {/* Column 4: Legal */}
           <div>
-            <h4 className="text-xs font-black uppercase tracking-wider text-muted-foreground">
-              Legal & Trust
+            <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#52525B]">
+              Legal
             </h4>
             <ul className="mt-4 space-y-2.5 text-sm">
               <li>
-                <Link
-                  to="/terms"
-                  className="text-foreground/80 hover:text-primary transition-colors font-medium"
-                >
+                <Link to="/terms" className="text-[#17142B] hover:text-primary font-medium">
                   Terms of Service
                 </Link>
               </li>
               <li>
-                <Link
-                  to="/privacy"
-                  className="text-foreground/80 hover:text-primary transition-colors font-medium"
-                >
+                <Link to="/privacy" className="text-[#17142B] hover:text-primary font-medium">
                   Privacy Policy
                 </Link>
               </li>
               <li>
-                <Link
-                  to="/refund-policy"
-                  className="text-foreground/80 hover:text-primary transition-colors font-medium"
-                >
-                  Refund & Cancellation
+                <Link to="/refund-policy" className="text-[#17142B] hover:text-primary font-medium">
+                  Refund Policy
                 </Link>
               </li>
               <li>
-                <Link
-                  to="/cookie-policy"
-                  className="text-foreground/80 hover:text-primary transition-colors font-medium"
-                >
+                <Link to="/cookie-policy" className="text-[#17142B] hover:text-primary font-medium">
                   Cookie Policy
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/contact"
-                  className="text-foreground/80 hover:text-primary transition-colors font-medium"
-                >
-                  Contact & Grievance
                 </Link>
               </li>
               <li>
                 <button
                   type="button"
                   onClick={openCookiePreferences}
-                  className="text-muted-foreground hover:text-primary transition-colors cursor-pointer text-left font-medium"
+                  className="text-[#52525B] hover:text-primary cursor-pointer text-left font-medium"
                 >
                   Cookie Preferences
                 </button>
@@ -826,50 +608,12 @@ export function MarketingFooter() {
           </div>
         </div>
 
-        {/* Bottom Bar: Copyright, System Status & Statutory Notes */}
-        <div className="mt-14 flex flex-col items-center justify-between gap-6 border-t border-[#E5E7EB] pt-8 text-xs text-muted-foreground lg:flex-row">
-          {/* Left: Copyright */}
-          <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-4 text-center sm:text-left">
-            <p className="font-semibold text-foreground">
-              © {new Date().getFullYear()} QRslice Inc. All rights reserved.
-            </p>
-            <div className="flex flex-wrap items-center justify-center gap-3 text-muted-foreground">
-              <Link to="/terms" className="hover:text-primary transition-colors">
-                Terms
-              </Link>
-              <span>•</span>
-              <Link to="/privacy" className="hover:text-primary transition-colors">
-                Privacy
-              </Link>
-              <span>•</span>
-              <Link to="/refund-policy" className="hover:text-primary transition-colors">
-                Refunds
-              </Link>
-              <span>•</span>
-              <Link to="/cookie-policy" className="hover:text-primary transition-colors">
-                Cookies
-              </Link>
-              <span>•</span>
-              <Link to="/contact" className="hover:text-primary transition-colors">
-                Grievance
-              </Link>
-            </div>
-          </div>
-
-          {/* Right: Operational Status with radar pulse */}
-          <div className="flex items-center gap-4">
-            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-700">
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-              </span>
-              All Systems Operational (99.99%)
-            </div>
-            <span className="hidden sm:inline text-border select-none">|</span>
-            <span className="hidden sm:inline font-medium text-muted-foreground">
-              Made in India for Creators Worldwide
-            </span>
-          </div>
+        {/* Bottom Bar */}
+        <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-border pt-6 text-xs text-[#52525B] sm:flex-row">
+          <p className="font-semibold text-[#17142B]">
+            © {new Date().getFullYear()} QRslice. All rights reserved.
+          </p>
+          <p className="font-medium">Built for creators in India</p>
         </div>
       </div>
     </footer>

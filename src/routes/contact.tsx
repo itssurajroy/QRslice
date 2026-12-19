@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import {
   Mail,
   Building2,
@@ -11,11 +12,14 @@ import {
   MessageSquare,
   FileText,
   AlertCircle,
+  Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { MarketingNav, MarketingFooter } from "@/components/landing/MarketingNav";
+import { submitContactMessageFn } from "@/lib/public.functions";
+import { isValidEmail } from "@/lib/validation";
 
 export const Route = createFileRoute("/contact")({
   head: () => ({
@@ -40,22 +44,64 @@ export const Route = createFileRoute("/contact")({
 });
 
 export function ContactPage() {
+  const submitContact = useServerFn(submitContactMessageFn);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [category, setCategory] = useState("support");
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [ticketId, setTicketId] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const fieldErrors: Record<string, string> = {};
+    const cleanName = name.trim();
+    const cleanEmail = email.trim();
+    const cleanSubject = subject.trim();
+    const cleanMessage = message.trim();
+
+    if (cleanName.length < 2) {
+      fieldErrors.name = "Please enter your name (at least 2 characters).";
+    }
+    if (!isValidEmail(cleanEmail)) {
+      fieldErrors.email = "Please enter a valid email address.";
+    }
+    if (cleanSubject.length < 3) {
+      fieldErrors.subject = "Please enter a subject (at least 3 characters).";
+    }
+    if (cleanMessage.length < 10) {
+      fieldErrors.message = "Please enter a message of at least 10 characters.";
+    }
+
+    setErrors(fieldErrors);
+    if (Object.keys(fieldErrors).length > 0) return;
+
     setSubmitting(true);
-    // Simulate swift client submission
-    setTimeout(() => {
-      setSubmitting(false);
+    try {
+      const res = await submitContact({
+        data: {
+          name: cleanName,
+          email: cleanEmail,
+          category,
+          subject: cleanSubject,
+          message: cleanMessage,
+        },
+      });
+      setTicketId(res.ticketId);
       setSubmitted(true);
-    }, 600);
+    } catch (err: unknown) {
+      setErrors({
+        form:
+          err instanceof Error
+            ? err.message
+            : "Unable to send your message right now. Please try again.",
+      });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -79,7 +125,7 @@ export function ContactPage() {
         </div>
       </div>
 
-      <main className="container-app py-12 flex-1">
+      <main id="main-content" tabIndex={-1} className="container-app py-12 flex-1">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
           {/* Left Column: Contact Form */}
           <div className="lg:col-span-7">
@@ -90,30 +136,51 @@ export function ContactPage() {
               </p>
 
               {submitted ? (
-                <div className="rounded-xl border border-success/30 bg-success/5 p-6 text-center space-y-3">
+                <div
+                  role="status"
+                  className="rounded-xl border border-success/30 bg-success/5 p-6 text-center space-y-3"
+                >
                   <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-success/10 text-success">
-                    <CheckCircle2 className="h-6 w-6" />
+                    <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
                   </div>
                   <h3 className="text-lg font-bold text-ink">Message Received!</h3>
+                  {ticketId && (
+                    <div className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1 text-xs font-mono font-bold text-ink">
+                      Ticket Reference: {ticketId}
+                    </div>
+                  )}
                   <p className="text-sm text-muted-foreground max-w-md mx-auto">
-                    Thank you, <strong>{name}</strong>. A support ticket has been opened and sent to{" "}
+                    Thank you, <strong>{name}</strong>. A support ticket has been opened for{" "}
                     <strong>{email}</strong>. Our team typically responds within 24 business hours.
                   </p>
                   <Button
+                    type="button"
                     variant="outline"
                     size="sm"
                     className="mt-2 text-xs"
                     onClick={() => {
                       setSubmitted(false);
+                      setTicketId(null);
                       setSubject("");
                       setMessage("");
+                      setErrors({});
                     }}
                   >
                     Send another message
                   </Button>
                 </div>
               ) : (
-                <form onSubmit={handleSubmit} className="space-y-4">
+                <form onSubmit={handleSubmit} noValidate className="space-y-4">
+                  {errors.form && (
+                    <div
+                      role="alert"
+                      className="rounded-xl border border-destructive/20 bg-destructive/5 p-3 text-xs text-destructive flex items-start gap-2"
+                    >
+                      <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+                      <div>{errors.form}</div>
+                    </div>
+                  )}
+
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1.5">
                       <label htmlFor="name" className="text-xs font-semibold text-ink">
@@ -124,8 +191,17 @@ export function ContactPage() {
                         required
                         placeholder="Alex Rivera"
                         value={name}
-                        onChange={(e) => setName(e.target.value)}
+                        aria-invalid={Boolean(errors.name)}
+                        onChange={(e) => {
+                          setName(e.target.value);
+                          if (errors.name) setErrors((prev) => ({ ...prev, name: "" }));
+                        }}
                       />
+                      {errors.name && (
+                        <p role="alert" className="text-xs text-destructive">
+                          {errors.name}
+                        </p>
+                      )}
                     </div>
                     <div className="space-y-1.5">
                       <label htmlFor="email" className="text-xs font-semibold text-ink">
@@ -137,8 +213,17 @@ export function ContactPage() {
                         required
                         placeholder="alex@example.com"
                         value={email}
-                        onChange={(e) => setEmail(e.target.value)}
+                        aria-invalid={Boolean(errors.email)}
+                        onChange={(e) => {
+                          setEmail(e.target.value);
+                          if (errors.email) setErrors((prev) => ({ ...prev, email: "" }));
+                        }}
                       />
+                      {errors.email && (
+                        <p role="alert" className="text-xs text-destructive">
+                          {errors.email}
+                        </p>
+                      )}
                     </div>
                   </div>
 
@@ -172,8 +257,17 @@ export function ContactPage() {
                       required
                       placeholder="Brief summary of your inquiry..."
                       value={subject}
-                      onChange={(e) => setSubject(e.target.value)}
+                      aria-invalid={Boolean(errors.subject)}
+                      onChange={(e) => {
+                        setSubject(e.target.value);
+                        if (errors.subject) setErrors((prev) => ({ ...prev, subject: "" }));
+                      }}
                     />
+                    {errors.subject && (
+                      <p role="alert" className="text-xs text-destructive">
+                        {errors.subject}
+                      </p>
+                    )}
                   </div>
 
                   <div className="space-y-1.5">
@@ -186,8 +280,17 @@ export function ContactPage() {
                       rows={5}
                       placeholder="Please provide details, error messages, or username..."
                       value={message}
-                      onChange={(e) => setMessage(e.target.value)}
+                      aria-invalid={Boolean(errors.message)}
+                      onChange={(e) => {
+                        setMessage(e.target.value);
+                        if (errors.message) setErrors((prev) => ({ ...prev, message: "" }));
+                      }}
                     />
+                    {errors.message && (
+                      <p role="alert" className="text-xs text-destructive">
+                        {errors.message}
+                      </p>
+                    )}
                   </div>
 
                   <p className="text-[11px] text-muted-foreground">
@@ -201,10 +304,13 @@ export function ContactPage() {
 
                   <Button type="submit" className="w-full sm:w-auto px-6" disabled={submitting}>
                     {submitting ? (
-                      "Sending..."
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+                        Sending...
+                      </>
                     ) : (
                       <>
-                        <Send className="mr-2 h-4 w-4" />
+                        <Send className="mr-2 h-4 w-4" aria-hidden="true" />
                         Send Message
                       </>
                     )}
@@ -214,117 +320,62 @@ export function ContactPage() {
             </div>
           </div>
 
-          {/* Right Column: Statutory & Directory Details */}
+          {/* Right Column: Support & Legal Guidance */}
           <div className="lg:col-span-5 space-y-6">
-            {/* Direct Email Contacts */}
+            {/* Support Guidance */}
             <div className="rounded-2xl border border-border bg-card p-6 shadow-sm space-y-4">
               <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">
-                Email Directory
+                How to reach us
               </h3>
 
-              <div className="space-y-3 text-xs">
-                <div className="flex items-start gap-3">
+              <div className="space-y-3 text-sm text-muted-foreground leading-relaxed">
+                <p>
+                  Use the contact form on this page for account help, billing questions, privacy
+                  requests, or reporting abuse.
+                </p>
+                <div className="flex items-start gap-3 pt-1">
                   <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary shrink-0">
                     <Mail className="h-4 w-4" />
                   </div>
-                  <div>
-                    <p className="font-semibold text-ink">General & Creator Support</p>
-                    <a href="mailto:support@qrslice.com" className="text-primary hover:underline">
-                      support@qrslice.com
-                    </a>
-                    <p className="text-muted-foreground mt-0.5">24/7 technical and profile help</p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-3">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary shrink-0">
-                    <Mail className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <p className="font-semibold text-ink">Billing & Subscriptions</p>
-                    <a href="mailto:billing@qrslice.com" className="text-primary hover:underline">
-                      billing@qrslice.com
-                    </a>
+                  <div className="text-xs">
+                    <p className="font-semibold text-ink">Include your QRslice username</p>
                     <p className="text-muted-foreground mt-0.5">
-                      Invoices, cancellations, and refunds
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-3">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary shrink-0">
-                    <Mail className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <p className="font-semibold text-ink">Legal, Copyright & DMCA</p>
-                    <a href="mailto:legal@qrslice.com" className="text-primary hover:underline">
-                      legal@qrslice.com
-                    </a>
-                    <p className="text-muted-foreground mt-0.5">
-                      Takedown notices and trademark disputes
+                      Adding your page handle or order ID helps us respond faster.
                     </p>
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Statutory Grievance Redressal Card */}
-            <div className="rounded-2xl border-2 border-primary/20 bg-gradient-to-br from-primary/5 via-card to-card p-6 shadow-sm space-y-4">
+            {/* Grievance & Privacy Card */}
+            <div className="rounded-2xl border border-primary/20 bg-pale/50 p-6 shadow-sm space-y-4">
               <div className="flex items-center gap-2.5">
                 <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
                   <Building2 className="h-4 w-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-ink">Statutory Grievance Officer</h3>
-                  <p className="text-[11px] text-muted-foreground">
-                    Under Indian IT Rules 2021 & DPDP Act 2023
+                  <h3 className="text-sm font-bold text-ink">Grievance &amp; Privacy Inquiries</h3>
+                  <p className="text-xs text-muted-foreground">
+                    QRslice support &amp; data requests
                   </p>
                 </div>
               </div>
 
-              <div className="space-y-2 text-xs text-muted-foreground">
+              <div className="space-y-2 text-xs text-muted-foreground leading-relaxed">
                 <p>
-                  <strong className="text-ink">Officer:</strong> Aditi Sharma
-                </p>
-                <p>
-                  <strong className="text-ink">Designation:</strong> Head of Compliance & Privacy
-                </p>
-                <p>
-                  <strong className="text-ink">Company:</strong> QrSlice Technologies Private
-                  Limited
-                </p>
-                <p>
-                  <strong className="text-ink">Address:</strong> 4th Floor, Salarpuria Horizon, 100
-                  Feet Road, Indiranagar, Bengaluru, Karnataka 560038, India
-                </p>
-                <p>
-                  <strong className="text-ink">Grievance Email:</strong>{" "}
-                  <a
-                    href="mailto:grievance@qrslice.com"
-                    className="text-primary font-semibold underline"
-                  >
-                    grievance@qrslice.com
-                  </a>
-                </p>
-                <p>
-                  <strong className="text-ink">Nodal Officer (Law Enforcement):</strong>{" "}
-                  <a
-                    href="mailto:nodal@qrslice.com"
-                    className="text-primary font-semibold underline"
-                  >
-                    nodal@qrslice.com
-                  </a>
+                  Select <strong className="text-ink">Privacy / Data Request</strong> or{" "}
+                  <strong className="text-ink">Abuse / Report Page</strong> in the form category
+                  dropdown to route your request directly.
                 </p>
               </div>
 
-              <div className="rounded-xl border border-border bg-background p-3 text-[11px] space-y-1">
-                <p className="font-semibold text-ink flex items-center gap-1">
+              <div className="rounded-xl border border-border bg-background p-3 text-xs space-y-1">
+                <p className="font-semibold text-ink flex items-center gap-1.5">
                   <Clock className="h-3.5 w-3.5 text-primary" />
-                  Statutory Turnaround SLA
+                  Response target
                 </p>
                 <p className="text-muted-foreground">
-                  Acknowledgment within <strong>24 hours</strong>; dispute resolution within{" "}
-                  <strong>15 calendar days</strong>.
+                  We aim to acknowledge inquiries within <strong>1–2 business days</strong>.
                 </p>
               </div>
             </div>

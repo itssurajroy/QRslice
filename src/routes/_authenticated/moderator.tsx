@@ -1,6 +1,6 @@
-import { useState, useMemo } from "react";
-import { createFileRoute, redirect, Link } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState, useMemo, useEffect } from "react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
@@ -12,18 +12,12 @@ import {
   Search,
   ExternalLink,
   CheckCircle2,
-  XCircle,
   ArrowLeft,
   ShieldCheck,
   Eye,
-  Filter,
   Ban,
   RotateCcw,
   Tag,
-  FileText,
-  AlertCircle,
-  HelpCircle,
-  Sparkles,
   Layers,
 } from "lucide-react";
 import { checkAccess } from "@/lib/admin";
@@ -43,17 +37,13 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { panelHead } from "@/lib/metadata";
 
-export const Route = createFileRoute("/_authenticated/moderator")({
-  beforeLoad: async () => {
-    const access = await checkAccess();
-    if (!access.admin && !access.moderator) {
-      throw redirect({ to: "/dashboard" });
-    }
-  },
-  head: () => panelHead("Moderator Console", "Trust & Safety command center for platform moderation."),
-  component: ModeratorDashboard,
-  pendingComponent: () => (
-    <div role="status" aria-label="Loading moderator console" className="min-h-screen bg-pale/50 p-6 md:p-8 space-y-6">
+function ModeratorPending() {
+  return (
+    <div
+      role="status"
+      aria-label="Loading moderator console"
+      className="min-h-screen bg-pale/50 p-6 md:p-8 space-y-6"
+    >
       <div className="flex items-center justify-between">
         <Skeleton className="h-10 w-64 rounded-xl" />
         <Skeleton className="h-9 w-32 rounded-xl" />
@@ -66,17 +56,54 @@ export const Route = createFileRoute("/_authenticated/moderator")({
       </div>
       <Skeleton className="h-96 rounded-2xl" />
     </div>
-  ),
+  );
+}
+
+export const Route = createFileRoute("/_authenticated/moderator")({
+  beforeLoad: async ({ context }) => {
+    if (!context.user) {
+      return { access: null };
+    }
+    const access = await checkAccess();
+    return { access };
+  },
+  head: () =>
+    panelHead("Moderator Console", "Trust & Safety command center for platform moderation."),
+  component: ModeratorGate,
+  pendingComponent: ModeratorPending,
 });
 
+function ModeratorGate() {
+  const { user, access } = Route.useRouteContext();
+  const navigate = useNavigate();
+  const canModerate = Boolean(
+    user && access && !access.suspended && (access.admin || access.moderator),
+  );
+
+  useEffect(() => {
+    if (user && !canModerate) {
+      void navigate({ to: "/dashboard", replace: true });
+    }
+  }, [user, canModerate, navigate]);
+
+  if (!canModerate) {
+    return <ModeratorPending />;
+  }
+
+  return <ModeratorDashboard />;
+}
+
 function ModeratorDashboard() {
-  const qc = useQueryClient();
   const fetchModData = useServerFn(getModeratorData);
   const runModAction = useServerFn(moderatorAction);
 
-  const [activeTab, setActiveTab] = useState<"reports" | "profiles" | "products" | "heuristics" | "audit">("reports");
+  const [activeTab, setActiveTab] = useState<
+    "reports" | "profiles" | "products" | "heuristics" | "audit"
+  >("reports");
   const [search, setSearch] = useState("");
-  const [reportFilter, setReportFilter] = useState<"all" | "pending" | "resolved" | "dismissed">("pending");
+  const [reportFilter, setReportFilter] = useState<"all" | "pending" | "resolved" | "dismissed">(
+    "pending",
+  );
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Modals state
@@ -103,9 +130,9 @@ function ModeratorDashboard() {
     },
   });
 
-  const reports = data?.reports ?? [];
-  const profiles = data?.profiles ?? [];
-  const products = data?.products ?? [];
+  const reports = useMemo(() => data?.reports ?? [], [data?.reports]);
+  const profiles = useMemo(() => data?.profiles ?? [], [data?.profiles]);
+  const products = useMemo(() => data?.products ?? [], [data?.products]);
   const heuristics = data?.heuristics ?? [];
   const auditLogs = data?.auditLogs ?? [];
   const userNotes = data?.userNotes ?? {};
@@ -187,7 +214,9 @@ function ModeratorDashboard() {
           action: "toggle_profile_active",
           profileId,
           active: !currentActive,
-          reason: !currentActive ? "Reactivated by staff moderator" : "Deactivated by staff moderator",
+          reason: !currentActive
+            ? "Reactivated by staff moderator"
+            : "Deactivated by staff moderator",
         },
       });
       toast.success(currentActive ? "Profile deactivated." : "Profile reactivated.");
@@ -282,24 +311,36 @@ function ModeratorDashboard() {
             <span className="text-xs text-muted-foreground hidden md:inline font-medium">
               Signed in as: <strong className="text-foreground">{modEmail}</strong>
             </span>
-            <Button size="sm" variant="outline" asChild className="rounded-xl h-8 text-xs font-semibold">
+            <Button
+              size="sm"
+              variant="outline"
+              asChild
+              className="rounded-xl h-8 text-xs font-semibold"
+            >
               <Link to="/dashboard" className="gap-1.5">
                 <ArrowLeft className="h-3.5 w-3.5" />
                 Creator Dashboard
               </Link>
             </Button>
-            <Button size="sm" variant="outline" asChild className="rounded-xl h-8 text-xs font-semibold">
-              <Link to="/admin" className="gap-1.5">
-                <Layers className="h-3.5 w-3.5 text-violet-primary" />
-                Admin Console
-              </Link>
-            </Button>
+            {data?.isAdmin && (
+              <Button
+                size="sm"
+                variant="outline"
+                asChild
+                className="rounded-xl h-8 text-xs font-semibold"
+              >
+                <Link to="/admin" className="gap-1.5">
+                  <Layers className="h-3.5 w-3.5 text-violet-primary" />
+                  Admin Console
+                </Link>
+              </Button>
+            )}
           </div>
         </div>
       </header>
 
       {/* Main Workspace Container */}
-      <main className="max-w-7xl mx-auto p-4 md:p-8 space-y-6">
+      <main id="main-content" tabIndex={-1} className="max-w-7xl mx-auto p-4 md:p-8 space-y-6">
         {/* Welcome & Mission Banner */}
         <div className="rounded-2xl border border-violet-border/70 bg-card p-6 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
@@ -334,7 +375,9 @@ function ModeratorDashboard() {
               </span>
               <div
                 className={`flex h-8 w-8 items-center justify-center rounded-xl ${
-                  pendingReportsCount > 0 ? "bg-rose-100 text-rose-700 animate-pulse" : "bg-pale text-muted-foreground"
+                  pendingReportsCount > 0
+                    ? "bg-rose-100 text-rose-700 animate-pulse"
+                    : "bg-pale text-muted-foreground"
                 }`}
               >
                 <ShieldAlert className="h-4 w-4" />
@@ -462,6 +505,7 @@ function ModeratorDashboard() {
           <div className="relative w-full sm:w-64">
             <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
+              aria-label="Filter moderation items"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Filter by keyword, handle, email..."
@@ -473,10 +517,11 @@ function ModeratorDashboard() {
         {/* TAB 1: REPORTS QUEUE */}
         {activeTab === "reports" && (
           <div className="space-y-4">
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               {(["pending", "resolved", "dismissed", "all"] as const).map((filter) => (
                 <button
                   key={filter}
+                  type="button"
                   onClick={() => setReportFilter(filter)}
                   className={`rounded-lg px-3 py-1 text-xs font-bold capitalize transition-colors ${
                     reportFilter === filter
@@ -490,11 +535,15 @@ function ModeratorDashboard() {
             </div>
 
             {isLoading ? (
-              <div className="py-12 text-center text-sm text-muted-foreground">Loading reports feed...</div>
+              <div className="py-12 text-center text-sm text-muted-foreground">
+                Loading reports feed...
+              </div>
             ) : filteredReports.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-border p-12 text-center">
                 <CheckCircle2 className="mx-auto h-8 w-8 text-emerald-500 mb-2" />
-                <p className="text-sm font-semibold text-foreground">No reports matching this filter</p>
+                <p className="text-sm font-semibold text-foreground">
+                  No reports matching this filter
+                </p>
                 <p className="text-xs text-muted-foreground mt-1">
                   Community reports submitted via public profile footers will appear here.
                 </p>
@@ -515,8 +564,8 @@ function ModeratorDashboard() {
                               r.status === "pending"
                                 ? "bg-rose-50 text-rose-700 border-rose-200"
                                 : r.status === "resolved"
-                                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                : "bg-muted text-muted-foreground"
+                                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                  : "bg-muted text-muted-foreground"
                             }
                           >
                             {r.status}
@@ -524,7 +573,9 @@ function ModeratorDashboard() {
                           <span className="font-bold text-sm text-foreground">
                             Reported: <strong className="text-violet-primary">@{r.username}</strong>
                           </span>
-                          <span className="text-xs text-muted-foreground">• Reason: {r.reason}</span>
+                          <span className="text-xs text-muted-foreground">
+                            • Reason: {r.reason}
+                          </span>
                         </div>
 
                         {r.details && (
@@ -537,7 +588,9 @@ function ModeratorDashboard() {
                         )}
 
                         <div className="mt-2.5 flex items-center gap-3 text-[11px] text-muted-foreground">
-                          <span>Reporter: <strong className="text-foreground">{r.reporterEmail}</strong></span>
+                          <span>
+                            Reporter: <strong className="text-foreground">{r.reporterEmail}</strong>
+                          </span>
                           <span>•</span>
                           <span>
                             {new Date(r.createdAt).toLocaleDateString("en-IN", {
@@ -553,7 +606,12 @@ function ModeratorDashboard() {
 
                       {/* Actions */}
                       <div className="flex flex-wrap items-center gap-2 self-start">
-                        <Button size="sm" variant="outline" asChild className="h-8 rounded-lg text-xs font-semibold">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          asChild
+                          className="h-8 rounded-lg text-xs font-semibold"
+                        >
                           <a href={`/${r.username}`} target="_blank" rel="noopener noreferrer">
                             <Eye className="h-3.5 w-3.5 mr-1" />
                             Live Page
@@ -607,8 +665,8 @@ function ModeratorDashboard() {
         {/* TAB 2: PROFILES & CONTENT AUDITOR */}
         {activeTab === "profiles" && (
           <div className="space-y-3">
-            <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
-              <table className="w-full text-left text-xs">
+            <div className="overflow-x-auto rounded-2xl border border-border bg-card shadow-xs">
+              <table className="w-full min-w-[760px] text-left text-xs">
                 <thead className="border-b border-border bg-pale/50 font-bold text-muted-foreground">
                   <tr>
                     <th className="px-4 py-3">Creator / Handle</th>
@@ -632,6 +690,7 @@ function ModeratorDashboard() {
                               href={`/${p.username}`}
                               target="_blank"
                               rel="noreferrer"
+                              aria-label={`Open @${p.username} live page`}
                               className="text-muted-foreground hover:text-foreground"
                             >
                               <ExternalLink className="h-3 w-3" />
@@ -644,9 +703,7 @@ function ModeratorDashboard() {
                         <td className="px-4 py-3.5 text-muted-foreground max-w-xs truncate">
                           {p.bio || "No bio"}
                         </td>
-                        <td className="px-4 py-3.5 capitalize font-semibold">
-                          {p.plan}
-                        </td>
+                        <td className="px-4 py-3.5 capitalize font-semibold">{p.plan}</td>
                         <td className="px-4 py-3.5">
                           <Badge
                             variant="outline"
@@ -667,8 +724,8 @@ function ModeratorDashboard() {
                                 note.flag === "suspicious"
                                   ? "bg-rose-50 text-rose-700 border-rose-200"
                                   : note.flag === "vip"
-                                  ? "bg-amber-50 text-amber-700 border-amber-200"
-                                  : "bg-muted text-muted-foreground"
+                                    ? "bg-amber-50 text-amber-700 border-amber-200"
+                                    : "bg-muted text-muted-foreground"
                               }
                             >
                               {note.flag}
@@ -722,8 +779,8 @@ function ModeratorDashboard() {
         {/* TAB 3: DIGITAL STORE & PRODUCT MODERATION */}
         {activeTab === "products" && (
           <div className="space-y-3">
-            <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
-              <table className="w-full text-left text-xs">
+            <div className="overflow-x-auto rounded-2xl border border-border bg-card shadow-xs">
+              <table className="w-full min-w-[760px] text-left text-xs">
                 <thead className="border-b border-border bg-pale/50 font-bold text-muted-foreground">
                   <tr>
                     <th className="px-4 py-3">Product Title</th>
@@ -745,6 +802,7 @@ function ModeratorDashboard() {
                             href={`/${prod.profileUsername}/store/${prod.slug || prod.id}`}
                             target="_blank"
                             rel="noreferrer"
+                            aria-label={`Open ${prod.title} store page`}
                             className="text-muted-foreground hover:text-foreground"
                           >
                             <ExternalLink className="h-3 w-3" />
@@ -819,13 +877,21 @@ function ModeratorDashboard() {
                 {h.flaggedProfiles.length > 0 && (
                   <div className="mt-4 divide-y divide-border rounded-xl border border-border overflow-hidden">
                     {h.flaggedProfiles.map((p) => (
-                      <div key={p.id} className="flex items-center justify-between p-3 bg-pale/30 text-xs">
+                      <div
+                        key={p.id}
+                        className="flex items-center justify-between p-3 bg-pale/30 text-xs"
+                      >
                         <div>
                           <span className="font-bold text-foreground">@{p.username}</span>
                           <span className="text-muted-foreground ml-2">({p.reason})</span>
                         </div>
                         <div className="flex items-center gap-2">
-                          <Button size="sm" variant="outline" asChild className="h-7 text-[11px] font-semibold">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            asChild
+                            className="h-7 text-[11px] font-semibold"
+                          >
                             <a href={`/${p.username}`} target="_blank" rel="noreferrer">
                               Inspect Live
                             </a>
@@ -851,8 +917,8 @@ function ModeratorDashboard() {
         {/* TAB 5: AUDIT LOG */}
         {activeTab === "audit" && (
           <div className="space-y-3">
-            <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
-              <table className="w-full text-left text-xs">
+            <div className="overflow-x-auto rounded-2xl border border-border bg-card shadow-xs">
+              <table className="w-full min-w-[720px] text-left text-xs">
                 <thead className="border-b border-border bg-pale/50 font-bold text-muted-foreground">
                   <tr>
                     <th className="px-4 py-3">Timestamp</th>
@@ -873,9 +939,7 @@ function ModeratorDashboard() {
                           minute: "2-digit",
                         })}
                       </td>
-                      <td className="px-4 py-3 font-semibold text-foreground">
-                        {log.actor}
-                      </td>
+                      <td className="px-4 py-3 font-semibold text-foreground">{log.actor}</td>
                       <td className="px-4 py-3">
                         <Badge variant="outline" className="font-mono text-[10px]">
                           {log.action}
@@ -884,9 +948,7 @@ function ModeratorDashboard() {
                       <td className="px-4 py-3 font-mono text-muted-foreground max-w-xs truncate">
                         {log.target}
                       </td>
-                      <td className="px-4 py-3 text-muted-foreground">
-                        {log.details}
-                      </td>
+                      <td className="px-4 py-3 text-muted-foreground">{log.details}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -897,7 +959,10 @@ function ModeratorDashboard() {
       </main>
 
       {/* Takedown Profile Dialog */}
-      <Dialog open={takedownModal.open} onOpenChange={(open) => setTakedownModal({ ...takedownModal, open })}>
+      <Dialog
+        open={takedownModal.open}
+        onOpenChange={(open) => setTakedownModal({ ...takedownModal, open })}
+      >
         <DialogContent className="max-w-md rounded-2xl">
           <DialogHeader>
             <DialogTitle className="text-lg font-bold text-foreground">
@@ -906,12 +971,18 @@ function ModeratorDashboard() {
           </DialogHeader>
           <div className="space-y-3 pt-2">
             <p className="text-xs text-muted-foreground">
-              Deactivating this profile immediately removes it from public view and marks the incident
-              report as resolved in the moderation audit trail.
+              Deactivating this profile immediately removes it from public view and marks the
+              incident report as resolved in the moderation audit trail.
             </p>
             <div>
-              <label className="text-xs font-bold text-foreground block mb-1">Takedown Reason</label>
+              <label
+                htmlFor="takedown-reason"
+                className="text-xs font-bold text-foreground block mb-1"
+              >
+                Takedown Reason
+              </label>
               <Input
+                id="takedown-reason"
                 value={takedownModal.reason}
                 onChange={(e) => setTakedownModal({ ...takedownModal, reason: e.target.value })}
                 placeholder="e.g. Terms of Service violation - Phishing link"
@@ -951,8 +1022,14 @@ function ModeratorDashboard() {
           </DialogHeader>
           <div className="space-y-3 pt-2">
             <div>
-              <label className="text-xs font-bold text-foreground block mb-1">Moderation Flag</label>
+              <label
+                htmlFor="mod-flag-select"
+                className="text-xs font-bold text-foreground block mb-1"
+              >
+                Moderation Flag
+              </label>
               <select
+                id="mod-flag-select"
                 value={noteModal.flag}
                 onChange={(e) => setNoteModal({ ...noteModal, flag: e.target.value as any })}
                 className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs"
@@ -964,8 +1041,14 @@ function ModeratorDashboard() {
               </select>
             </div>
             <div>
-              <label className="text-xs font-bold text-foreground block mb-1">Internal Note</label>
+              <label
+                htmlFor="mod-internal-note"
+                className="text-xs font-bold text-foreground block mb-1"
+              >
+                Internal Note
+              </label>
               <Textarea
+                id="mod-internal-note"
                 rows={3}
                 value={noteModal.note}
                 onChange={(e) => setNoteModal({ ...noteModal, note: e.target.value })}

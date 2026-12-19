@@ -176,6 +176,13 @@ function PaidMediaKitEditor() {
 
   return (
     <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-black text-foreground">Media Kit</h1>
+        <p className="text-xs text-muted-foreground mt-0.5">
+          Share verified 30-day analytics and sponsorship rates with brands and agencies.
+        </p>
+      </div>
+
       {/* Top Banner Card */}
       <Card
         title="Live Media Kit"
@@ -269,8 +276,9 @@ function PaidMediaKitEditor() {
           >
             <div className="grid gap-4 sm:grid-cols-2">
               {SOCIAL_NUM.map(([k, l]) => (
-                <Field key={k} label={l}>
+                <Field key={k} label={l} htmlFor={`kit-${k}`}>
                   <Input
+                    id={`kit-${k}`}
                     inputMode="numeric"
                     placeholder="e.g. 50000"
                     value={f[k]}
@@ -279,16 +287,18 @@ function PaidMediaKitEditor() {
                 </Field>
               ))}
               {TXT.map(([k, l]) => (
-                <Field key={k} label={l}>
+                <Field key={k} label={l} htmlFor={`kit-${k}`}>
                   <Input
+                    id={`kit-${k}`}
                     maxLength={100}
                     value={f[k]}
                     onChange={(e) => setF({ ...f, [k]: e.target.value })}
                   />
                 </Field>
               ))}
-              <Field label="Contact Email (Work With Me)" error={err}>
+              <Field label="Contact Email (Work With Me)" htmlFor="kit-contact-email" error={err}>
                 <Input
+                  id="kit-contact-email"
                   type="email"
                   placeholder="partnerships@yourdomain.com"
                   value={f.contact_email}
@@ -305,12 +315,13 @@ function PaidMediaKitEditor() {
           >
             <div className="grid gap-4 sm:grid-cols-2">
               {RATE_NUM.map(([k, l]) => (
-                <Field key={k} label={l}>
+                <Field key={k} label={l} htmlFor={`kit-${k}`}>
                   <div className="relative">
                     <span className="absolute left-3 top-2.5 text-xs font-bold text-muted-foreground">
                       ₹
                     </span>
                     <Input
+                      id={`kit-${k}`}
                       inputMode="numeric"
                       className="pl-7"
                       placeholder="e.g. 15000"
@@ -322,7 +333,7 @@ function PaidMediaKitEditor() {
               ))}
             </div>
 
-            <div className="mt-6 flex items-center justify-between border-t border-border pt-4">
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
               <span className="text-xs text-muted-foreground">
                 Leave rates empty if you prefer custom quotes upon inquiry.
               </span>

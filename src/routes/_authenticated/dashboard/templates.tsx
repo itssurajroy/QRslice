@@ -28,7 +28,6 @@ import {
   Play,
   ShoppingBag,
   Calendar,
-  Clock,
   MessageCircle,
   ExternalLink,
   Flame,
@@ -399,12 +398,12 @@ const TEMPLATES: TemplateItem[] = [
     color: "#6D28D9",
     bgLight: "bg-purple-50 text-purple-600",
     blocksCount: 5,
-    tags: ["Video Embed", "Countdown", "Course Enroll", "Free PDF"],
+    tags: ["Video Embed", "Announcement", "Course Enroll", "Free PDF"],
     highlights: [
       "Preview Lesson 1 free video embed",
       "Batch enrollment booking link",
       "Download free 24-page PDF notes link",
-      "Live registration closing countdown timer",
+      "Batch enrollment closing announcement banner",
       "Theme: Lavender with rich interactive cards",
     ],
     mockup: {
@@ -443,13 +442,14 @@ const TEMPLATES: TemplateItem[] = [
         data: { icon: "📖" },
       },
       {
-        type: "countdown",
-        title: "Batch 4 Enrollment Closes Soon",
+        type: "announcement",
+        title: "Batch 4 Enrollment Closing Soon",
+        url: "https://example.com/waitlist",
         data: {
-          target_date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 16),
-          label: "Registration Window",
-          expired_message: "Enrollment is now closed!",
-          button_text: "Join Waitlist",
+          announcement_badge: "NEW",
+          announcement_message: "Batch 4 Enrollment Closing Soon — Reserve your seat!",
+          announcement_button_text: "Join Waitlist",
+          announcement_link: "https://example.com/waitlist",
         },
       },
     ],
@@ -865,8 +865,8 @@ function TemplateVisualMockup({ tmpl }: { tmpl: TemplateItem }) {
             {tmpl.id === "creator" && <span>🎬</span>}
             {tmpl.id === "food_shop" && <span>💬</span>}
             {tmpl.id === "educator" && (
-              <span className="flex items-center gap-1 text-[9px] font-mono text-purple-700 bg-purple-100 px-1 py-0.2 rounded">
-                <Clock className="h-2.5 w-2.5" /> 04d:12h
+              <span className="flex items-center gap-1 text-[9px] font-bold text-purple-700 bg-purple-100 px-1 py-0.2 rounded">
+                NEW
               </span>
             )}
             {tmpl.id === "photographer" && <span>🎨</span>}
@@ -962,7 +962,9 @@ function TemplatesGallery() {
         const matchRole = tmpl.role.toLowerCase().includes(q);
         const matchDesc = tmpl.desc.toLowerCase().includes(q);
         const matchTags = tmpl.tags.some((t) => t.toLowerCase().includes(q));
-        const matchBlocks = tmpl.templateBlocks.some((b) => (b.title || "").toLowerCase().includes(q));
+        const matchBlocks = tmpl.templateBlocks.some((b) =>
+          (b.title || "").toLowerCase().includes(q),
+        );
         if (!matchName && !matchRole && !matchDesc && !matchTags && !matchBlocks) {
           return false;
         }
@@ -1144,21 +1146,46 @@ function TemplatesGallery() {
     { id: "all", label: "All Templates", count: TEMPLATES.length },
     { id: "free", label: "Free Plan", count: TEMPLATES.filter((t) => !t.isPro).length },
     { id: "pro", label: "Pro Templates", count: TEMPLATES.filter((t) => t.isPro).length },
-    { id: "media", label: "Content & Media", count: TEMPLATES.filter((t) => t.category === "media").length },
-    { id: "coaching", label: "Coaching & Fitness", count: TEMPLATES.filter((t) => t.category === "coaching").length },
-    { id: "commerce", label: "Commerce & Retail", count: TEMPLATES.filter((t) => t.category === "commerce").length },
-    { id: "business", label: "Business & Agency", count: TEMPLATES.filter((t) => t.category === "business").length },
+    {
+      id: "media",
+      label: "Content & Media",
+      count: TEMPLATES.filter((t) => t.category === "media").length,
+    },
+    {
+      id: "coaching",
+      label: "Coaching & Fitness",
+      count: TEMPLATES.filter((t) => t.category === "coaching").length,
+    },
+    {
+      id: "commerce",
+      label: "Commerce & Retail",
+      count: TEMPLATES.filter((t) => t.category === "commerce").length,
+    },
+    {
+      id: "business",
+      label: "Business & Agency",
+      count: TEMPLATES.filter((t) => t.category === "business").length,
+    },
   ];
 
   return (
     <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-black text-foreground">Creator Page Templates</h1>
+        <p className="text-xs text-muted-foreground mt-0.5">
+          Apply pre-built, high-converting block configurations designed for your niche. Every
+          block, link, and color remains 100% customizable.
+        </p>
+      </div>
+
       {/* Undo Banner if template was recently applied */}
       {backupBlocks && (
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-primary/5 p-4 text-xs shadow-xs">
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-primary animate-pulse flex-none" />
             <span className="font-semibold text-foreground">
-              A template was recently applied. You can safely revert to your previous blocks and theme anytime.
+              A template was recently applied. You can safely revert to your previous blocks and
+              theme anytime.
             </span>
           </div>
           <Button
@@ -1174,10 +1201,7 @@ function TemplatesGallery() {
       )}
 
       {/* Main Templates Hub Card */}
-      <Card
-        title="Creator Page Templates"
-        desc="Apply pre-built, high-converting block configurations designed for your niche. Every block, link, and color remains 100% customizable."
-      >
+      <Card>
         <div className="space-y-6 pt-1">
           {/* Top Control Bar: Search Input & Category Filters */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pb-2 border-b border-border/60">
@@ -1185,6 +1209,7 @@ function TemplatesGallery() {
             <div className="relative flex-1 max-w-sm">
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
+                aria-label="Search templates"
                 placeholder="Search templates (e.g. music, video, upi, shop)..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -1193,6 +1218,7 @@ function TemplatesGallery() {
               {searchQuery && (
                 <button
                   type="button"
+                  aria-label="Clear search"
                   onClick={() => setSearchQuery("")}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                 >
@@ -1204,7 +1230,10 @@ function TemplatesGallery() {
             {/* Quick Status Pill */}
             <div className="flex items-center gap-2 text-xs text-muted-foreground self-end sm:self-center">
               <span className="font-medium">
-                Current Theme: <span className="font-bold text-foreground capitalize">{profile.theme || "violet"}</span>
+                Current Theme:{" "}
+                <span className="font-bold text-foreground capitalize">
+                  {profile.theme || "violet"}
+                </span>
               </span>
               <span>•</span>
               <span>{existingBlocks.length} active blocks</span>
@@ -1247,7 +1276,8 @@ function TemplatesGallery() {
               </div>
               <h4 className="text-sm font-bold text-foreground">No matching templates found</h4>
               <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-                No templates matched your search term "{searchQuery}". Try searching for another keyword or reset filters.
+                No templates matched your search term "{searchQuery}". Try searching for another
+                keyword or reset filters.
               </p>
               <Button
                 variant="outline"
@@ -1278,13 +1308,15 @@ function TemplatesGallery() {
                   >
                     <div>
                       {/* Interactive Visual Mini-Phone Mockup */}
-                      <div
-                        className="cursor-pointer mb-4"
+                      <button
+                        type="button"
+                        className="w-full text-left cursor-pointer mb-4"
                         onClick={() => setPreviewTemplate(tmpl)}
+                        aria-label={`Preview ${tmpl.name} template`}
                         title="Click for full interactive preview"
                       >
                         <TemplateVisualMockup tmpl={tmpl} />
-                      </div>
+                      </button>
 
                       {/* Header Info Strip */}
                       <div className="flex items-start justify-between gap-3">
@@ -1339,7 +1371,10 @@ function TemplatesGallery() {
                           Includes {tmpl.blocksCount} Blocks:
                         </span>
                         {tmpl.highlights.slice(0, 3).map((h, i) => (
-                          <div key={i} className="flex items-center gap-2 text-xs text-foreground truncate">
+                          <div
+                            key={i}
+                            className="flex items-center gap-2 text-xs text-foreground truncate"
+                          >
                             <CheckCircle2 className="h-3.5 w-3.5 text-primary flex-none" />
                             <span className="truncate">{h}</span>
                           </div>
@@ -1378,7 +1413,7 @@ function TemplatesGallery() {
       <Dialog open={!!previewTemplate} onOpenChange={(open) => !open && setPreviewTemplate(null)}>
         <DialogContent className="max-w-xl max-h-[92vh] overflow-y-auto p-4 sm:p-6 rounded-3xl border border-border bg-card shadow-2xl">
           <DialogHeader className="pb-2 border-b border-border/60">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <DialogTitle className="text-lg font-bold text-foreground">
                   {previewTemplate?.name} Preview
@@ -1429,7 +1464,9 @@ function TemplatesGallery() {
           <div className="py-4 flex justify-center bg-slate-100/70 dark:bg-zinc-950/50 rounded-2xl p-4 border border-border/60">
             <div
               className={`transition-all duration-300 rounded-[38px] border-[8px] border-zinc-900 shadow-2xl overflow-hidden bg-background relative ${
-                previewDevice === "mobile" ? "w-[340px] sm:w-[360px]" : "w-full max-w-[480px]"
+                previewDevice === "mobile"
+                  ? "w-full max-w-[340px] sm:max-w-[360px]"
+                  : "w-full max-w-[480px]"
               }`}
             >
               {/* Dynamic Island / Notch */}
@@ -1470,7 +1507,11 @@ function TemplatesGallery() {
           </div>
 
           <DialogFooter className="gap-2 sm:gap-0 pt-2 border-t border-border/60">
-            <Button variant="outline" onClick={() => setPreviewTemplate(null)} className="rounded-xl">
+            <Button
+              variant="outline"
+              onClick={() => setPreviewTemplate(null)}
+              className="rounded-xl"
+            >
               Close
             </Button>
             <Button
@@ -1498,7 +1539,8 @@ function TemplatesGallery() {
               Apply {selectedTemplate?.name}?
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
-              Choose how to configure these {selectedTemplate?.templateBlocks.length} pre-built blocks onto your QRslice page.
+              Choose how to configure these {selectedTemplate?.templateBlocks.length} pre-built
+              blocks onto your QRslice page.
             </DialogDescription>
           </DialogHeader>
 
@@ -1523,7 +1565,8 @@ function TemplatesGallery() {
                   </span>
                 </div>
                 <span className="text-xs text-muted-foreground block mt-1 leading-relaxed">
-                  Clears non-SEO blocks and applies this template as your new primary layout. (1-Click Undo supported anytime).
+                  Clears non-SEO blocks and applies this template as your new primary layout.
+                  (1-Click Undo supported anytime).
                 </span>
               </div>
             </button>
@@ -1548,7 +1591,8 @@ function TemplatesGallery() {
                   </span>
                 </div>
                 <span className="text-xs text-muted-foreground block mt-1 leading-relaxed">
-                  Preserves all your current links and media, and safely appends the template blocks at the bottom of your page.
+                  Preserves all your current links and media, and safely appends the template blocks
+                  at the bottom of your page.
                 </span>
               </div>
             </button>

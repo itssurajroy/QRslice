@@ -27,6 +27,8 @@ import {
   FileText,
   Upload,
   Loader2,
+  ArrowUp,
+  ArrowDown,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { productsQuery, useDash, useProfile, SAVE_ERROR } from "@/lib/dashboard";
@@ -53,8 +55,13 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { uploadImage, uploadProductFile } from "@/lib/upload";
-import type { Product, DiscountCode, PayoutSettings } from "@/lib/types";
+import {
+  uploadImage,
+  uploadProductFile,
+  MAX_PRODUCT_FILE_MB,
+  MAX_PRODUCT_FILE_BYTES,
+} from "@/lib/upload";
+import type { Product, ProductFile, DiscountCode, PayoutSettings } from "@/lib/types";
 import { canUse } from "@/lib/access";
 import { checkAccess } from "@/lib/admin";
 import { PlanLock } from "@/components/dashboard/PlanLock";
@@ -108,7 +115,9 @@ export function PaidStore() {
   const qc = useQueryClient();
   const { flashSaved } = useDash();
 
-  const [activeTab, setActiveTab] = useState<"products" | "orders" | "balance" | "payout_settings" | "discounts">("products");
+  const [activeTab, setActiveTab] = useState<
+    "products" | "orders" | "balance" | "payout_settings" | "discounts"
+  >("products");
 
   // 1. Fetch products
   const products = useQuery({
@@ -120,7 +129,7 @@ export function PaidStore() {
         .eq("profile_id", profile.id)
         .order("created_at", { ascending: false });
       if (error) throw error;
-      return (data ?? []) as (Product & { files?: { id: string; file_name: string; size_bytes?: number }[] })[];
+      return (data ?? []) as (Product & { files?: ProductFile[] })[];
     },
   });
 
@@ -156,16 +165,28 @@ export function PaidStore() {
   // Modals state
   const [productModalOpen, setProductModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Partial<Product> | null>(null);
-  const [productFilesList, setProductFilesList] = useState<{ fileName: string; storagePath: string; sizeBytes?: number }[]>([]);
+  const [productFilesList, setProductFilesList] = useState<
+    {
+      id?: string;
+      fileName: string;
+      storagePath: string;
+      sizeBytes?: number;
+      mimeType?: string;
+      position?: number;
+    }[]
+  >([]);
   const [uploadingCover, setUploadingCover] = useState(false);
   const [uploadingFile, setUploadingFile] = useState(false);
   const [productSaving, setProductSaving] = useState(false);
+  const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
 
   const [deletingProduct, setDeletingProduct] = useState<Product | null>(null);
 
   // Payout Settings Form state
   const [payoutFormMethod, setPayoutFormMethod] = useState<"bank" | "upi">("upi");
-  const [payoutAccountType, setPayoutAccountType] = useState<"individual" | "business">("individual");
+  const [payoutAccountType, setPayoutAccountType] = useState<"individual" | "business">(
+    "individual",
+  );
   const [payoutHolderName, setPayoutHolderName] = useState("");
   const [payoutBankNumber, setPayoutBankNumber] = useState("");
   const [payoutIfsc, setPayoutIfsc] = useState("");
@@ -173,7 +194,11 @@ export function PaidStore() {
   const [payoutSaving, setPayoutSaving] = useState(false);
 
   // Refund Order Dialog state
-  const [refundingOrder, setRefundingOrder] = useState<{ id: string; amount: number; title: string } | null>(null);
+  const [refundingOrder, setRefundingOrder] = useState<{
+    id: string;
+    amount: number;
+    title: string;
+  } | null>(null);
   const [refundReason, setRefundReason] = useState("");
   const [refundingBusy, setRefundingBusy] = useState(false);
 
@@ -190,18 +215,17 @@ export function PaidStore() {
   const isPayoutApproved = payoutSettings.data?.status === "approved";
   const hasPayoutSettings = Boolean(payoutSettings.data);
 
-  // Sync saved payout settings into form fields
+  // Sync saved payout settings into form fields (never prefill masked secret values)
   useEffect(() => {
     if (payoutSettings.data) {
       setPayoutHolderName(payoutSettings.data.account_holder_name || "");
-      setPayoutAccountType(payoutSettings.data.account_type === "business" ? "business" : "individual");
+      setPayoutAccountType(
+        payoutSettings.data.account_type === "business" ? "business" : "individual",
+      );
       setPayoutFormMethod(payoutSettings.data.method === "bank" ? "bank" : "upi");
-      if (payoutSettings.data.method === "upi") {
-        setPayoutUpiId(payoutSettings.data.upi_id || "");
-      } else {
-        setPayoutBankNumber(payoutSettings.data.bank_account_number || "");
-        setPayoutIfsc(payoutSettings.data.ifsc || "");
-      }
+      setPayoutUpiId("");
+      setPayoutBankNumber("");
+      setPayoutIfsc(payoutSettings.data.method === "bank" ? payoutSettings.data.ifsc || "" : "");
     }
   }, [payoutSettings.data]);
 
@@ -212,14 +236,24 @@ export function PaidStore() {
       return;
     }
     const rows = [
-      ["Order ID", "Buyer Email", "Product", "Amount Paid (INR)", "Gateway Fee (INR)", "Creator Net (INR)", "Date", "Status"],
+      [
+        "Order ID",
+        "Buyer Email",
+        "Product",
+        "Amount Paid (INR)",
+        "Gateway Fee (INR)",
+        "Creator Net (INR)",
+        "Date",
+        "Status",
+      ],
       ...ordersBalance.data.orders.map((o) => [
         o.id,
         o.maskedBuyerEmail,
         o.productTitle,
         o.amount_inr,
         o.gateway_fee_inr || Math.round(o.amount_inr * 0.02),
-        o.creator_amount_inr || Math.max(0, o.amount_inr - (o.gateway_fee_inr || Math.round(o.amount_inr * 0.02))),
+        o.creator_amount_inr ||
+          Math.max(0, o.amount_inr - (o.gateway_fee_inr || Math.round(o.amount_inr * 0.02))),
         new Date(o.created_at).toISOString(),
         o.status,
       ]),
@@ -248,8 +282,8 @@ export function PaidStore() {
 
   // Handle Product File Upload (Private storage)
   async function handleFileUpload(file: File) {
-    if (file.size > 100 * 1024 * 1024) {
-      toast.error("Each product file must be under 100 MB.");
+    if (file.size > MAX_PRODUCT_FILE_BYTES) {
+      toast.error(`Each product file must be ${MAX_PRODUCT_FILE_MB} MB or smaller.`);
       return;
     }
     setUploadingFile(true);
@@ -261,14 +295,30 @@ export function PaidStore() {
           fileName: file.name,
           storagePath: path,
           sizeBytes: file.size,
+          mimeType: file.type || "application/octet-stream",
+          position: prev.length,
         },
       ]);
       toast.success(`Attached file: ${file.name}`);
-    } catch {
-      toast.error("Failed to upload product file");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to upload product file");
     } finally {
       setUploadingFile(false);
     }
+  }
+
+  function moveProductFile(index: number, direction: -1 | 1) {
+    setProductFilesList((prev) => {
+      const target = index + direction;
+      if (target < 0 || target >= prev.length) return prev;
+      const next = [...prev];
+      const currentItem = next[index];
+      const targetItem = next[target];
+      if (!currentItem || !targetItem) return prev;
+      next[index] = targetItem;
+      next[target] = currentItem;
+      return next.map((item, idx) => ({ ...item, position: idx }));
+    });
   }
 
   // Save Product
@@ -295,7 +345,10 @@ export function PaidStore() {
           minPriceInr: editingProduct.min_price_inr,
           suggestedPriceInr: editingProduct.suggested_price_inr,
           status: (editingProduct.status as "draft" | "published" | "disabled") || "published",
-          files: productFilesList,
+          files: productFilesList.map((f, idx) => ({
+            ...f,
+            position: idx,
+          })),
         },
       });
 
@@ -332,6 +385,14 @@ export function PaidStore() {
   // Save Payout Settings
   async function handleSavePayoutSettings(e: React.FormEvent) {
     e.preventDefault();
+    if (payoutFormMethod === "upi" && /[•*]/.test(payoutUpiId)) {
+      toast.error("Please enter your full unmasked UPI ID.");
+      return;
+    }
+    if (payoutFormMethod === "bank" && /[•*]/.test(payoutBankNumber)) {
+      toast.error("Please enter your full unmasked bank account number.");
+      return;
+    }
     setPayoutSaving(true);
     try {
       await savePayoutSettings({
@@ -409,6 +470,8 @@ export function PaidStore() {
       await qc.invalidateQueries({ queryKey: ["discount_codes", profile.id] });
       setDiscountModalOpen(false);
       setDiscountCodeInput("");
+      setDiscountPercentInput(20);
+      setDiscountMaxRedemptions("");
       toast.success("Discount code created");
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Failed to save discount code.");
@@ -419,6 +482,13 @@ export function PaidStore() {
 
   return (
     <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-black text-foreground">Creator Store</h1>
+        <p className="text-xs text-muted-foreground mt-0.5">
+          Sell digital downloads, presets, and resources with 0% platform fees.
+        </p>
+      </div>
+
       {/* Monetization Overview Metric Cards */}
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="rounded-2xl border border-border bg-card p-5 shadow-xs">
@@ -477,7 +547,8 @@ export function PaidStore() {
                 Payout setup required before publishing products
               </p>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                You must add payout details before you can publish a product for sale. Payouts are reviewed by QRslice before your first payout.
+                You must add payout details before you can publish a product for sale. Payouts are
+                reviewed by QRslice before your first payout.
               </p>
             </div>
           </div>
@@ -503,6 +574,7 @@ export function PaidStore() {
           ].map((tab) => (
             <button
               key={tab.id}
+              type="button"
               onClick={() => setActiveTab(tab.id as typeof activeTab)}
               className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                 activeTab === tab.id
@@ -532,10 +604,11 @@ export function PaidStore() {
         </div>
 
         {/* Action Button for current tab */}
-        {activeTab === "products" && (
-          isPayoutApproved ? (
+        {activeTab === "products" &&
+          (isPayoutApproved ? (
             <Button
               onClick={() => {
+                setSlugManuallyEdited(false);
                 setEditingProduct({
                   title: "",
                   price_inr: 99,
@@ -561,8 +634,7 @@ export function PaidStore() {
               <ShieldAlert className="h-4 w-4" />
               Add payout details to start selling
             </Button>
-          )
-        )}
+          ))}
 
         {activeTab === "orders" && (
           <Button
@@ -578,7 +650,13 @@ export function PaidStore() {
 
         {activeTab === "discounts" && (
           <Button
-            onClick={() => setDiscountModalOpen(true)}
+            type="button"
+            onClick={() => {
+              setDiscountCodeInput("");
+              setDiscountPercentInput(20);
+              setDiscountMaxRedemptions("");
+              setDiscountModalOpen(true);
+            }}
             size="sm"
             className="rounded-xl font-bold gap-1.5"
           >
@@ -595,15 +673,17 @@ export function PaidStore() {
             <div className="rounded-3xl border border-dashed border-border p-12 text-center bg-card space-y-3">
               <Package className="h-10 w-10 text-muted-foreground mx-auto" />
               <div className="space-y-1">
-                <h3 className="font-bold text-base text-ink">No digital products yet</h3>
+                <h2 className="font-bold text-base text-ink">No digital products yet</h2>
                 <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-                  Sell PDF guides, presets, music tracks, digital templates, or downloadable toolkits with instant delivery.
+                  Sell PDF guides, presets, music tracks, digital templates, or downloadable
+                  toolkits with instant delivery.
                 </p>
               </div>
               <div className="pt-2">
                 {isPayoutApproved ? (
                   <Button
                     onClick={() => {
+                      setSlugManuallyEdited(false);
                       setEditingProduct({
                         title: "",
                         price_inr: 99,
@@ -664,15 +744,13 @@ export function PaidStore() {
                       {/* Content */}
                       <div className="p-4 space-y-2">
                         <div className="flex items-baseline justify-between gap-2">
-                          <h4 className="font-bold text-sm text-ink truncate">{p.title}</h4>
+                          <h2 className="font-bold text-sm text-ink truncate">{p.title}</h2>
                           <span className="font-extrabold text-sm text-primary shrink-0">
                             {p.price_inr === 0 ? "Free" : `₹${p.price_inr}`}
                           </span>
                         </div>
                         {p.summary && (
-                          <p className="text-xs text-muted-foreground line-clamp-2">
-                            {p.summary}
-                          </p>
+                          <p className="text-xs text-muted-foreground line-clamp-2">{p.summary}</p>
                         )}
                         <div className="flex items-center gap-3 text-[11px] text-muted-foreground pt-1">
                           <span className="flex items-center gap-1">
@@ -701,14 +779,21 @@ export function PaidStore() {
                         <Button
                           variant="ghost"
                           size="icon"
+                          aria-label={`Edit ${p.title}`}
                           onClick={() => {
+                            setSlugManuallyEdited(Boolean(p.slug));
                             setEditingProduct(p);
                             setProductFilesList(
-                              (p.files || []).map((f) => ({
-                                fileName: f.file_name,
-                                storagePath: "",
-                                sizeBytes: f.size_bytes,
-                              })),
+                              [...(p.files || [])]
+                                .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
+                                .map((f, idx) => ({
+                                  id: f.id,
+                                  fileName: f.file_name,
+                                  storagePath: f.storage_path || "",
+                                  sizeBytes: f.size_bytes ?? undefined,
+                                  mimeType: f.mime_type ?? undefined,
+                                  position: f.position ?? idx,
+                                })),
                             );
                             setProductModalOpen(true);
                           }}
@@ -719,6 +804,7 @@ export function PaidStore() {
                         <Button
                           variant="ghost"
                           size="icon"
+                          aria-label={`Delete ${p.title}`}
                           onClick={() => setDeletingProduct(p)}
                           className="h-8 w-8 text-destructive hover:bg-destructive/10"
                         >
@@ -738,11 +824,12 @@ export function PaidStore() {
       {activeTab === "orders" && (
         <div className="space-y-4">
           {/* Fee Notice */}
-          <div className="p-4 rounded-2xl bg-card border border-border text-xs text-muted-foreground flex items-center justify-between">
+          <div className="p-4 rounded-2xl bg-card border border-border text-xs text-muted-foreground flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <ShieldCheck className="h-4 w-4 text-emerald-500" />
               <span>
-                <strong>0% platform commission on every plan.</strong> You keep the price minus Razorpay's ~2% gateway fee.
+                <strong>0% platform commission on every plan.</strong> You keep the price minus
+                Razorpay's ~2% gateway fee.
               </span>
             </div>
             <span className="font-bold text-ink">Free & Pro plans: 0% fee</span>
@@ -784,12 +871,8 @@ export function PaidStore() {
                           <td className="p-3.5 font-semibold text-ink max-w-[160px] truncate">
                             {o.productTitle}
                           </td>
-                          <td className="p-3.5 text-right font-bold text-ink">
-                            ₹{amount}
-                          </td>
-                          <td className="p-3.5 text-right text-muted-foreground">
-                            -₹{fee}
-                          </td>
+                          <td className="p-3.5 text-right font-bold text-ink">₹{amount}</td>
+                          <td className="p-3.5 text-right text-muted-foreground">-₹{fee}</td>
                           <td className="p-3.5 text-right font-extrabold text-emerald-600">
                             ₹{creatorAmount}
                           </td>
@@ -810,6 +893,7 @@ export function PaidStore() {
                           <td className="p-3.5 text-right">
                             {o.status === "paid" && (
                               <button
+                                type="button"
                                 onClick={() =>
                                   setRefundingOrder({
                                     id: o.id,
@@ -850,7 +934,8 @@ export function PaidStore() {
                 ₹{ordersBalance.data?.availableBalanceInr ?? 0}
               </div>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                Sales older than 7 days, minus requested payouts and refunds. Minimum payout threshold is ₹500.
+                Sales older than 7 days, minus requested payouts and refunds. Minimum payout
+                threshold is ₹500.
               </p>
               <div className="pt-2">
                 <Button
@@ -889,12 +974,15 @@ export function PaidStore() {
                 ₹{ordersBalance.data?.pendingBalanceInr ?? 0}
               </div>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                Sales from the last 7 days. These funds automatically shift to your available balance after the 7-day buyer guarantee window.
+                Sales from the last 7 days. These funds automatically shift to your available
+                balance after the 7-day buyer guarantee window.
               </p>
               <div className="pt-2">
                 <div className="p-3 rounded-xl bg-muted/40 border border-border/80 text-[11px] text-muted-foreground flex items-center gap-2">
                   <ShieldCheck className="h-4 w-4 text-primary shrink-0" />
-                  <span>Settles directly via NEFT/IMPS or UPI to your verified payout account.</span>
+                  <span>
+                    Settles directly via NEFT/IMPS or UPI to your verified payout account.
+                  </span>
                 </div>
               </div>
             </div>
@@ -902,62 +990,64 @@ export function PaidStore() {
 
           {/* Payout History Table */}
           <div className="space-y-3">
-            <h3 className="font-bold text-sm text-ink uppercase tracking-wider">
+            <h2 className="font-bold text-sm text-ink uppercase tracking-wider">
               Payout Requests History
-            </h3>
+            </h2>
             <div className="rounded-2xl border border-border bg-card overflow-hidden">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-muted/40 border-b border-border text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                  <tr>
-                    <th className="p-3.5">Requested Date</th>
-                    <th className="p-3.5 text-right">Amount (INR)</th>
-                    <th className="p-3.5">Status</th>
-                    <th className="p-3.5">Paid Date</th>
-                    <th className="p-3.5">Notes</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border/60">
-                  {ordersBalance.data?.payouts?.length === 0 ? (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-muted/40 border-b border-border text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                     <tr>
-                      <td colSpan={5} className="p-6 text-center text-muted-foreground">
-                        No payout requests made yet.
-                      </td>
+                      <th className="p-3.5">Requested Date</th>
+                      <th className="p-3.5 text-right">Amount (INR)</th>
+                      <th className="p-3.5">Status</th>
+                      <th className="p-3.5">Paid Date</th>
+                      <th className="p-3.5">Notes</th>
                     </tr>
-                  ) : (
-                    ordersBalance.data?.payouts?.map((p) => (
-                      <tr key={p.id}>
-                        <td className="p-3.5 text-muted-foreground">
-                          {new Date(p.requested_at).toLocaleDateString("en-IN")}
-                        </td>
-                        <td className="p-3.5 text-right font-bold text-ink">
-                          ₹{Math.round(p.amount_inr / 100)}
-                        </td>
-                        <td className="p-3.5">
-                          <span
-                            className={`px-2 py-0.5 rounded-full font-bold text-[10px] uppercase ${
-                              p.status === "paid"
-                                ? "bg-emerald-500/15 text-emerald-700"
-                                : p.status === "processing"
-                                ? "bg-primary/15 text-primary"
-                                : p.status === "rejected"
-                                ? "bg-destructive/15 text-destructive"
-                                : "bg-amber-500/15 text-amber-700"
-                            }`}
-                          >
-                            {p.status}
-                          </span>
-                        </td>
-                        <td className="p-3.5 text-muted-foreground">
-                          {p.paid_at ? new Date(p.paid_at).toLocaleDateString("en-IN") : "—"}
-                        </td>
-                        <td className="p-3.5 text-muted-foreground">
-                          {p.note || "Standard creator payout"}
+                  </thead>
+                  <tbody className="divide-y divide-border/60">
+                    {ordersBalance.data?.payouts?.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="p-6 text-center text-muted-foreground">
+                          No payout requests made yet.
                         </td>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+                    ) : (
+                      ordersBalance.data?.payouts?.map((p) => (
+                        <tr key={p.id}>
+                          <td className="p-3.5 text-muted-foreground">
+                            {new Date(p.requested_at).toLocaleDateString("en-IN")}
+                          </td>
+                          <td className="p-3.5 text-right font-bold text-ink">
+                            ₹{Math.round(p.amount_inr / 100)}
+                          </td>
+                          <td className="p-3.5">
+                            <span
+                              className={`px-2 py-0.5 rounded-full font-bold text-[10px] uppercase ${
+                                p.status === "paid"
+                                  ? "bg-emerald-500/15 text-emerald-700"
+                                  : p.status === "processing"
+                                    ? "bg-primary/15 text-primary"
+                                    : p.status === "rejected"
+                                      ? "bg-destructive/15 text-destructive"
+                                      : "bg-amber-500/15 text-amber-700"
+                              }`}
+                            >
+                              {p.status}
+                            </span>
+                          </td>
+                          <td className="p-3.5 text-muted-foreground">
+                            {p.paid_at ? new Date(p.paid_at).toLocaleDateString("en-IN") : "—"}
+                          </td>
+                          <td className="p-3.5 text-muted-foreground">
+                            {p.note || "Standard creator payout"}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         </div>
@@ -967,16 +1057,16 @@ export function PaidStore() {
       {activeTab === "payout_settings" && (
         <div className="max-w-2xl mx-auto rounded-3xl border border-border bg-card p-6 sm:p-8 shadow-xs space-y-6">
           <div className="space-y-1">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xl font-extrabold text-ink">Creator Payout Settings</h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-xl font-extrabold text-ink">Creator Payout Settings</h2>
               {payoutSettings.data && (
                 <span
                   className={`px-2.5 py-1 rounded-full text-xs font-bold uppercase ${
                     payoutSettings.data.status === "approved"
                       ? "bg-emerald-500/15 text-emerald-700"
                       : payoutSettings.data.status === "rejected"
-                      ? "bg-destructive/15 text-destructive"
-                      : "bg-amber-500/15 text-amber-700"
+                        ? "bg-destructive/15 text-destructive"
+                        : "bg-amber-500/15 text-amber-700"
                   }`}
                 >
                   Status: {payoutSettings.data.status}
@@ -984,7 +1074,8 @@ export function PaidStore() {
               )}
             </div>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              You must add payout details before you can publish a product for sale. Payouts are reviewed by QRslice before your first payout.
+              You must add payout details before you can publish a product for sale. Payouts are
+              reviewed by QRslice before your first payout.
             </p>
           </div>
 
@@ -992,16 +1083,35 @@ export function PaidStore() {
           {payoutSettings.data && (
             <div className="p-4 rounded-2xl bg-muted/40 border border-border text-xs space-y-2">
               <div className="font-bold text-ink">Current Configured Payout Details</div>
-              <div className="grid grid-cols-2 gap-2 text-muted-foreground">
-                <div>Account Holder: <strong className="text-ink">{payoutSettings.data.account_holder_name}</strong></div>
-                <div>Method: <strong className="text-ink uppercase">{payoutSettings.data.method}</strong></div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-muted-foreground">
+                <div>
+                  Account Holder:{" "}
+                  <strong className="text-ink">{payoutSettings.data.account_holder_name}</strong>
+                </div>
+                <div>
+                  Method:{" "}
+                  <strong className="text-ink uppercase">{payoutSettings.data.method}</strong>
+                </div>
                 {payoutSettings.data.method === "bank" ? (
                   <>
-                    <div>Bank Account: <strong className="text-ink font-mono">{payoutSettings.data.maskedBankAccount}</strong></div>
-                    <div>IFSC: <strong className="text-ink font-mono">{payoutSettings.data.ifsc}</strong></div>
+                    <div>
+                      Bank Account:{" "}
+                      <strong className="text-ink font-mono">
+                        {payoutSettings.data.maskedBankAccount}
+                      </strong>
+                    </div>
+                    <div>
+                      IFSC:{" "}
+                      <strong className="text-ink font-mono">{payoutSettings.data.ifsc}</strong>
+                    </div>
                   </>
                 ) : (
-                  <div>UPI ID: <strong className="text-ink font-mono">{payoutSettings.data.maskedUpiId}</strong></div>
+                  <div>
+                    UPI ID:{" "}
+                    <strong className="text-ink font-mono">
+                      {payoutSettings.data.maskedUpiId}
+                    </strong>
+                  </div>
                 )}
               </div>
             </div>
@@ -1011,13 +1121,20 @@ export function PaidStore() {
           <form onSubmit={handleSavePayoutSettings} className="space-y-4">
             {isPayoutApproved && (
               <div className="p-3 rounded-xl border border-amber-500/20 bg-amber-500/5 text-xs text-amber-700">
-                Notice: Changing payout details resets approval to pending review. Pending balance stays on the old method until approved.
+                Notice: Changing payout details resets approval to pending review. Pending balance
+                stays on the old method until approved.
               </div>
             )}
 
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-ink">Entity Type</label>
-              <div className="grid grid-cols-2 gap-3">
+              <span id="payout-entity-type-label" className="text-xs font-semibold text-ink block">
+                Entity Type
+              </span>
+              <div
+                role="group"
+                aria-labelledby="payout-entity-type-label"
+                className="grid grid-cols-2 gap-3"
+              >
                 <button
                   type="button"
                   onClick={() => setPayoutAccountType("individual")}
@@ -1044,8 +1161,14 @@ export function PaidStore() {
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-ink">Payout Method</label>
-              <div className="grid grid-cols-2 gap-3">
+              <span id="payout-method-label" className="text-xs font-semibold text-ink block">
+                Payout Method
+              </span>
+              <div
+                role="group"
+                aria-labelledby="payout-method-label"
+                className="grid grid-cols-2 gap-3"
+              >
                 <button
                   type="button"
                   onClick={() => setPayoutFormMethod("upi")}
@@ -1072,9 +1195,12 @@ export function PaidStore() {
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-ink">Account Holder Name</label>
+              <label htmlFor="payout-holder-name" className="text-xs font-semibold text-ink block">
+                Account Holder Name
+              </label>
               <Input
-                placeholder="e.g. Suraj Roy"
+                id="payout-holder-name"
+                placeholder="e.g. Priya Sharma"
                 value={payoutHolderName}
                 onChange={(e) => setPayoutHolderName(e.target.value)}
                 required
@@ -1084,25 +1210,44 @@ export function PaidStore() {
 
             {payoutFormMethod === "upi" ? (
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-ink">UPI ID (VPA)</label>
+                <label htmlFor="payout-upi-id" className="text-xs font-semibold text-ink block">
+                  UPI ID (VPA)
+                </label>
                 <Input
-                  placeholder="yourname@okhdfcbank"
+                  id="payout-upi-id"
+                  placeholder={
+                    payoutSettings.data?.maskedUpiId
+                      ? `Current: ${payoutSettings.data.maskedUpiId} (re-enter to update)`
+                      : "yourname@okhdfcbank"
+                  }
                   value={payoutUpiId}
                   onChange={(e) => setPayoutUpiId(e.target.value)}
                   required
                   className="h-10 text-sm"
                 />
                 <p className="text-[11px] text-muted-foreground">
-                  Instant settlement directly into your linked bank account.
+                  {payoutSettings.data?.maskedUpiId
+                    ? "Re-enter your full UPI ID when updating payout settings. Instant settlement directly into your linked bank account."
+                    : "Instant settlement directly into your linked bank account."}
                 </p>
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-ink">Bank Account Number</label>
+                  <label
+                    htmlFor="payout-bank-number"
+                    className="text-xs font-semibold text-ink block"
+                  >
+                    Bank Account Number
+                  </label>
                   <Input
+                    id="payout-bank-number"
                     type="password"
-                    placeholder="••••••••••••"
+                    placeholder={
+                      payoutSettings.data?.maskedBankAccount
+                        ? `Current: ${payoutSettings.data.maskedBankAccount}`
+                        : "Enter bank account number"
+                    }
                     value={payoutBankNumber}
                     onChange={(e) => setPayoutBankNumber(e.target.value)}
                     required
@@ -1110,8 +1255,11 @@ export function PaidStore() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-ink">Bank IFSC Code</label>
+                  <label htmlFor="payout-ifsc" className="text-xs font-semibold text-ink block">
+                    Bank IFSC Code
+                  </label>
                   <Input
+                    id="payout-ifsc"
                     placeholder="HDFC0001234"
                     value={payoutIfsc}
                     onChange={(e) => setPayoutIfsc(e.target.value.toUpperCase())}
@@ -1142,33 +1290,40 @@ export function PaidStore() {
           <div className="rounded-2xl border border-border bg-pale p-5 text-xs space-y-3">
             <div className="flex items-center gap-2">
               <ShieldCheck className="h-4 w-4 text-primary shrink-0" />
-              <h4 className="font-extrabold text-foreground text-sm">How Payments Are Verified</h4>
+              <h3 className="font-extrabold text-foreground text-sm">How Payments Are Verified</h3>
             </div>
             <p className="text-muted-foreground leading-relaxed">
-              Every digital purchase in your storefront is verified server-side with Razorpay before files are unlocked. No order is ever marked paid based purely on client notifications.
+              Every digital purchase in your storefront is verified server-side with Razorpay before
+              files are unlocked. No order is ever marked paid based purely on client notifications.
             </p>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
               <div className="rounded-xl border border-border bg-card p-3 space-y-1">
                 <div className="font-bold text-foreground">1. Cryptographic Verification</div>
                 <p className="text-[11px] text-muted-foreground">
-                  The server computes HMAC-SHA256 signatures using RAZORPAY_KEY_SECRET with timing-safe comparisons to eliminate spoofing.
+                  The server computes HMAC-SHA256 signatures using RAZORPAY_KEY_SECRET with
+                  timing-safe comparisons to eliminate spoofing.
                 </p>
               </div>
               <div className="rounded-xl border border-border bg-card p-3 space-y-1">
                 <div className="font-bold text-foreground">2. Server Webhook Backup</div>
                 <p className="text-[11px] text-muted-foreground">
-                  Razorpay webhooks at /api/webhooks/razorpay verify payments even if the buyer closes their browser immediately after paying.
+                  Razorpay webhooks at /api/webhooks/razorpay verify payments even if the buyer
+                  closes their browser immediately after paying.
                 </p>
               </div>
               <div className="rounded-xl border border-border bg-card p-3 space-y-1">
                 <div className="font-bold text-foreground">3. Fulfil Exactly Once</div>
                 <p className="text-[11px] text-muted-foreground">
-                  Order fulfilment is strictly idempotent. Multiple callbacks or retried webhooks never generate duplicate download links or receipts.
+                  Order fulfilment is strictly idempotent. Multiple callbacks or retried webhooks
+                  never generate duplicate download links or receipts.
                 </p>
               </div>
             </div>
             <div className="border-t border-border pt-2 text-[11px] text-muted-foreground flex flex-wrap items-center justify-between gap-2">
-              <span>Required server environment: <code>RAZORPAY_KEY_ID</code>, <code>RAZORPAY_KEY_SECRET</code>, <code>RAZORPAY_WEBHOOK_SECRET</code></span>
+              <span>
+                Required server environment: <code>RAZORPAY_KEY_ID</code>,{" "}
+                <code>RAZORPAY_KEY_SECRET</code>, <code>RAZORPAY_WEBHOOK_SECRET</code>
+              </span>
               <span className="font-semibold text-primary">Test Mode Active</span>
             </div>
           </div>
@@ -1179,67 +1334,66 @@ export function PaidStore() {
       {activeTab === "discounts" && (
         <div className="space-y-4">
           <div className="rounded-2xl border border-border bg-card overflow-hidden">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-muted/40 border-b border-border text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                <tr>
-                  <th className="p-3.5">Code</th>
-                  <th className="p-3.5">Discount</th>
-                  <th className="p-3.5">Redemptions</th>
-                  <th className="p-3.5">Status</th>
-                  <th className="p-3.5 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/60">
-                {discountCodes.data?.length === 0 ? (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-muted/40 border-b border-border text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                   <tr>
-                    <td colSpan={5} className="p-6 text-center text-muted-foreground">
-                      No discount codes created yet. Add a promotional code for your audience.
-                    </td>
+                    <th className="p-3.5">Code</th>
+                    <th className="p-3.5">Discount</th>
+                    <th className="p-3.5">Redemptions</th>
+                    <th className="p-3.5">Status</th>
+                    <th className="p-3.5 text-right">Action</th>
                   </tr>
-                ) : (
-                  discountCodes.data?.map((c) => (
-                    <tr key={c.id}>
-                      <td className="p-3.5 font-bold font-mono text-ink text-sm">
-                        {c.code}
-                      </td>
-                      <td className="p-3.5 font-bold text-emerald-600">
-                        {c.percent_off}% OFF
-                      </td>
-                      <td className="p-3.5 text-muted-foreground">
-                        {c.redemptions_used} / {c.max_redemptions ?? "Unlimited"}
-                      </td>
-                      <td className="p-3.5">
-                        <span
-                          className={`px-2 py-0.5 rounded-full font-bold text-[10px] uppercase ${
-                            c.active
-                              ? "bg-emerald-500/15 text-emerald-700"
-                              : "bg-muted text-muted-foreground"
-                          }`}
-                        >
-                          {c.active ? "Active" : "Disabled"}
-                        </span>
-                      </td>
-                      <td className="p-3.5 text-right">
-                        <button
-                          onClick={async () => {
-                            await deleteDiscountCode({
-                              data: { id: c.id, profileId: profile.id },
-                            });
-                            await qc.invalidateQueries({
-                              queryKey: ["discount_codes", profile.id],
-                            });
-                            toast.success("Discount code deleted");
-                          }}
-                          className="text-destructive font-semibold hover:underline text-xs cursor-pointer"
-                        >
-                          Delete
-                        </button>
+                </thead>
+                <tbody className="divide-y divide-border/60">
+                  {discountCodes.data?.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="p-6 text-center text-muted-foreground">
+                        No discount codes created yet. Add a promotional code for your audience.
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+                  ) : (
+                    discountCodes.data?.map((c) => (
+                      <tr key={c.id}>
+                        <td className="p-3.5 font-bold font-mono text-ink text-sm">{c.code}</td>
+                        <td className="p-3.5 font-bold text-emerald-600">{c.percent_off}% OFF</td>
+                        <td className="p-3.5 text-muted-foreground">
+                          {c.redemptions_used} / {c.max_redemptions ?? "Unlimited"}
+                        </td>
+                        <td className="p-3.5">
+                          <span
+                            className={`px-2 py-0.5 rounded-full font-bold text-[10px] uppercase ${
+                              c.active
+                                ? "bg-emerald-500/15 text-emerald-700"
+                                : "bg-muted text-muted-foreground"
+                            }`}
+                          >
+                            {c.active ? "Active" : "Disabled"}
+                          </span>
+                        </td>
+                        <td className="p-3.5 text-right">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await deleteDiscountCode({
+                                data: { id: c.id, profileId: profile.id },
+                              });
+                              await qc.invalidateQueries({
+                                queryKey: ["discount_codes", profile.id],
+                              });
+                              toast.success("Discount code deleted");
+                            }}
+                            className="text-destructive font-semibold hover:underline text-xs cursor-pointer"
+                          >
+                            Delete
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}
@@ -1254,42 +1408,49 @@ export function PaidStore() {
           </DialogHeader>
 
           <form onSubmit={handleSaveProduct} className="space-y-4 pt-2">
-            <Field label="Title (Max 80 chars)">
+            <Field label="Title (Max 80 chars)" htmlFor="product-title-input">
               <Input
+                id="product-title-input"
                 placeholder="e.g. Creator Presets & LUTs Pack"
                 value={editingProduct?.title || ""}
-                onChange={(e) =>
+                onChange={(e) => {
+                  const nextTitle = e.target.value;
                   setEditingProduct((prev) => ({
                     ...prev,
-                    title: e.target.value,
-                    slug: prev?.slug || generateProductSlug(e.target.value),
-                  }))
-                }
+                    title: nextTitle,
+                    slug: slugManuallyEdited ? prev?.slug : generateProductSlug(nextTitle),
+                  }));
+                }}
                 maxLength={80}
                 required
                 className="h-10 text-sm"
               />
             </Field>
 
-            <Field label="Custom URL Slug">
-              <div className="flex items-center gap-1.5 font-mono text-xs text-muted-foreground bg-muted/40 p-2 rounded-xl border border-border">
-                <span>/{profile.username}/store/</span>
+            <Field label="Custom URL Slug" htmlFor="product-slug-input">
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5 font-mono text-xs text-muted-foreground bg-muted/40 p-2 rounded-xl border border-border">
+                <span className="truncate">/{profile.username}/store/</span>
                 <input
+                  id="product-slug-input"
                   value={editingProduct?.slug || ""}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    setSlugManuallyEdited(true);
                     setEditingProduct((prev) => ({
                       ...prev,
                       slug: generateProductSlug(e.target.value),
-                    }))
-                  }
+                    }));
+                  }}
                   placeholder="slug"
-                  className="bg-transparent text-ink font-semibold focus:outline-none flex-1"
+                  className="bg-transparent text-ink font-semibold focus:outline-none min-w-0 flex-1"
                 />
               </div>
             </Field>
 
             {/* Cover Image */}
-            <Field label="Cover Image (Recommended 1000×1000, Max 2 MB)">
+            <div className="space-y-1.5">
+              <span className="block text-xs font-semibold text-ink">
+                Cover Image (Recommended 1000×1000, Max 2 MB)
+              </span>
               <div className="space-y-2">
                 {editingProduct?.cover_url || editingProduct?.image_url ? (
                   <div className="relative aspect-video max-h-36 rounded-xl overflow-hidden border border-border">
@@ -1300,6 +1461,7 @@ export function PaidStore() {
                     />
                     <button
                       type="button"
+                      aria-label="Remove cover image"
                       onClick={() =>
                         setEditingProduct((prev) => ({
                           ...prev,
@@ -1313,10 +1475,14 @@ export function PaidStore() {
                     </button>
                   </div>
                 ) : (
-                  <label className="border-2 border-dashed border-border rounded-xl p-4 flex flex-col items-center justify-center text-xs text-muted-foreground hover:border-primary/50 cursor-pointer transition">
+                  <label
+                    htmlFor="product-cover-input"
+                    className="border-2 border-dashed border-border rounded-xl p-4 flex flex-col items-center justify-center text-xs text-muted-foreground hover:border-primary/50 cursor-pointer transition"
+                  >
                     <Upload className="h-5 w-5 mb-1 text-primary" />
                     <span>Upload JPG, PNG or WEBP (max 2 MB)</span>
                     <input
+                      id="product-cover-input"
                       type="file"
                       accept="image/*"
                       className="hidden"
@@ -1329,11 +1495,12 @@ export function PaidStore() {
                   </label>
                 )}
               </div>
-            </Field>
+            </div>
 
             {/* Short Summary */}
-            <Field label="Short Summary (Shown on store cards)">
+            <Field label="Short Summary (Shown on store cards)" htmlFor="product-summary-input">
               <Input
+                id="product-summary-input"
                 placeholder="e.g. 15 custom Lightroom presets for mobile and desktop."
                 value={editingProduct?.summary || ""}
                 onChange={(e) =>
@@ -1345,8 +1512,9 @@ export function PaidStore() {
             </Field>
 
             {/* Full Description */}
-            <Field label="Full Description">
+            <Field label="Full Description" htmlFor="product-description-input">
               <Textarea
+                id="product-description-input"
                 placeholder="What buyers get, system requirements, how to install..."
                 value={editingProduct?.description || ""}
                 onChange={(e) =>
@@ -1358,37 +1526,72 @@ export function PaidStore() {
             </Field>
 
             {/* Multi-File Upload Section (Private Product Files) */}
-            <Field label="Product Files (Max 100 MB per file, 500 MB per product)">
+            <div className="space-y-1.5">
+              <span className="block text-xs font-semibold text-ink">
+                {`Product Files (Max ${MAX_PRODUCT_FILE_MB} MB per file)`}
+              </span>
               <div className="space-y-2">
                 <div className="space-y-1.5">
                   {productFilesList.map((f, i) => (
                     <div
-                      key={i}
-                      className="p-2.5 rounded-xl border border-border bg-card flex items-center justify-between text-xs"
+                      key={f.id ?? `${f.storagePath}-${i}`}
+                      className="p-2.5 rounded-xl border border-border bg-card flex items-center justify-between gap-2 text-xs"
                     >
-                      <div className="flex items-center gap-2 truncate">
+                      <div className="flex items-center gap-2 min-w-0 flex-1">
                         <FileText className="h-4 w-4 text-primary shrink-0" />
                         <span className="font-semibold text-ink truncate">{f.fileName}</span>
+                        {typeof f.sizeBytes === "number" && f.sizeBytes > 0 && (
+                          <span className="text-[11px] text-muted-foreground shrink-0">
+                            ({(f.sizeBytes / (1024 * 1024)).toFixed(1)} MB)
+                          </span>
+                        )}
                       </div>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setProductFilesList((prev) => prev.filter((_, idx) => idx !== i))
-                        }
-                        className="text-destructive font-semibold hover:underline"
-                      >
-                        Remove
-                      </button>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          aria-label={`Move ${f.fileName} up`}
+                          disabled={i === 0}
+                          onClick={() => moveProductFile(i, -1)}
+                          className="p-1 text-muted-foreground hover:text-ink disabled:opacity-30"
+                        >
+                          <ArrowUp className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Move ${f.fileName} down`}
+                          disabled={i === productFilesList.length - 1}
+                          onClick={() => moveProductFile(i, 1)}
+                          className="p-1 text-muted-foreground hover:text-ink disabled:opacity-30"
+                        >
+                          <ArrowDown className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Remove ${f.fileName}`}
+                          onClick={() =>
+                            setProductFilesList((prev) =>
+                              prev
+                                .filter((_, idx) => idx !== i)
+                                .map((item, idx) => ({ ...item, position: idx })),
+                            )
+                          }
+                          className="ml-1 text-destructive font-semibold hover:underline"
+                        >
+                          Remove
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
 
-                <label className="border border-dashed border-border rounded-xl p-3 flex items-center justify-center gap-2 text-xs text-muted-foreground hover:border-primary/50 cursor-pointer transition">
+                <label
+                  htmlFor="product-files-input"
+                  className="border border-dashed border-border rounded-xl p-3 flex items-center justify-center gap-2 text-xs text-muted-foreground hover:border-primary/50 cursor-pointer transition"
+                >
                   <Upload className="h-4 w-4 text-primary" />
-                  <span>
-                    {uploadingFile ? "Uploading file..." : "Attach downloadable file"}
-                  </span>
+                  <span>{uploadingFile ? "Uploading file..." : "Attach downloadable file"}</span>
                   <input
+                    id="product-files-input"
                     type="file"
                     className="hidden"
                     onChange={(e) => {
@@ -1399,12 +1602,13 @@ export function PaidStore() {
                   />
                 </label>
               </div>
-            </Field>
+            </div>
 
             {/* Pricing Section */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-              <Field label="Price in INR (₹0 = Free)">
+              <Field label="Price in INR (₹0 = Free)" htmlFor="product-price-input">
                 <Input
+                  id="product-price-input"
                   type="number"
                   min={0}
                   value={editingProduct?.price_inr ?? 99}
@@ -1419,7 +1623,8 @@ export function PaidStore() {
                 />
               </Field>
 
-              <Field label="Pay What You Want">
+              <div className="space-y-1.5">
+                <span className="block text-xs font-semibold text-ink">Pay What You Want</span>
                 <div className="flex items-center gap-2 h-10">
                   <input
                     type="checkbox"
@@ -1433,17 +1638,21 @@ export function PaidStore() {
                     }
                     className="h-4 w-4 rounded text-primary"
                   />
-                  <label htmlFor="pwyw-toggle" className="text-xs text-ink cursor-pointer font-medium">
+                  <label
+                    htmlFor="pwyw-toggle"
+                    className="text-xs text-ink cursor-pointer font-medium"
+                  >
                     Buyers can pay what they want
                   </label>
                 </div>
-              </Field>
+              </div>
             </div>
 
             {editingProduct?.pay_what_you_want && (
               <div className="grid grid-cols-2 gap-4 p-3 rounded-xl bg-muted/40 border border-border">
-                <Field label="Minimum Price (₹)">
+                <Field label="Minimum Price (₹)" htmlFor="product-min-price-input">
                   <Input
+                    id="product-min-price-input"
                     type="number"
                     min={1}
                     value={editingProduct?.min_price_inr || 1}
@@ -1456,8 +1665,9 @@ export function PaidStore() {
                     className="h-9 text-xs"
                   />
                 </Field>
-                <Field label="Suggested Price (₹)">
+                <Field label="Suggested Price (₹)" htmlFor="product-suggested-price-input">
                   <Input
+                    id="product-suggested-price-input"
                     type="number"
                     min={1}
                     value={editingProduct?.suggested_price_inr || 99}
@@ -1507,11 +1717,15 @@ export function PaidStore() {
           </DialogHeader>
           <div className="space-y-3 py-2 text-xs">
             <p className="text-muted-foreground">
-              Refunding this order will revoke the buyer's signed download access immediately and deduct ₹{refundingOrder?.amount} from your store balance.
+              Refunding this order will revoke the buyer's signed download access immediately and
+              deduct ₹{refundingOrder?.amount} from your store balance.
             </p>
             <div className="space-y-1">
-              <label className="font-semibold text-ink">Refund Reason</label>
+              <label htmlFor="refund-reason-input" className="font-semibold text-ink block">
+                Refund Reason
+              </label>
               <Input
+                id="refund-reason-input"
                 placeholder="e.g. Customer requested refund"
                 value={refundReason}
                 onChange={(e) => setRefundReason(e.target.value)}
@@ -1552,7 +1766,8 @@ export function PaidStore() {
               Delete "{deletingProduct?.title}"?
             </AlertDialogTitle>
             <AlertDialogDescription className="text-xs text-muted-foreground">
-              This action cannot be undone. Existing buyers will retain access via their previous receipts.
+              This action cannot be undone. Existing buyers will retain access via their previous
+              receipts.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -1566,6 +1781,89 @@ export function PaidStore() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Create Discount Code Modal */}
+      <Dialog open={discountModalOpen} onOpenChange={setDiscountModalOpen}>
+        <DialogContent className="sm:max-w-md rounded-3xl p-6">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-extrabold text-ink flex items-center gap-2">
+              <Tag className="h-4 w-4 text-primary" />
+              <span>Create Discount Code</span>
+            </DialogTitle>
+          </DialogHeader>
+
+          <form onSubmit={handleSaveDiscount} className="space-y-4 pt-2">
+            <Field
+              label="Discount Code"
+              htmlFor="discount-code"
+              help="Uppercase letters and numbers (e.g. LAUNCH20)."
+            >
+              <Input
+                id="discount-code"
+                placeholder="e.g. LAUNCH20"
+                value={discountCodeInput}
+                onChange={(e) => setDiscountCodeInput(e.target.value.toUpperCase())}
+                maxLength={32}
+                required
+                className="h-10 text-sm font-mono uppercase"
+              />
+            </Field>
+
+            <Field label="Discount Percentage (%)" htmlFor="discount-percent">
+              <Input
+                id="discount-percent"
+                type="number"
+                min={1}
+                max={100}
+                value={discountPercentInput}
+                onChange={(e) =>
+                  setDiscountPercentInput(Math.min(100, Math.max(1, Number(e.target.value) || 1)))
+                }
+                required
+                className="h-10 text-sm"
+              />
+            </Field>
+
+            <Field
+              label="Max Redemptions (Optional)"
+              htmlFor="discount-max-redemptions"
+              help="Leave blank for unlimited redemptions."
+            >
+              <Input
+                id="discount-max-redemptions"
+                type="number"
+                min={1}
+                placeholder="Unlimited"
+                value={discountMaxRedemptions}
+                onChange={(e) =>
+                  setDiscountMaxRedemptions(
+                    e.target.value === "" ? "" : Math.max(1, Number(e.target.value) || 1),
+                  )
+                }
+                className="h-10 text-sm"
+              />
+            </Field>
+
+            <DialogFooter className="pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setDiscountModalOpen(false)}
+                className="rounded-xl"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={discountSaving || !discountCodeInput.trim()}
+                className="rounded-xl font-bold"
+              >
+                {discountSaving ? "Creating..." : "Create Code"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

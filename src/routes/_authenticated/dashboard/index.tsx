@@ -25,11 +25,15 @@ import {
   Layers,
   ArrowRight,
   History,
+  Megaphone,
+  AlertTriangle,
 } from "lucide-react";
 import { useProfile, blocksQuery, myProfilesQuery } from "@/lib/dashboard";
 import { getCreatorAnalyticsCounts, getCreatorEvents } from "@/lib/public.functions";
 import { getQrAnalytics } from "@/lib/qr.functions";
-import { PUBLIC_HOST } from "@/lib/validation";
+import { getStoreOrdersAndBalance } from "@/lib/store.functions";
+import { getPlatformPublicStatus } from "@/lib/admin.functions";
+import { publicUrl } from "@/lib/validation";
 import { Card } from "@/components/dashboard/ProBadge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -104,6 +108,58 @@ export function DashboardHome() {
     queryKey: ["creator-events-home", profile.id],
     queryFn: () => getCreatorEvents({ data: { profileId: profile.id, days: 7 } }),
   });
+
+  // Real store orders & revenue
+  const ordersBalanceQuery = useQuery({
+    queryKey: ["orders_balance", profile.id],
+    queryFn: async () => {
+      try {
+        return await getStoreOrdersAndBalance({ data: { profileId: profile.id } });
+      } catch {
+        return null;
+      }
+    },
+  });
+
+  // Active platform announcement banner
+  const platformStatusQuery = useQuery({
+    queryKey: ["platform-public-status"],
+    queryFn: async () => {
+      try {
+        return await getPlatformPublicStatus();
+      } catch {
+        return null;
+      }
+    },
+    staleTime: 60_000,
+  });
+
+  const { revenue7d, totalStoreRevenue, totalPaidOrders } = useMemo(() => {
+    const orders = ordersBalanceQuery.data?.orders ?? [];
+    const sevenDaysAgo = Date.now() - 7 * 864e5;
+    let rev7 = 0;
+    let paidCount = 0;
+    let totalRev = 0;
+    for (const o of orders) {
+      if (o.status === "paid" || o.status === "fulfilled") {
+        const amt = Number(o.amount_inr || 0);
+        paidCount++;
+        totalRev += amt;
+        if (o.created_at && new Date(o.created_at).getTime() >= sevenDaysAgo) {
+          rev7 += amt;
+        }
+      }
+    }
+    return {
+      revenue7d: rev7,
+      totalStoreRevenue: ordersBalanceQuery.data?.totalRevenueInr ?? totalRev,
+      totalPaidOrders: ordersBalanceQuery.data?.totalSalesCount ?? paidCount,
+    };
+  }, [ordersBalanceQuery.data]);
+
+  const activeAnnouncement = platformStatusQuery.data?.announcementBanner?.active
+    ? platformStatusQuery.data.announcementBanner
+    : null;
 
   const views7 = counts7.data?.views ?? 0;
   const clicks7 = counts7.data?.clicks ?? 0;
@@ -191,11 +247,15 @@ export function DashboardHome() {
 
   const checklistDone = hasClaimedUsername && hasThreeLinks && hasUpiId && qrShared;
 
-  const publicUrl = `${PUBLIC_HOST}/${profile.username}`;
+  const pageUrl = publicUrl(profile.username);
 
-  const copyPublicLink = () => {
-    navigator.clipboard.writeText(publicUrl);
-    toast.success("Page link copied to clipboard");
+  const copyPublicLink = async () => {
+    try {
+      await navigator.clipboard.writeText(pageUrl);
+      toast.success("Page link copied to clipboard");
+    } catch {
+      toast.error("Couldn't copy. Please try again.");
+    }
   };
 
   const markQrShared = () => {
@@ -288,10 +348,34 @@ export function DashboardHome() {
 
   return (
     <div className="space-y-8 pb-10">
+      {/* Platform Announcement Banner */}
+      {activeAnnouncement && activeAnnouncement.message?.trim() && (
+        <div
+          role="status"
+          className={`flex items-start gap-3 rounded-2xl border p-4 text-xs sm:text-sm ${
+            activeAnnouncement.type === "warning"
+              ? "border-amber-500/30 bg-amber-500/10 text-amber-900"
+              : "border-primary/20 bg-lavender/60 text-violet-ink"
+          }`}
+        >
+          {activeAnnouncement.type === "warning" ? (
+            <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+          ) : (
+            <Megaphone className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+          )}
+          <div className="min-w-0 flex-1">
+            <p className="font-bold">Platform Announcement</p>
+            <p className="text-xs opacity-90 mt-0.5 leading-relaxed">
+              {activeAnnouncement.message}
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Welcome Banner & Overview Headline */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border pb-5">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-violet-ink">
+        <div className="min-w-0">
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-violet-ink truncate">
             Welcome back, {profile.display_name || `@${profile.username}`}
           </h1>
           <p className="text-sm text-muted-foreground mt-0.5">
@@ -299,7 +383,7 @@ export function DashboardHome() {
           </p>
         </div>
         {/* Exactly one Copy page link and one View live page action here (R3) */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <Button
             variant="outline"
             size="sm"
@@ -310,7 +394,7 @@ export function DashboardHome() {
             Copy page link
           </Button>
           <a
-            href={`/${profile.username}`}
+            href={pageUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-2 rounded-lg bg-primary px-3.5 py-2 text-xs sm:text-sm font-semibold text-white shadow-sm hover:bg-violet-700 transition"
@@ -330,7 +414,7 @@ export function DashboardHome() {
                 <Sparkles className="h-4 w-4" />
               </div>
               <div>
-                <h3 className="font-bold text-violet-ink text-base">Getting Started Checklist</h3>
+                <h2 className="font-bold text-violet-ink text-base">Getting Started Checklist</h2>
                 <p className="text-xs text-muted-foreground">
                   Complete these steps to optimize your page and drive your first scans.
                 </p>
@@ -531,22 +615,26 @@ export function DashboardHome() {
             </div>
           </div>
           <div className="mt-3 flex items-baseline gap-2">
-            <span className="text-2xl sm:text-3xl font-extrabold text-violet-ink">₹0</span>
+            <span className="text-2xl sm:text-3xl font-extrabold text-violet-ink">
+              ₹{revenue7d.toLocaleString("en-IN")}
+            </span>
             <span className="text-xs text-muted-foreground">0% fee</span>
           </div>
           <p className="text-xs text-muted-foreground mt-2 border-t border-border/60 pt-2">
-            {profile.upi_id
-              ? "0% platform fee direct to your UPI."
-              : "Set up your UPI ID in Settings to start receiving direct support from fans."}
+            {totalStoreRevenue > 0
+              ? `₹${totalStoreRevenue.toLocaleString("en-IN")} total store revenue across ${totalPaidOrders} ${totalPaidOrders === 1 ? "order" : "orders"}.`
+              : profile.upi_id
+                ? "0% platform fee direct to your UPI."
+                : "Set up your UPI ID in Settings to start receiving direct support from fans."}
           </p>
         </Card>
       </div>
 
       {/* Quick Actions Row (Deduplicated - R3) */}
       <div className="rounded-2xl border border-border bg-white p-5 shadow-2xs">
-        <h3 className="text-sm font-bold text-violet-ink mb-3 uppercase tracking-wider">
+        <h2 className="text-sm font-bold text-violet-ink mb-3 uppercase tracking-wider">
           Quick Actions
-        </h3>
+        </h2>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <Link
             to="/dashboard/blocks"
@@ -598,9 +686,9 @@ export function DashboardHome() {
               <Award className="h-5 w-5" />
             </div>
             <div>
-              <h3 className="font-extrabold text-violet-ink text-base">
+              <h2 className="font-extrabold text-violet-ink text-base">
                 Profile SEO & Discoverability Score
-              </h3>
+              </h2>
               <p className="text-xs text-muted-foreground">
                 Optimizing your profile boosts search rankings and increases click-through rates.
               </p>
@@ -656,7 +744,7 @@ export function DashboardHome() {
           <div className="flex items-center justify-between border-b border-border pb-3">
             <div className="flex items-center gap-2">
               <Layers className="h-4 w-4 text-primary" />
-              <h3 className="font-extrabold text-violet-ink text-base">Your Creator Profiles</h3>
+              <h2 className="font-extrabold text-violet-ink text-base">Your Creator Profiles</h2>
             </div>
             <span className="text-xs font-medium text-muted-foreground">
               {profilesList.length}/3 profiles active
@@ -703,7 +791,7 @@ export function DashboardHome() {
                       {isActive ? "Active Now" : "Switch Profile"}
                     </Button>
                     <a
-                      href={`/${p.username}`}
+                      href={publicUrl(p.username)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 rounded-xl border border-border px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:text-violet-ink transition"
@@ -724,7 +812,7 @@ export function DashboardHome() {
         {/* Top 3 Links by Clicks */}
         <div className="lg:col-span-6 space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="font-extrabold text-violet-ink text-base">Top Links by Clicks</h3>
+            <h2 className="font-extrabold text-violet-ink text-base">Top Links by Clicks</h2>
             <Link
               to="/dashboard/analytics"
               className="text-xs font-semibold text-primary hover:underline"
@@ -779,7 +867,7 @@ export function DashboardHome() {
         {/* Recent Activity Feed */}
         <div className="lg:col-span-6 space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="font-extrabold text-violet-ink text-base">Recent Activity</h3>
+            <h2 className="font-extrabold text-violet-ink text-base">Recent Activity</h2>
             <span className="text-xs text-muted-foreground">Last 5 actions</span>
           </div>
 
@@ -831,7 +919,7 @@ export function DashboardHome() {
               <History className="h-4 w-4" />
             </div>
             <div>
-              <h3 className="font-extrabold text-violet-ink text-base">Direct UPI Tips History</h3>
+              <h2 className="font-extrabold text-violet-ink text-base">Direct UPI Tips History</h2>
               <p className="text-xs text-muted-foreground">
                 All fan payments and tips transferred directly to your bank account with 0% platform
                 deductions.
@@ -843,21 +931,34 @@ export function DashboardHome() {
           </span>
         </div>
 
-        <div className="py-6 text-center rounded-xl bg-pale/30 border border-border/60">
+        <div className="py-6 text-center rounded-xl bg-pale/30 border border-border/60 px-4">
           <IndianRupee className="h-8 w-8 text-muted-foreground/50 mx-auto mb-2" />
-          <p className="text-sm font-bold text-violet-ink">₹0.00 Total Tips Received</p>
+          <p className="text-sm font-bold text-violet-ink">
+            ₹{totalStoreRevenue.toLocaleString("en-IN")} Total Store Revenue
+          </p>
           <p className="text-xs text-muted-foreground mt-1 max-w-md mx-auto">
+            {totalPaidOrders > 0
+              ? `${totalPaidOrders} completed digital store ${totalPaidOrders === 1 ? "order" : "orders"} recorded. `
+              : ""}
             {profile.upi_id
               ? `Your UPI tip jar is active for ${profile.upi_id}. Direct fan contributions go straight to your bank account without any intermediary escrow.`
               : "Set up your direct UPI handle in Settings to enable the 0% platform fee tip jar on your public page."}
           </p>
-          <div className="mt-3">
+          <div className="mt-3 flex flex-wrap justify-center gap-2">
             <Button variant="outline" size="sm" asChild className="text-xs font-bold">
               <Link to="/dashboard/settings">
                 <CreditCard className="h-3.5 w-3.5 mr-1" />
                 <span>Configure Payments & UPI</span>
               </Link>
             </Button>
+            {totalPaidOrders > 0 && (
+              <Button variant="outline" size="sm" asChild className="text-xs font-bold">
+                <Link to="/dashboard/store">
+                  <span>View Store Orders</span>
+                  <ArrowRight className="h-3.5 w-3.5 ml-1" />
+                </Link>
+              </Button>
+            )}
           </div>
         </div>
       </div>

@@ -15,6 +15,7 @@ ALTER TABLE public.products ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT 
 ALTER TABLE public.products DROP CONSTRAINT IF EXISTS products_desc_len;
 ALTER TABLE public.products DROP CONSTRAINT IF EXISTS products_price_check;
 ALTER TABLE public.products DROP CONSTRAINT IF EXISTS products_price_inr_check;
+ALTER TABLE public.products DROP CONSTRAINT IF EXISTS products_price_inr_min;
 ALTER TABLE public.products ADD CONSTRAINT products_price_inr_min CHECK (price_inr >= 0);
 
 -- 2. Create product_files table
@@ -33,6 +34,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.product_files TO authenticated;
 GRANT ALL ON public.product_files TO service_role;
 ALTER TABLE public.product_files ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "owner manage product_files" ON public.product_files;
 CREATE POLICY "owner manage product_files" ON public.product_files
   FOR ALL TO authenticated
   USING (EXISTS (SELECT 1 FROM public.products p WHERE p.id = product_id AND public.owns_profile(p.profile_id)))
@@ -80,10 +82,12 @@ GRANT SELECT, INSERT, UPDATE ON public.payout_settings TO authenticated;
 GRANT ALL ON public.payout_settings TO service_role;
 ALTER TABLE public.payout_settings ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "owner read payout_settings" ON public.payout_settings;
 CREATE POLICY "owner read payout_settings" ON public.payout_settings
   FOR SELECT TO authenticated
   USING (public.owns_profile(profile_id));
 
+DROP POLICY IF EXISTS "owner write payout_settings" ON public.payout_settings;
 CREATE POLICY "owner write payout_settings" ON public.payout_settings
   FOR ALL TO authenticated
   USING (public.owns_profile(profile_id))
@@ -105,10 +109,12 @@ GRANT SELECT, INSERT ON public.payouts TO authenticated;
 GRANT ALL ON public.payouts TO service_role;
 ALTER TABLE public.payouts ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "owner read payouts" ON public.payouts;
 CREATE POLICY "owner read payouts" ON public.payouts
   FOR SELECT TO authenticated
   USING (public.owns_profile(profile_id));
 
+DROP POLICY IF EXISTS "owner insert payouts" ON public.payouts;
 CREATE POLICY "owner insert payouts" ON public.payouts
   FOR INSERT TO authenticated
   WITH CHECK (public.owns_profile(profile_id));
@@ -130,6 +136,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.discount_codes TO authenticated;
 GRANT ALL ON public.discount_codes TO service_role;
 ALTER TABLE public.discount_codes ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "owner manage discount_codes" ON public.discount_codes;
 CREATE POLICY "owner manage discount_codes" ON public.discount_codes
   FOR ALL TO authenticated
   USING (public.owns_profile(profile_id))

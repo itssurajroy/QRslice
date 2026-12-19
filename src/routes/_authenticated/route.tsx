@@ -1,4 +1,5 @@
-import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { createFileRoute, Outlet, useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { DashboardPending } from "@/components/dashboard/DashboardPending";
 
@@ -7,8 +8,29 @@ export const Route = createFileRoute("/_authenticated")({
   pendingComponent: DashboardPending,
   beforeLoad: async () => {
     const { data } = await supabase.auth.getUser();
-    if (!data.user) throw redirect({ to: "/sign-in" });
-    return { user: data.user };
+    return { user: data.user ?? null };
   },
-  component: () => <Outlet />,
+  component: AuthenticatedGate,
 });
+
+function AuthenticatedGate() {
+  const { user } = Route.useRouteContext();
+  const navigate = useNavigate();
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    setHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    if (hydrated && !user) {
+      void navigate({ to: "/sign-in", replace: true });
+    }
+  }, [hydrated, user, navigate]);
+
+  if (!hydrated || !user) {
+    return <DashboardPending />;
+  }
+
+  return <Outlet />;
+}

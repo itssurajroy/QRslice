@@ -1,6 +1,9 @@
 import { supabase } from "@/integrations/supabase/client";
 import { validateImageFile } from "./validation";
 
+export const MAX_PRODUCT_FILE_MB = 50;
+export const MAX_PRODUCT_FILE_BYTES = MAX_PRODUCT_FILE_MB * 1024 * 1024;
+
 async function resize(file: File, max: number): Promise<Blob> {
   const bmp = await createImageBitmap(file);
   const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
@@ -61,7 +64,9 @@ const DANGEROUS_EXTENSIONS = new Set([
 ]);
 
 export async function uploadProductFile(file: File): Promise<string> {
-  if (file.size > 50 * 1024 * 1024) throw new Error("File must be 50 MB or smaller.");
+  if (file.size > MAX_PRODUCT_FILE_BYTES) {
+    throw new Error(`File must be ${MAX_PRODUCT_FILE_MB} MB or smaller.`);
+  }
   if (/svg|html|javascript|x-sh|x-msdownload|x-executable/i.test(file.type)) {
     throw new Error("This file type is not allowed for security reasons.");
   }

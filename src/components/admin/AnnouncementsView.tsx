@@ -109,10 +109,14 @@ export function AnnouncementsView() {
         <form onSubmit={handleCreateAnnouncement} className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="md:col-span-2">
-              <label className="text-xs font-bold text-foreground block mb-1">
+              <label
+                htmlFor="announcement-title"
+                className="text-xs font-bold text-foreground block mb-1"
+              >
                 Announcement Headline:
               </label>
               <Input
+                id="announcement-title"
                 placeholder="e.g. Scheduled Infrastructure Maintenance / New Block Types Available"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
@@ -121,11 +125,14 @@ export function AnnouncementsView() {
               />
             </div>
             <div>
-              <label className="text-xs font-bold text-foreground block mb-1">
+              <label
+                htmlFor="announcement-audience"
+                className="text-xs font-bold text-foreground block mb-1"
+              >
                 Target Audience:
               </label>
               <Select value={audience} onValueChange={(val: any) => setAudience(val)}>
-                <SelectTrigger className="text-xs h-9 rounded-xl">
+                <SelectTrigger id="announcement-audience" className="text-xs h-9 rounded-xl">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -139,10 +146,14 @@ export function AnnouncementsView() {
           </div>
 
           <div>
-            <label className="text-xs font-bold text-foreground block mb-1">
+            <label
+              htmlFor="announcement-message"
+              className="text-xs font-bold text-foreground block mb-1"
+            >
               Banner Message Content:
             </label>
             <Textarea
+              id="announcement-message"
               rows={3}
               placeholder="Detailed message displayed on the in-app announcement banner..."
               value={message}
@@ -154,11 +165,14 @@ export function AnnouncementsView() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
             <div>
-              <label className="text-xs font-bold text-foreground block mb-1">
+              <label
+                htmlFor="announcement-severity"
+                className="text-xs font-bold text-foreground block mb-1"
+              >
                 Severity Level:
               </label>
               <Select value={severity} onValueChange={(val: any) => setSeverity(val)}>
-                <SelectTrigger className="text-xs h-9 rounded-xl">
+                <SelectTrigger id="announcement-severity" className="text-xs h-9 rounded-xl">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -170,9 +184,9 @@ export function AnnouncementsView() {
             </div>
 
             <div>
-              <label className="text-xs font-bold text-foreground block mb-1">
+              <span className="text-xs font-bold text-foreground block mb-1">
                 Publication Timing:
-              </label>
+              </span>
               <div className="flex items-center gap-3 h-9">
                 <label className="flex items-center gap-2 text-xs font-semibold cursor-pointer">
                   <input
@@ -200,10 +214,14 @@ export function AnnouncementsView() {
 
           {publishMode === "schedule" && (
             <div className="max-w-xs pt-1">
-              <label className="text-xs font-bold text-foreground block mb-1">
+              <label
+                htmlFor="announcement-schedule-date"
+                className="text-xs font-bold text-foreground block mb-1"
+              >
                 Scheduled Release Date & Time:
               </label>
               <Input
+                id="announcement-schedule-date"
                 type="datetime-local"
                 value={scheduledDate}
                 onChange={(e) => setScheduledDate(e.target.value)}
@@ -306,6 +324,7 @@ export function AnnouncementsView() {
                         variant="ghost"
                         onClick={() => handleDeleteAnnouncement(anc.id)}
                         className="h-7 w-7 text-rose-600 hover:bg-rose-50"
+                        aria-label={`Delete announcement ${anc.title}`}
                         title="Delete announcement"
                       >
                         <Trash2 className="h-3.5 w-3.5" />

@@ -151,7 +151,7 @@ export function ModerationView() {
         className="w-full space-y-4"
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <TabsList className="bg-pale">
+          <TabsList className="bg-pale flex-wrap h-auto">
             <TabsTrigger value="reports" className="gap-2 text-xs">
               <AlertTriangle className="h-4 w-4" />
               Reported Profiles ({pendingReports.length})
@@ -169,6 +169,7 @@ export function ModerationView() {
           <div className="relative w-full sm:w-64">
             <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
+              aria-label="Search reports or handles"
               placeholder="Search reports or handles..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -304,8 +305,19 @@ export function ModerationView() {
                         <Eye className="h-3.5 w-3.5" />
                         Review
                       </Button>
-                      <Button size="icon" variant="ghost" className="h-7 w-7" asChild>
-                        <a href={`/${p.username}`} target="_blank" rel="noopener noreferrer">
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="h-7 w-7"
+                        aria-label={`Open @${p.username} live page`}
+                        asChild
+                      >
+                        <a
+                          href={`/${p.username}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`Open @${p.username} live page`}
+                        >
                           <ExternalLink className="h-3.5 w-3.5" />
                         </a>
                       </Button>
@@ -395,10 +407,14 @@ export function ModerationView() {
               in the system audit trail.
             </p>
             <div>
-              <label className="text-xs font-bold text-foreground block mb-1">
+              <label
+                htmlFor="moderation-takedown-reason"
+                className="text-xs font-bold text-foreground block mb-1"
+              >
                 Takedown Reason / Policy Reference:
               </label>
               <Textarea
+                id="moderation-takedown-reason"
                 rows={3}
                 placeholder="Specify violation (e.g. verified spam or copyright violation)..."
                 value={takedownDialog.reason}

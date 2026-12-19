@@ -44,34 +44,95 @@ function isH3SwallowedErrorBody(body: string): boolean {
   }
 }
 
+function applySecurityHeaders(
+  headers: Headers,
+  requestId: string,
+  isApi: boolean,
+  pathname: string,
+): void {
+  headers.set("X-Request-Id", requestId);
+  headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("X-Frame-Options", "SAMEORIGIN");
+  headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  headers.set("Permissions-Policy", "camera=(self), microphone=(), geolocation=()");
+  if (isApi) {
+    headers.set("Cache-Control", "no-store");
+  } else if (
+    pathname.startsWith("/dashboard") ||
+    pathname.startsWith("/admin") ||
+    pathname.startsWith("/moderator")
+  ) {
+    headers.set("Cache-Control", "private, no-store");
+  }
+}
+
+function finalizeResponse(
+  response: Response,
+  requestId: string,
+  isApi: boolean,
+  pathname: string,
+): Response {
+  const headers = new Headers(response.headers);
+  applySecurityHeaders(headers, requestId, isApi, pathname);
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
 // Hosting compresses every response at the edge. Never compress a body (gzip, brotli,
 // CompressionStream) or set content-encoding here or in a server route: the body gets encoded
 // twice and renders garbled.
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
+    const requestId = request.headers.get("x-request-id") || crypto.randomUUID();
+    const url = new URL(request.url);
+    const isApi = url.pathname.startsWith("/api/");
     try {
-      const url = new URL(request.url);
+      if (url.pathname === "/api/health") {
+        const { handleHealthRequest } = await import("./lib/razorpay.server");
+        return finalizeResponse(handleHealthRequest(requestId), requestId, true, url.pathname);
+      }
       if (url.pathname === "/api/create-order") {
         const { handleCreateOrderRequest } = await import("./lib/razorpay.server");
-        return await handleCreateOrderRequest(request);
+        return finalizeResponse(
+          await handleCreateOrderRequest(request),
+          requestId,
+          true,
+          url.pathname,
+        );
       }
       if (url.pathname === "/api/verify-payment") {
         const { handleVerifyPaymentRequest } = await import("./lib/razorpay.server");
-        return await handleVerifyPaymentRequest(request);
+        return finalizeResponse(
+          await handleVerifyPaymentRequest(request),
+          requestId,
+          true,
+          url.pathname,
+        );
       }
       if (url.pathname === "/api/webhooks/razorpay") {
         const { handleRazorpayWebhookRequest } = await import("./lib/razorpay.server");
-        return await handleRazorpayWebhookRequest(request);
+        return finalizeResponse(
+          await handleRazorpayWebhookRequest(request),
+          requestId,
+          true,
+          url.pathname,
+        );
       }
 
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return await normalizeCatastrophicSsrResponse(response);
+      const normalized = await normalizeCatastrophicSsrResponse(response);
+      return finalizeResponse(normalized, requestId, isApi, url.pathname);
     } catch (error) {
-      console.error(error);
+      console.error(`[Server Error] requestId=${requestId}`, error);
+      const headers = new Headers({ "content-type": "text/html; charset=utf-8" });
+      applySecurityHeaders(headers, requestId, isApi, url.pathname);
       return new Response(renderErrorPage(), {
         status: 500,
-        headers: { "content-type": "text/html; charset=utf-8" },
+        headers,
       });
     }
   },

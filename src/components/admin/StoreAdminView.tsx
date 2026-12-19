@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
@@ -11,13 +11,8 @@ import {
   RotateCcw,
   Percent,
   Search,
-  Filter,
-  ArrowUpRight,
-  ShieldCheck,
   Building2,
   Smartphone,
-  AlertCircle,
-  HelpCircle,
   Copy,
 } from "lucide-react";
 import {
@@ -37,15 +32,19 @@ import {
 } from "@/components/ui/dialog";
 
 export function StoreAdminView() {
-  const qc = useQueryClient();
   const fetchAdminStoreData = useServerFn(getAdminStoreData);
   const reviewSettingsFn = useServerFn(adminReviewPayoutSettings);
   const processPayoutFn = useServerFn(adminProcessPayoutRequest);
 
-  const [activeTab, setActiveTab] = useState<"payouts" | "settings" | "refunds" | "failed">("payouts");
+  const [activeTab, setActiveTab] = useState<"payouts" | "settings" | "refunds" | "failed">(
+    "payouts",
+  );
   const [search, setSearch] = useState("");
   const [rejectModalOpen, setRejectModalOpen] = useState(false);
-  const [rejectTarget, setRejectTarget] = useState<{ id: string; type: "payout" | "settings" } | null>(null);
+  const [rejectTarget, setRejectTarget] = useState<{
+    id: string;
+    type: "payout" | "settings";
+  } | null>(null);
   const [rejectNote, setRejectNote] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -60,7 +59,11 @@ export function StoreAdminView() {
   const pendingSettings = data?.pendingSettings ?? [];
   const refundedOrders = data?.refundedOrders ?? [];
   const failedOrders = (data as any)?.failedOrders ?? [];
-  const fees = data?.fees ?? { platformFeePercent: 0, gatewayFeePercent: 2, note: "0% platform fee on all plans." };
+  const fees = data?.fees ?? {
+    platformFeePercent: 0,
+    gatewayFeePercent: 2,
+    note: "0% platform fee on all plans.",
+  };
 
   // Filtered lists
   const filteredPayouts = payoutQueue.filter((p) => {
@@ -142,12 +145,20 @@ export function StoreAdminView() {
       setIsSubmitting(true);
       if (rejectTarget.type === "payout") {
         await processPayoutFn({
-          data: { payoutId: rejectTarget.id, status: "rejected", note: rejectNote.trim() || undefined },
+          data: {
+            payoutId: rejectTarget.id,
+            status: "rejected",
+            note: rejectNote.trim() || undefined,
+          },
         });
         toast.success("Payout request rejected.");
       } else {
         await reviewSettingsFn({
-          data: { settingsId: rejectTarget.id, status: "rejected", note: rejectNote.trim() || undefined },
+          data: {
+            settingsId: rejectTarget.id,
+            status: "rejected",
+            note: rejectNote.trim() || undefined,
+          },
         });
         toast.success("Payout settings rejected.");
       }
@@ -165,12 +176,13 @@ export function StoreAdminView() {
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
+          <h2 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
             <ShoppingBag className="h-6 w-6 text-violet-primary" />
             Store & Payouts
-          </h1>
+          </h2>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Review creator payout accounts, process payout transfers, and monitor digital store activity.
+            Review creator payout accounts, process payout transfers, and monitor digital store
+            activity.
           </p>
         </div>
       </div>
@@ -187,19 +199,27 @@ export function StoreAdminView() {
               <p className="text-xs text-muted-foreground mt-0.5">{fees.note}</p>
             </div>
           </div>
-          <div className="flex items-center gap-6 text-sm">
+          <div className="flex flex-wrap items-center gap-4 sm:gap-6 text-sm">
             <div>
               <span className="text-xs text-muted-foreground block font-medium">QRslice Take</span>
-              <span className="text-base font-extrabold text-foreground">{fees.platformFeePercent}%</span>
+              <span className="text-base font-extrabold text-foreground">
+                {fees.platformFeePercent}%
+              </span>
             </div>
-            <div className="h-8 w-px bg-border" />
+            <div className="hidden sm:block h-8 w-px bg-border" />
             <div>
-              <span className="text-xs text-muted-foreground block font-medium">Payment Gateway</span>
-              <span className="text-base font-extrabold text-foreground">~{fees.gatewayFeePercent}%</span>
+              <span className="text-xs text-muted-foreground block font-medium">
+                Payment Gateway
+              </span>
+              <span className="text-base font-extrabold text-foreground">
+                ~{fees.gatewayFeePercent}%
+              </span>
             </div>
-            <div className="h-8 w-px bg-border" />
+            <div className="hidden sm:block h-8 w-px bg-border" />
             <div>
-              <span className="text-xs text-muted-foreground block font-medium">Creator Earnings</span>
+              <span className="text-xs text-muted-foreground block font-medium">
+                Creator Earnings
+              </span>
               <span className="text-base font-extrabold text-emerald-600">Price − Gateway Fee</span>
             </div>
           </div>
@@ -208,7 +228,7 @@ export function StoreAdminView() {
 
       {/* Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button
             type="button"
             onClick={() => setActiveTab("payouts")}
@@ -258,6 +278,7 @@ export function StoreAdminView() {
         <div className="relative w-full sm:w-64">
           <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
+            aria-label="Search store payouts and orders"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search creator, account, or ID..."
@@ -270,18 +291,21 @@ export function StoreAdminView() {
       {activeTab === "payouts" && (
         <div className="space-y-3">
           {isLoading ? (
-            <div className="py-12 text-center text-sm text-muted-foreground">Loading payout requests...</div>
+            <div className="py-12 text-center text-sm text-muted-foreground">
+              Loading payout requests...
+            </div>
           ) : filteredPayouts.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-border p-12 text-center">
               <ShoppingBag className="mx-auto h-8 w-8 text-muted-foreground/40 mb-2" />
               <p className="text-sm font-semibold text-foreground">No payout requests found</p>
               <p className="text-xs text-muted-foreground mt-1">
-                When creators request a balance withdrawal (min ₹500), it will appear here for review.
+                When creators request a balance withdrawal (min ₹500), it will appear here for
+                review.
               </p>
             </div>
           ) : (
-            <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
-              <table className="w-full text-left text-xs">
+            <div className="overflow-x-auto rounded-2xl border border-border bg-card shadow-xs">
+              <table className="w-full min-w-[780px] text-left text-xs">
                 <thead className="border-b border-border bg-pale/50 font-bold text-muted-foreground">
                   <tr>
                     <th className="px-4 py-3">Creator</th>
@@ -314,18 +338,22 @@ export function StoreAdminView() {
                                 <Building2 className="h-3 w-3" /> Bank
                               </span>
                             )}
-                            <span className="text-[11px] text-muted-foreground">({p.payoutAccountHolder})</span>
+                            <span className="text-[11px] text-muted-foreground">
+                              ({p.payoutAccountHolder})
+                            </span>
                           </div>
                           <div className="flex items-center gap-1 font-mono text-[11px] text-muted-foreground">
                             <span className="truncate max-w-[200px]" title={p.payoutDestination}>
                               {p.payoutDestination}
                             </span>
-                            {p.payoutRawDestination && (
+                            {p.payoutDestination && (
                               <button
                                 type="button"
+                                aria-label="Copy payout destination"
                                 title="Copy account details"
                                 onClick={() => {
-                                  navigator.clipboard.writeText(p.payoutRawDestination);
+                                  if (!p.payoutDestination) return;
+                                  navigator.clipboard.writeText(p.payoutDestination);
                                   toast.success("Copied payout destination to clipboard");
                                 }}
                                 className="p-0.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer transition"
@@ -350,8 +378,8 @@ export function StoreAdminView() {
                             p.status === "paid"
                               ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                               : p.status === "rejected"
-                              ? "bg-rose-50 text-rose-700 border-rose-200"
-                              : "bg-amber-50 text-amber-700 border-amber-200"
+                                ? "bg-rose-50 text-rose-700 border-rose-200"
+                                : "bg-amber-50 text-amber-700 border-amber-200"
                           }
                         >
                           {p.status}
@@ -398,18 +426,21 @@ export function StoreAdminView() {
       {activeTab === "settings" && (
         <div className="space-y-3">
           {isLoading ? (
-            <div className="py-12 text-center text-sm text-muted-foreground">Loading payout settings...</div>
+            <div className="py-12 text-center text-sm text-muted-foreground">
+              Loading payout settings...
+            </div>
           ) : filteredSettings.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-border p-12 text-center">
               <CreditCard className="mx-auto h-8 w-8 text-muted-foreground/40 mb-2" />
               <p className="text-sm font-semibold text-foreground">No payout settings submitted</p>
               <p className="text-xs text-muted-foreground mt-1">
-                When creators submit bank or UPI details for their storefront, they will appear here.
+                When creators submit bank or UPI details for their storefront, they will appear
+                here.
               </p>
             </div>
           ) : (
-            <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
-              <table className="w-full text-left text-xs">
+            <div className="overflow-x-auto rounded-2xl border border-border bg-card shadow-xs">
+              <table className="w-full min-w-[720px] text-left text-xs">
                 <thead className="border-b border-border bg-pale/50 font-bold text-muted-foreground">
                   <tr>
                     <th className="px-4 py-3">Creator</th>
@@ -451,8 +482,8 @@ export function StoreAdminView() {
                             s.status === "approved"
                               ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                               : s.status === "rejected"
-                              ? "bg-rose-50 text-rose-700 border-rose-200"
-                              : "bg-amber-50 text-amber-700 border-amber-200"
+                                ? "bg-rose-50 text-rose-700 border-rose-200"
+                                : "bg-amber-50 text-amber-700 border-amber-200"
                           }
                         >
                           {s.status}
@@ -502,7 +533,9 @@ export function StoreAdminView() {
       {activeTab === "refunds" && (
         <div className="space-y-3">
           {isLoading ? (
-            <div className="py-12 text-center text-sm text-muted-foreground">Loading refunded orders...</div>
+            <div className="py-12 text-center text-sm text-muted-foreground">
+              Loading refunded orders...
+            </div>
           ) : filteredRefunds.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-border p-12 text-center">
               <RotateCcw className="mx-auto h-8 w-8 text-muted-foreground/40 mb-2" />
@@ -512,8 +545,8 @@ export function StoreAdminView() {
               </p>
             </div>
           ) : (
-            <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
-              <table className="w-full text-left text-xs">
+            <div className="overflow-x-auto rounded-2xl border border-border bg-card shadow-xs">
+              <table className="w-full min-w-[680px] text-left text-xs">
                 <thead className="border-b border-border bg-pale/50 font-bold text-muted-foreground">
                   <tr>
                     <th className="px-4 py-3">Order ID</th>
@@ -530,9 +563,7 @@ export function StoreAdminView() {
                       <td className="px-4 py-3.5 font-mono text-muted-foreground">
                         {r.id.slice(0, 8)}...
                       </td>
-                      <td className="px-4 py-3.5 font-bold text-foreground">
-                        {r.productTitle}
-                      </td>
+                      <td className="px-4 py-3.5 font-bold text-foreground">{r.productTitle}</td>
                       <td className="px-4 py-3.5 font-medium text-foreground">
                         @{r.profileUsername}
                       </td>
@@ -567,7 +598,8 @@ export function StoreAdminView() {
                 Orders Stuck in Pending (&gt; 1 hour)
               </h2>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Orders created where payment was either abandoned or failed verification. Never fulfilled.
+                Orders created where payment was either abandoned or failed verification. Never
+                fulfilled.
               </p>
             </div>
             <div className="text-xs font-semibold text-muted-foreground">
@@ -576,7 +608,9 @@ export function StoreAdminView() {
           </div>
 
           {isLoading ? (
-            <div className="py-12 text-center text-sm text-muted-foreground">Loading pending orders...</div>
+            <div className="py-12 text-center text-sm text-muted-foreground">
+              Loading pending orders...
+            </div>
           ) : filteredFailed.length === 0 ? (
             <div className="py-12 text-center">
               <p className="text-sm font-semibold text-foreground">No stuck or unverified orders</p>
@@ -586,7 +620,7 @@ export function StoreAdminView() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full min-w-[780px] text-left text-xs">
                 <thead>
                   <tr className="border-b border-border bg-muted/20 font-bold text-foreground">
                     <th className="px-4 py-3">Order / Gateway ID</th>
@@ -603,7 +637,9 @@ export function StoreAdminView() {
                   {filteredFailed.map((f: any) => (
                     <tr key={f.id} className="hover:bg-muted/10 transition-colors">
                       <td className="px-4 py-3.5">
-                        <div className="font-mono text-ink font-semibold">{f.id.slice(0, 8)}...</div>
+                        <div className="font-mono text-ink font-semibold">
+                          {f.id.slice(0, 8)}...
+                        </div>
                         <div className="text-[10px] text-muted-foreground font-mono">
                           {f.razorpay_order_id || "No gateway ID"}
                         </div>
@@ -614,9 +650,7 @@ export function StoreAdminView() {
                       <td className="px-4 py-3.5 font-semibold text-foreground">
                         {f.productTitle}
                       </td>
-                      <td className="px-4 py-3.5 text-muted-foreground">
-                        @{f.profileUsername}
-                      </td>
+                      <td className="px-4 py-3.5 text-muted-foreground">@{f.profileUsername}</td>
                       <td className="px-4 py-3.5 font-mono text-muted-foreground">
                         {f.maskedBuyerEmail}
                       </td>
@@ -659,12 +693,21 @@ export function StoreAdminView() {
               Please enter an optional note explaining why this is being rejected. This note will be
               visible to the creator.
             </p>
-            <Input
-              value={rejectNote}
-              onChange={(e) => setRejectNote(e.target.value)}
-              placeholder="e.g. IFSC code mismatch or invalid account details"
-              className="text-xs rounded-xl"
-            />
+            <div>
+              <label
+                htmlFor="reject-payout-note"
+                className="text-xs font-semibold text-foreground block mb-1"
+              >
+                Rejection Note (Optional)
+              </label>
+              <Input
+                id="reject-payout-note"
+                value={rejectNote}
+                onChange={(e) => setRejectNote(e.target.value)}
+                placeholder="e.g. IFSC code mismatch or invalid account details"
+                className="text-xs rounded-xl"
+              />
+            </div>
           </div>
           <DialogFooter className="mt-4 gap-2">
             <Button

@@ -9,7 +9,6 @@ import {
   MousePointerClick,
   ExternalLink,
   Award,
-  Globe,
   MapPin,
   Languages,
 } from "lucide-react";
@@ -40,28 +39,38 @@ export function MediaKitView({ data }: { data: MediaKitData }) {
   const ctr = views30 > 0 ? ((clicks30 / views30) * 100).toFixed(1) + "%" : "0.0%";
 
   return (
-    <div className="min-h-screen bg-pale/60 py-10 print:bg-background antialiased">
+    <main
+      id="main-content"
+      tabIndex={-1}
+      className="min-h-screen bg-pale/60 py-8 sm:py-10 print:bg-background antialiased overflow-x-hidden"
+    >
       <div className="mx-auto max-w-2xl space-y-6 px-4">
         {/* Creator Hero Header */}
-        <div className="rounded-3xl border border-border/80 bg-card p-6 md:p-8 shadow-sm">
+        <section
+          aria-label="Creator overview"
+          className="rounded-3xl border border-border/80 bg-card p-5 sm:p-8 shadow-sm"
+        >
           <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5 text-center sm:text-left">
             {profile.avatar_url && !avatarError ? (
               <img
                 src={profile.avatar_url}
-                alt=""
+                alt={name}
                 loading="lazy"
                 decoding="async"
                 onError={() => setAvatarError(true)}
-                className="h-20 w-20 rounded-full object-cover shadow ring-2 ring-primary/20"
+                className="h-20 w-20 shrink-0 rounded-full object-cover shadow ring-2 ring-primary/20"
               />
             ) : (
-              <div className="flex h-20 w-20 items-center justify-center rounded-full bg-lavender text-2xl font-black text-violet-ink shadow">
+              <div
+                aria-hidden="true"
+                className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-lavender text-2xl font-black text-violet-ink shadow"
+              >
                 {name.replace("@", "").charAt(0).toUpperCase()}
               </div>
             )}
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 w-full flex-1">
               <div className="inline-flex items-center gap-1.5 rounded-full bg-lavender/80 px-2.5 py-0.5 text-[11px] font-bold text-violet-ink mb-1.5">
-                <Sparkles className="h-3 w-3 text-primary" />
+                <Sparkles className="h-3 w-3 text-primary" aria-hidden="true" />
                 Verified Creator Media Kit
               </div>
               <h1 className="truncate text-2xl font-extrabold text-violet-ink sm:text-3xl">
@@ -71,35 +80,38 @@ export function MediaKitView({ data }: { data: MediaKitData }) {
                 href={publicUrl(profile.username)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                className="mt-1 inline-flex max-w-full items-center gap-1 text-xs font-semibold text-primary hover:underline break-all"
               >
-                {publicUrl(profile.username)}
-                <ExternalLink className="h-3 w-3" />
+                <span className="truncate">{publicUrl(profile.username)}</span>
+                <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
               </a>
             </div>
           </div>
 
           {profile.bio && (
-            <p className="mt-5 border-t border-border pt-4 text-sm text-muted-foreground leading-relaxed">
+            <p className="mt-5 border-t border-border pt-4 text-sm text-muted-foreground leading-relaxed break-words">
               {profile.bio}
             </p>
           )}
-        </div>
+        </section>
 
         {/* 30-Day Performance Bento Grid */}
-        <div className="rounded-3xl border border-border/80 bg-card p-6 shadow-sm">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-base font-bold text-violet-ink">
+        <section
+          aria-label="Audience engagement"
+          className="rounded-3xl border border-border/80 bg-card p-5 sm:p-6 shadow-sm"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <h2 className="text-base font-bold text-violet-ink">
               Audience Engagement (Last 30 Days)
-            </h3>
+            </h2>
             <span className="text-xs font-semibold text-success bg-success/15 px-2.5 py-0.5 rounded-full">
               Live Verified
             </span>
           </div>
 
-          <div className="grid grid-cols-3 gap-3">
-            <div className="rounded-2xl border border-border bg-pale/40 p-4 text-center">
-              <Eye className="mx-auto h-4 w-4 text-primary mb-1" />
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="min-w-0 rounded-2xl border border-border bg-pale/40 p-4 text-center">
+              <Eye className="mx-auto h-4 w-4 text-primary mb-1" aria-hidden="true" />
               <div className="text-2xl font-black text-violet-ink">
                 {views30.toLocaleString("en-IN")}
               </div>
@@ -108,8 +120,8 @@ export function MediaKitView({ data }: { data: MediaKitData }) {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-border bg-pale/40 p-4 text-center">
-              <MousePointerClick className="mx-auto h-4 w-4 text-primary mb-1" />
+            <div className="min-w-0 rounded-2xl border border-border bg-pale/40 p-4 text-center">
+              <MousePointerClick className="mx-auto h-4 w-4 text-primary mb-1" aria-hidden="true" />
               <div className="text-2xl font-black text-violet-ink">
                 {clicks30.toLocaleString("en-IN")}
               </div>
@@ -118,111 +130,128 @@ export function MediaKitView({ data }: { data: MediaKitData }) {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-border bg-pale/40 p-4 text-center">
-              <Sparkles className="mx-auto h-4 w-4 text-primary mb-1" />
+            <div className="min-w-0 rounded-2xl border border-border bg-pale/40 p-4 text-center">
+              <Sparkles className="mx-auto h-4 w-4 text-primary mb-1" aria-hidden="true" />
               <div className="text-2xl font-black text-violet-ink">{ctr}</div>
               <div className="text-[11px] font-semibold text-muted-foreground mt-0.5">
                 Click-Through Rate
               </div>
             </div>
           </div>
-        </div>
+        </section>
 
         {/* About Creator Meta */}
         {about.length > 0 && (
-          <div className="rounded-3xl border border-border/80 bg-card p-6 shadow-sm">
-            <h3 className="text-base font-bold text-violet-ink mb-3">About the Creator</h3>
-            <div className="grid gap-3 sm:grid-cols-3">
-              {about.map(([k, v, Icon]) => (
+          <section
+            aria-label="About the creator"
+            className="rounded-3xl border border-border/80 bg-card p-5 sm:p-6 shadow-sm"
+          >
+            <h2 className="text-base font-bold text-violet-ink mb-3">About the Creator</h2>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              {about.map(([k, v]) => (
                 <div
                   key={k as string}
-                  className="rounded-2xl border border-border bg-pale/30 p-3.5"
+                  className="min-w-0 rounded-2xl border border-border bg-pale/30 p-3.5"
                 >
                   <div className="text-[11px] font-semibold text-muted-foreground">
                     {k as string}
                   </div>
-                  <div className="mt-1 font-bold text-foreground text-sm">{v as string}</div>
+                  <div className="mt-1 font-bold text-foreground text-sm break-words">
+                    {v as string}
+                  </div>
                 </div>
               ))}
             </div>
-          </div>
+          </section>
         )}
 
         {/* Social Accounts Reach */}
         {socials.length > 0 && (
-          <div className="rounded-3xl border border-border/80 bg-card p-6 shadow-sm">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-base font-bold text-violet-ink">Cross-Platform Reach</h3>
+          <section
+            aria-label="Cross-platform reach"
+            className="rounded-3xl border border-border/80 bg-card p-5 sm:p-6 shadow-sm"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <h2 className="text-base font-bold text-violet-ink">Cross-Platform Reach</h2>
               <span className="text-[11px] font-medium text-muted-foreground">
                 Self-reported by creator
               </span>
             </div>
             <div className="divide-y divide-border">
               {socials.map(([k, v, unit]) => (
-                <div key={k as string} className="flex justify-between items-center py-3">
+                <div key={k as string} className="flex justify-between items-center gap-3 py-3">
                   <span className="text-sm font-medium text-foreground">{k}</span>
-                  <span className="text-sm font-bold text-violet-ink">
+                  <span className="text-sm font-bold text-violet-ink text-right">
                     {v} {unit}
                   </span>
                 </div>
               ))}
             </div>
-          </div>
+          </section>
         )}
 
         {/* Active Featured Links */}
         {links.length > 0 && (
-          <div className="rounded-3xl border border-border/80 bg-card p-6 shadow-sm">
-            <h3 className="text-base font-bold text-violet-ink mb-3">Active Featured Links</h3>
+          <section
+            aria-label="Active featured links"
+            className="rounded-3xl border border-border/80 bg-card p-5 sm:p-6 shadow-sm"
+          >
+            <h2 className="text-base font-bold text-violet-ink mb-3">Active Featured Links</h2>
             <ul className="divide-y divide-border">
               {links.map((l, i) => {
                 const u = safeUrl(l.url);
                 return (
-                  <li key={i} className="py-2.5 flex items-center justify-between">
-                    <span className="text-sm font-medium text-foreground">{l.title}</span>
+                  <li key={i} className="py-2.5 flex items-center justify-between gap-3">
+                    <span className="min-w-0 truncate text-sm font-medium text-foreground">
+                      {l.title}
+                    </span>
                     {u && (
                       <a
                         href={u}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                        className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-primary hover:underline"
                       >
                         Visit Link
-                        <ExternalLink className="h-3 w-3" />
+                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
                       </a>
                     )}
                   </li>
                 );
               })}
             </ul>
-          </div>
+          </section>
         )}
 
         {/* Sponsorship Inquiries */}
         {kit?.contact_email && (
-          <div className="rounded-3xl border-2 border-primary/20 bg-card p-6 shadow-sm">
+          <section
+            aria-label="Brand partnerships and inquiries"
+            className="rounded-3xl border-2 border-primary/20 bg-card p-5 sm:p-6 shadow-sm"
+          >
             <div className="flex items-center gap-2">
-              <Mail className="h-4 w-4 text-primary" />
-              <h3 className="text-base font-bold text-violet-ink">
+              <Mail className="h-4 w-4 text-primary" aria-hidden="true" />
+              <h2 className="text-base font-bold text-violet-ink">
                 Brand Partnerships & Inquiries
-              </h3>
+              </h2>
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
               Interested in sponsoring content or booking a collaboration? Reach out directly:
             </p>
             <a
               href={`mailto:${kit.contact_email}?subject=Partnership%20Inquiry%20via%20QRslice`}
-              className="mt-3 inline-flex items-center gap-2 rounded-2xl bg-primary px-5 py-2.5 text-xs font-bold text-primary-foreground shadow hover:opacity-95"
+              className="mt-3 inline-flex max-w-full items-center gap-2 rounded-2xl bg-primary px-5 py-2.5 text-xs font-bold text-primary-foreground shadow hover:opacity-95 break-all"
             >
-              <Mail className="h-3.5 w-3.5" />
-              Email {kit.contact_email}
+              <Mail className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="break-all">Email {kit.contact_email}</span>
             </a>
-          </div>
+          </section>
         )}
 
         {/* Share & Download Actions */}
-        <div className="grid grid-cols-2 gap-3 pt-2 print:hidden">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 print:hidden">
           <Button
+            type="button"
             variant="outline"
             onClick={async () => {
               try {
@@ -234,18 +263,19 @@ export function MediaKitView({ data }: { data: MediaKitData }) {
             }}
             className="rounded-2xl py-6 font-semibold"
           >
-            <Share2 className="mr-2 h-4 w-4" />
+            <Share2 className="mr-2 h-4 w-4" aria-hidden="true" />
             Share Media Kit
           </Button>
           <Button
+            type="button"
             onClick={() => window.print()}
             className="rounded-2xl py-6 font-semibold shadow-md shadow-primary/20"
           >
-            <Download className="mr-2 h-4 w-4" />
+            <Download className="mr-2 h-4 w-4" aria-hidden="true" />
             Download PDF
           </Button>
         </div>
       </div>
-    </div>
+    </main>
   );
 }

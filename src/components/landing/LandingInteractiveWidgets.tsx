@@ -32,7 +32,7 @@ import { renderCompositeQrSvg } from "@/lib/qr-engine";
  */
 export function LiveMiniQrDemo() {
   const [targetUrl, setTargetUrl] = useState("https://qrslice.com/creator");
-  const [darkColor, setDarkColor] = useState("#7C3AED");
+  const [darkColor, setDarkColor] = useState("#5738F5");
   const [frameStyle, setFrameStyle] = useState<"banner-top" | "banner-bottom" | "card" | "none">(
     "banner-bottom",
   );
@@ -78,17 +78,17 @@ export function LiveMiniQrDemo() {
   };
 
   const COLOR_PRESETS = [
-    { label: "Violet", hex: "#7C3AED" },
-    { label: "Midnight", hex: "#0F172A" },
-    { label: "Emerald", hex: "#059669" },
-    { label: "Crimson", hex: "#E11D48" },
-    { label: "Amber", hex: "#D97706" },
+    { label: "Purple", hex: "#5738F5" },
+    { label: "Indigo", hex: "#17142B" },
+    { label: "Emerald", hex: "#047857" },
+    { label: "Crimson", hex: "#BE123C" },
+    { label: "Amber", hex: "#B45309" },
   ];
 
   return (
-    <div className="grid gap-8 lg:grid-cols-12 items-center rounded-3xl border border-border bg-card p-6 sm:p-10 shadow-xl">
+    <div className="grid gap-8 lg:grid-cols-12 items-center rounded-3xl border border-border bg-card p-5 sm:p-10 shadow-xl">
       {/* Controls (7 cols) */}
-      <div className="lg:col-span-7 space-y-6">
+      <div className="lg:col-span-7 min-w-0 space-y-6">
         <div>
           <div className="inline-flex items-center gap-2 rounded-full bg-lavender/80 px-3.5 py-1 text-xs font-bold text-violet-ink mb-3">
             <Sparkles className="h-3.5 w-3.5 text-primary" />
@@ -105,11 +105,15 @@ export function LiveMiniQrDemo() {
 
         {/* Input Bar */}
         <div className="space-y-2">
-          <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+          <label
+            htmlFor="demo-qr-target"
+            className="block text-xs font-bold uppercase tracking-wider text-muted-foreground"
+          >
             Destination URL or Creator Handle
           </label>
           <div className="relative">
             <Input
+              id="demo-qr-target"
               type="text"
               value={targetUrl}
               onChange={(e) => setTargetUrl(e.target.value)}
@@ -122,14 +126,16 @@ export function LiveMiniQrDemo() {
 
         {/* Color Presets */}
         <div className="space-y-2">
-          <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+          <span className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">
             Brand Accent Color
-          </label>
+          </span>
           <div className="flex flex-wrap items-center gap-2">
             {COLOR_PRESETS.map((p) => (
               <button
                 key={p.hex}
                 type="button"
+                aria-label={`Set QR color to ${p.label}`}
+                aria-pressed={darkColor === p.hex}
                 onClick={() => setDarkColor(p.hex)}
                 className={`flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-bold transition-all ${
                   darkColor === p.hex
@@ -150,9 +156,9 @@ export function LiveMiniQrDemo() {
 
         {/* Frame Style Templates */}
         <div className="space-y-2">
-          <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+          <span className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">
             Frame Banner Style
-          </label>
+          </span>
           <div className="flex flex-wrap gap-2">
             {[
               { id: "banner-bottom", label: "Bottom Banner" },
@@ -163,6 +169,7 @@ export function LiveMiniQrDemo() {
               <button
                 key={f.id}
                 type="button"
+                aria-pressed={frameStyle === f.id}
                 onClick={() => setFrameStyle(f.id as any)}
                 className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all ${
                   frameStyle === f.id
@@ -178,10 +185,14 @@ export function LiveMiniQrDemo() {
 
         {frameStyle !== "none" && (
           <div className="space-y-1.5">
-            <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+            <label
+              htmlFor="demo-frame-callout"
+              className="block text-xs font-bold uppercase tracking-wider text-muted-foreground"
+            >
               Frame Callout Text
             </label>
             <Input
+              id="demo-frame-callout"
               type="text"
               value={frameLabel}
               onChange={(e) => setFrameLabel(e.target.value.toUpperCase().slice(0, 24))}
@@ -193,6 +204,7 @@ export function LiveMiniQrDemo() {
 
         <div className="flex flex-wrap items-center gap-3 pt-2">
           <Button
+            type="button"
             onClick={handleDownloadSvg}
             className="rounded-xl px-5 py-5 font-bold shadow-md shadow-primary/20"
           >
@@ -209,12 +221,12 @@ export function LiveMiniQrDemo() {
       </div>
 
       {/* Live Preview Box (5 cols) */}
-      <div className="lg:col-span-5 flex flex-col items-center justify-center p-6 bg-gradient-to-br from-pale/60 via-background to-lavender/40 rounded-2xl border border-border/80">
+      <div className="lg:col-span-5 min-w-0 flex flex-col items-center justify-center p-5 sm:p-6 bg-gradient-to-br from-pale/60 via-background to-lavender/40 rounded-2xl border border-border/80">
         <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest mb-4">
           Live Rendered Vector Output
         </span>
         <div
-          className="w-56 h-56 sm:w-64 sm:h-64 rounded-2xl bg-white p-3 shadow-2xl flex items-center justify-center border border-slate-100 overflow-hidden"
+          className="w-full max-w-[14rem] sm:max-w-[16rem] aspect-square rounded-2xl bg-white p-3 shadow-2xl flex items-center justify-center border border-slate-100 overflow-hidden"
           dangerouslySetInnerHTML={{ __html: svgOutput }}
         />
         <div className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
@@ -230,130 +242,168 @@ export function LiveMiniQrDemo() {
  * 2. Live Creator Revenue & 0% Fee Savings Calculator
  */
 export function LiveEarningsSimulator() {
-  const [audience, setAudience] = useState<number>(35000);
-  const [conversionRate, setConversionRate] = useState<number>(2.5);
-  const [avgOrderVal, setAvgOrderVal] = useState<number>(499);
+  const [supporters, setSupporters] = useState<number>(500);
+  const [avgOrderVal, setAvgOrderVal] = useState<number>(99);
+  const [comparisonFeePct, setComparisonFeePct] = useState<number>(10);
 
-  // Math
-  const monthlyBuyers = Math.round(audience * (conversionRate / 100));
-  const monthlyRevenue = monthlyBuyers * avgOrderVal;
+  // Math (realistic defaults: 500 supporters × ₹99 = ₹49,500/mo)
+  const monthlyRevenue = supporters * avgOrderVal;
   const annualRevenue = monthlyRevenue * 12;
-
-  // Traditional platforms take 9% to 12% (Gumroad 10%, Patreon 8-12%, Linktree commerce fee)
-  const competitorFee = Math.round(annualRevenue * 0.1);
-  const qrsliceFee = 0; // 0% platform commission
-  const annualSavings = competitorFee;
+  const annualSavings = Math.round(annualRevenue * (comparisonFeePct / 100));
 
   return (
-    <div className="rounded-3xl border border-border bg-card p-6 sm:p-10 shadow-xl max-w-5xl mx-auto">
-      <div className="text-center max-w-2xl mx-auto mb-10">
-        <div className="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3.5 py-1 text-xs font-bold text-emerald-700 mb-3 border border-emerald-200">
-          <Percent className="h-3.5 w-3.5 text-emerald-600" />
-          0% Platform Commission • 100% Creator Retained
+    <div className="rounded-3xl border border-border bg-card p-6 sm:p-10 shadow-sm max-w-5xl mx-auto">
+      <div className="text-center max-w-2xl mx-auto mb-8">
+        <div className="inline-flex items-center gap-2 rounded-full bg-lavender px-3.5 py-1 text-xs font-bold text-violet-ink mb-3">
+          <Percent className="h-3.5 w-3.5 text-primary" />
+          Earnings Estimator
         </div>
-        <h3 className="text-2xl font-extrabold text-violet-ink sm:text-3xl">
-          See how much you save with QRslice
+        <h3 className="text-2xl font-extrabold text-[#17142B] sm:text-3xl">
+          Estimate your creator earnings
         </h3>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Traditional platforms charge 9% to 12% on your digital product sales and fan tips. QRslice
-          charges zero.
+        <p className="mt-2 text-base text-muted-foreground">
+          Adjust monthly supporters and average price to compare keeping your revenue vs paying a
+          percentage platform fee.
         </p>
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-12 items-center">
-        {/* Sliders (7 cols) */}
-        <div className="lg:col-span-7 space-y-6">
+      <div className="grid gap-8 lg:grid-cols-12 items-stretch">
+        {/* Controls (7 cols) */}
+        <div className="lg:col-span-7 min-w-0 flex flex-col justify-between gap-6">
           <div className="space-y-3">
-            <div className="flex justify-between items-center text-sm">
-              <span className="font-bold text-foreground">Total Audience / Followers</span>
-              <span className="font-extrabold text-primary">{audience.toLocaleString("en-IN")}</span>
+            <div className="flex justify-between items-center gap-3 text-sm">
+              <label htmlFor="calc-supporters" className="font-bold text-foreground">
+                Monthly Paying Supporters
+              </label>
+              <Input
+                id="calc-supporters"
+                type="number"
+                min={10}
+                max={10000}
+                value={supporters}
+                onChange={(e) => {
+                  const n = Math.max(0, Math.min(10000, Number(e.target.value) || 0));
+                  setSupporters(n);
+                }}
+                className="w-28 text-right font-bold tabular-nums"
+              />
             </div>
             <Slider
-              value={[audience]}
-              min={5000}
-              max={250000}
-              step={5000}
-              onValueChange={(val) => setAudience(val[0] ?? 35000)}
+              aria-label="Monthly Paying Supporters"
+              value={[Math.min(5000, supporters)]}
+              min={10}
+              max={5000}
+              step={10}
+              onValueChange={(val) => setSupporters(val[0] ?? 500)}
             />
-            <div className="flex justify-between text-[11px] text-muted-foreground">
-              <span>5,000</span>
-              <span>100,000</span>
-              <span>250,000+</span>
+            <div className="flex justify-between text-xs text-muted-foreground">
+              <span>10</span>
+              <span>500</span>
+              <span>5,000+</span>
             </div>
           </div>
 
           <div className="space-y-3">
-            <div className="flex justify-between items-center text-sm">
-              <span className="font-bold text-foreground">Monthly Fan Conversion Rate</span>
-              <span className="font-extrabold text-primary">{conversionRate.toFixed(1)}%</span>
+            <div className="flex justify-between items-center gap-3 text-sm">
+              <label htmlFor="calc-price" className="font-bold text-foreground">
+                Average Price or Tip (₹)
+              </label>
+              <Input
+                id="calc-price"
+                type="number"
+                min={10}
+                max={50000}
+                value={avgOrderVal}
+                onChange={(e) => {
+                  const n = Math.max(0, Math.min(50000, Number(e.target.value) || 0));
+                  setAvgOrderVal(n);
+                }}
+                className="w-28 text-right font-bold tabular-nums"
+              />
             </div>
             <Slider
-              value={[conversionRate]}
-              min={0.5}
-              max={10}
-              step={0.5}
-              onValueChange={(val) => setConversionRate(val[0] ?? 2.5)}
+              aria-label="Average Price or Tip in INR"
+              value={[Math.min(2000, avgOrderVal)]}
+              min={10}
+              max={2000}
+              step={10}
+              onValueChange={(val) => setAvgOrderVal(val[0] ?? 99)}
             />
-            <div className="flex justify-between text-[11px] text-muted-foreground">
-              <span>0.5% (Casual)</span>
-              <span>2.5% (Average)</span>
-              <span>10% (High Engagement)</span>
-            </div>
-          </div>
-
-          <div className="space-y-3">
-            <div className="flex justify-between items-center text-sm">
-              <span className="font-bold text-foreground">Average Digital Item / Tip Price</span>
-              <span className="font-extrabold text-primary">₹{avgOrderVal}</span>
-            </div>
-            <Slider
-              value={[avgOrderVal]}
-              min={99}
-              max={2999}
-              step={50}
-              onValueChange={(val) => setAvgOrderVal(val[0] ?? 499)}
-            />
-            <div className="flex justify-between text-[11px] text-muted-foreground">
+            <div className="flex justify-between text-xs text-muted-foreground">
+              <span>₹10</span>
               <span>₹99</span>
-              <span>₹499 (Standard Preset)</span>
-              <span>₹2,999+ (Masterclass)</span>
+              <span>₹2,000+</span>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <div className="flex justify-between items-center gap-3 text-sm">
+              <label htmlFor="calc-fee" className="font-bold text-foreground">
+                Example Platform Fee Compared (%)
+              </label>
+              <Input
+                id="calc-fee"
+                type="number"
+                min={1}
+                max={30}
+                value={comparisonFeePct}
+                onChange={(e) => {
+                  const n = Math.max(1, Math.min(30, Number(e.target.value) || 10));
+                  setComparisonFeePct(n);
+                }}
+                className="w-28 text-right font-bold tabular-nums"
+              />
+            </div>
+            <Slider
+              aria-label="Example platform fee percentage compared"
+              value={[comparisonFeePct]}
+              min={1}
+              max={30}
+              step={1}
+              onValueChange={(val) => setComparisonFeePct(val[0] ?? 10)}
+            />
+            <div className="flex justify-between text-xs text-muted-foreground">
+              <span>1%</span>
+              <span>10%</span>
+              <span>30%</span>
             </div>
           </div>
         </div>
 
-        {/* Output Cards (5 cols) */}
-        <div className="lg:col-span-5 rounded-2xl bg-gradient-to-b from-[#0F172A] to-[#1E293B] p-6 text-white shadow-xl flex flex-col justify-between">
+        {/* Output Card (5 cols) — stretched to align with left column */}
+        <div className="lg:col-span-5 min-w-0 h-full rounded-2xl bg-[#17142B] p-6 sm:p-7 text-white shadow-sm flex flex-col justify-between gap-6">
           <div>
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">
-              Estimated Monthly Earnings
+            <span className="text-xs font-bold text-purple-200 uppercase tracking-wider">
+              Estimated Monthly Total
             </span>
-            <div className="mt-2 text-3xl sm:text-4xl font-extrabold text-emerald-400">
+            <div className="mt-2 text-3xl sm:text-4xl font-extrabold text-emerald-300 tabular-nums">
               ₹{monthlyRevenue.toLocaleString("en-IN")}
-              <span className="text-xs text-slate-400 font-normal"> /mo</span>
+              <span className="text-sm text-purple-200 font-normal"> /mo</span>
             </div>
-            <p className="mt-1 text-xs text-slate-300">
-              {monthlyBuyers.toLocaleString("en-IN")} paying supporters each month
+            <p className="mt-1.5 text-sm text-purple-100">
+              {supporters.toLocaleString("en-IN")} paying supporters × ₹
+              {avgOrderVal.toLocaleString("en-IN")}
             </p>
           </div>
 
-          <div className="my-6 border-t border-slate-700/80 pt-6">
-            <span className="text-[11px] font-bold text-amber-400 uppercase tracking-widest">
-              Your Annual Platform Savings
+          <div className="border-t border-white/15 pt-5">
+            <span className="text-xs font-bold text-amber-300 uppercase tracking-wider">
+              Annual Fee Difference ({comparisonFeePct}%)
             </span>
-            <div className="mt-1 text-2xl font-extrabold text-white">
+            <div className="mt-1 text-2xl font-extrabold text-white tabular-nums">
               +₹{annualSavings.toLocaleString("en-IN")}
             </div>
-            <p className="mt-1 text-xs text-slate-400 leading-relaxed">
-              Money kept in your bank account instead of paying 10% platform cuts on competitors.
+            <p className="mt-1.5 text-xs text-purple-200 leading-relaxed">
+              Estimate only. Does not include payment gateway charges (~2%) where applicable.
             </p>
           </div>
 
           <Button
             asChild
-            className="w-full rounded-xl py-5 font-bold bg-primary hover:bg-primary-deep text-white shadow-lg"
+            className="w-full rounded-xl py-5 font-bold bg-primary hover:bg-primary-deep text-white"
           >
             <Link to="/sign-up">
-              Start Free with 0% Fee
+              Create Free Account
               <ArrowRight className="ml-2 h-4 w-4" />
             </Link>
           </Button>
@@ -429,9 +479,11 @@ export function PlatformComparisonMatrix() {
           {MATRIX.map((row, idx) => (
             <tr key={idx} className="hover:bg-pale/30 transition-colors">
               <td className="py-3.5 px-6 font-bold text-foreground">{row.feature}</td>
-              <td className="py-3.5 px-6 font-extrabold text-primary bg-lavender/20 flex items-center gap-1.5">
-                <Check className="h-4 w-4 text-emerald-600 flex-none stroke-[2.5]" />
-                <span>{row.qrslice}</span>
+              <td className="py-3.5 px-6 font-extrabold text-primary bg-lavender/20">
+                <div className="flex items-center gap-1.5">
+                  <Check className="h-4 w-4 text-emerald-600 flex-none stroke-[2.5]" />
+                  <span>{row.qrslice}</span>
+                </div>
               </td>
               <td className="py-3.5 px-6 text-muted-foreground font-medium">{row.linktree}</td>
               <td className="py-3.5 px-6 text-muted-foreground font-medium">{row.beacons}</td>

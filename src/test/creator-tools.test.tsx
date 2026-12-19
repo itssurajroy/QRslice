@@ -232,7 +232,7 @@ describe("Free Creator Tools Suite", () => {
 
     it("copies bio text to clipboard when copy button clicked", async () => {
       render(<BioGeneratorTool />);
-      const copyBtns = screen.getAllByRole("button", { name: /^Copy$/i });
+      const copyBtns = screen.getAllByRole("button", { name: /^Copy .* bio$/i });
       fireEvent.click(copyBtns[0]!);
 
       expect(navigator.clipboard.writeText).toHaveBeenCalled();
@@ -272,16 +272,18 @@ describe("Free Creator Tools Suite", () => {
       // Item 1: 1 * 65000 = 65,000
       // Item 2: 2 * 20000 = 40,000
       // Item 3: 1 * 15000 = 15,000
-      // Total Subtotal = 120,000 (localized)
-      expect(screen.getByText(`₹${(120000).toLocaleString()}`)).toBeInTheDocument();
+      // Total Subtotal = 120,000 (en-IN localized)
+      expect(screen.getByText(`₹${(120000).toLocaleString("en-IN")}`)).toBeInTheDocument();
     });
 
     it("computes tax amount and grand total with 18% GST", () => {
       render(<InvoiceGeneratorTool />);
       // 120,000 * 18% = 21,600 tax
-      // Grand Total = 141,600 (localized)
-      expect(screen.getByText(`+₹${(21600).toLocaleString()}`)).toBeInTheDocument();
-      expect(screen.getAllByText(`₹${(141600).toLocaleString()}`).length).toBeGreaterThanOrEqual(1);
+      // Grand Total = 141,600 (en-IN localized)
+      expect(screen.getByText(`+₹${(21600).toLocaleString("en-IN")}`)).toBeInTheDocument();
+      expect(
+        screen.getAllByText(`₹${(141600).toLocaleString("en-IN")}`).length,
+      ).toBeGreaterThanOrEqual(1);
     });
 
     it("computes balance due after deposit amount paid", () => {
@@ -289,8 +291,8 @@ describe("Free Creator Tools Suite", () => {
       const amountPaidInput = screen.getByLabelText(/Amount Paid/i);
       fireEvent.change(amountPaidInput, { target: { value: "41600" } });
 
-      // Balance Due = 141,600 - 41,600 = 100,000 (localized)
-      expect(screen.getByText(`₹${(100000).toLocaleString()}`)).toBeInTheDocument();
+      // Balance Due = 141,600 - 41,600 = 100,000 (en-IN localized)
+      expect(screen.getByText(`₹${(100000).toLocaleString("en-IN")}`)).toBeInTheDocument();
     });
 
     it("adds a line item when clicking Add Deliverable", () => {

@@ -30,7 +30,7 @@ import { Button } from "@/components/ui/button";
 import { PublicPageView } from "@/components/profile/PublicPageView";
 import { DashboardContext, blocksQuery, productsQuery } from "@/lib/dashboard";
 import type { Profile } from "@/lib/types";
-import { PUBLIC_HOST } from "@/lib/validation";
+import { PUBLIC_HOST, publicUrl } from "@/lib/validation";
 import { isPaid } from "@/lib/plans";
 import { checkAccess } from "@/lib/admin";
 import { ProBadge } from "./ProBadge";
@@ -205,7 +205,11 @@ export function DashboardShell({ profile, children }: { profile: Profile; childr
               </Link>
             ))}
             {(access.data?.moderator || access.data?.admin) && (
-              <Button variant="ghost" className="justify-start mt-2 text-amber-900 bg-amber-50/80 hover:bg-amber-100/80 border border-amber-200/60" asChild>
+              <Button
+                variant="ghost"
+                className="justify-start mt-2 text-amber-900 bg-amber-50/80 hover:bg-amber-100/80 border border-amber-200/60"
+                asChild
+              >
                 <Link to="/moderator">
                   <ShieldAlert className="h-4 w-4 text-amber-600" />
                   Moderator Console
@@ -224,6 +228,7 @@ export function DashboardShell({ profile, children }: { profile: Profile; childr
 
           <div className="mt-auto border-t border-border pt-4">
             <button
+              type="button"
               onClick={signOut}
               className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-pale hover:text-destructive transition-colors"
             >
@@ -234,57 +239,65 @@ export function DashboardShell({ profile, children }: { profile: Profile; childr
         </aside>
 
         {/* Main Content Area */}
-        <div className="lg:pl-64">
+        <div className="lg:pl-64 min-w-0">
           {/* Header */}
           <header className="sticky top-0 z-30 border-b border-border bg-card/90 backdrop-blur-md">
             {/* Mobile Top Bar */}
             <div className="flex items-center justify-between gap-3 px-4 py-3 lg:hidden">
               <Logo />
-              <button onClick={signOut} aria-label="Sign out" className="text-muted-foreground">
+              <button
+                type="button"
+                onClick={signOut}
+                aria-label="Sign out"
+                className="text-muted-foreground"
+              >
                 <LogOut className="h-5 w-5" />
               </button>
             </div>
 
             {/* Mobile Nav Scroller */}
-            <div className="flex gap-1 overflow-x-auto px-3 pb-2.5 lg:hidden">
+            <nav
+              aria-label="Mobile Dashboard Navigation"
+              className="flex gap-1.5 overflow-x-auto px-3 pb-2.5 lg:hidden no-scrollbar"
+            >
               {NAV.map(({ to, label }) => (
                 <Link
                   key={to}
                   to={to}
                   activeOptions={{ exact: true }}
-                  className="whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium text-muted-foreground"
-                  activeProps={{ className: "bg-lavender text-violet-ink font-bold" }}
+                  className="min-h-[36px] flex items-center whitespace-nowrap rounded-xl px-3.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-pale hover:text-ink"
+                  activeProps={{ className: "bg-lavender text-violet-ink font-bold shadow-xs" }}
                 >
                   {label}
                   {!isPaid(profile.plan) &&
                     (to === "/dashboard/store" ||
                       to === "/dashboard/media-kit" ||
                       to === "/dashboard/leads") && (
-                      <span className="ml-1 text-[10px] text-primary">Pro</span>
+                      <span className="ml-1 text-[10px] text-primary font-bold">Pro</span>
                     )}
                 </Link>
               ))}
-            </div>
+            </nav>
 
             {/* Desktop Top Toolbar */}
             <div className="flex flex-wrap items-center gap-3 border-t border-border px-4 py-3 lg:border-0 lg:px-8 lg:py-3.5">
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              <div className="flex min-w-0 max-w-full items-center gap-2">
+                <span className="shrink-0 text-xs font-bold uppercase tracking-wider text-muted-foreground">
                   Your Link:
                 </span>
-                <span className="min-w-0 max-w-xs truncate rounded-xl border border-border bg-pale px-3 py-1 text-xs font-bold text-violet-ink">
+                <span className="min-w-0 flex-1 max-w-xs truncate rounded-xl border border-border bg-pale px-3 py-1 text-xs font-bold text-violet-ink">
                   {link}
                 </span>
               </div>
 
-              <div className="ml-auto flex items-center gap-2">
+              <div className="ml-auto flex flex-wrap items-center gap-2">
                 <Button
                   size="sm"
                   variant="outline"
                   className="rounded-xl text-xs font-semibold"
                   onClick={async () => {
                     try {
-                      await navigator.clipboard.writeText(`https://${link}`);
+                      await navigator.clipboard.writeText(publicUrl(profile.username));
                       toast.success("Profile link copied to clipboard!");
                     } catch {
                       toast.error("Couldn't copy. Please try again.");
@@ -305,7 +318,7 @@ export function DashboardShell({ profile, children }: { profile: Profile; childr
 
             {/* Sub-toolbar: Multi-profile selector & plan badge */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-2.5 lg:px-8">
-              <div className="flex items-center gap-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <span className="text-xs font-semibold text-muted-foreground">Active Profile:</span>
                 <Select
                   value={profile.id}
@@ -316,7 +329,7 @@ export function DashboardShell({ profile, children }: { profile: Profile; childr
                   }}
                 >
                   <SelectTrigger
-                    className="w-44 rounded-xl h-8 text-xs font-medium"
+                    className="w-36 sm:w-44 max-w-full rounded-xl h-8 text-xs font-medium"
                     aria-label="Select profile"
                   >
                     <SelectValue />
@@ -367,7 +380,7 @@ export function DashboardShell({ profile, children }: { profile: Profile; childr
               </div>
 
               {!isPaid(profile.plan) && (
-                <div className="flex items-center gap-2">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <span className="text-xs text-muted-foreground">
                     Unlock 0% Fee Store & Media Kit:
                   </span>
@@ -387,7 +400,7 @@ export function DashboardShell({ profile, children }: { profile: Profile; childr
           {/* Split Screen Creator Studio Layout */}
           <div className="mx-auto flex max-w-[1240px] gap-8 px-4 py-6 md:py-8 lg:px-8">
             {/* Left Hand Editor Content */}
-            <main className="min-w-0 flex-1">
+            <main id="main-content" tabIndex={-1} className="min-w-0 flex-1">
               {/* Mobile Preview Toggle */}
               {withPreview && (
                 <div className="mb-4 xl:hidden">
@@ -403,7 +416,7 @@ export function DashboardShell({ profile, children }: { profile: Profile; childr
                   {showPreview && <div className="mt-4">{preview}</div>}
                 </div>
               )}
-              <div key={`${profile.id}-${path}`}>
+              <div key={`${profile.id}-${path}`} className="min-w-0">
                 {isNavigating ? (
                   <div className="space-y-4 p-4 animate-pulse">
                     <div className="h-9 w-48 rounded-xl bg-muted" />

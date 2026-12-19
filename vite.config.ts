@@ -11,7 +11,9 @@ function razorpayDevApiPlugin(): Plugin {
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
         try {
-          const { handleNodeApiRequest } = await import("./src/lib/razorpay.server");
+          const { handleNodeApiRequest } = await server.ssrLoadModule(
+            "/src/lib/razorpay.server.ts",
+          );
           const handled = await handleNodeApiRequest(req, res);
           if (!handled) next();
         } catch {

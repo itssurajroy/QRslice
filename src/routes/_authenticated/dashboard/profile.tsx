@@ -21,7 +21,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { AvailabilityText, useUsernameAvailability } from "@/components/dashboard/ClaimUsername";
+import { AvailabilityText } from "@/components/dashboard/ClaimUsername";
+import { useUsernameAvailability } from "@/components/dashboard/useUsernameAvailability";
 import { THEMES, isPaid } from "@/lib/plans";
 import { CheckoutModal } from "@/components/dashboard/CheckoutModal";
 import { isSafeUrl, isValidUpiId, PUBLIC_HOST } from "@/lib/validation";
@@ -155,6 +156,12 @@ function ProfileEditor() {
 
   return (
     <div className="space-y-5">
+      <div>
+        <h1 className="text-2xl font-black text-foreground">Profile Editor</h1>
+        <p className="text-xs text-muted-foreground mt-0.5">
+          Customize your public handle, bio, theme, payments, and SEO sharing preview.
+        </p>
+      </div>
       <UsernameCard profile={profile} />
       <Card
         title="Edit profile"
@@ -272,7 +279,7 @@ function ProfileEditor() {
         </div>
         <div className="mt-4">
           <Field label="Custom background colour" htmlFor="bg" error={errors.background}>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Input
                 id="bg"
                 placeholder="#F6F3FF"
@@ -452,8 +459,13 @@ function SeoCard({ profile }: { profile: Profile }) {
       }
     >
       <div className="space-y-4">
-        <Field label="Page Title (Meta Title)" help={`${title.length}/60 characters`}>
+        <Field
+          label="Page Title (Meta Title)"
+          htmlFor="seo-title"
+          help={`${title.length}/60 characters`}
+        >
           <Input
+            id="seo-title"
             maxLength={60}
             placeholder={`${profile.display_name || profile.username} | QRslice`}
             value={title}
@@ -462,8 +474,13 @@ function SeoCard({ profile }: { profile: Profile }) {
           />
         </Field>
 
-        <Field label="Description (Meta Description)" help={`${desc.length}/160 characters`}>
+        <Field
+          label="Description (Meta Description)"
+          htmlFor="seo-desc"
+          help={`${desc.length}/160 characters`}
+        >
           <Textarea
+            id="seo-desc"
             maxLength={160}
             placeholder={
               profile.bio || "All my official links, social media, and projects in one place."
@@ -477,6 +494,7 @@ function SeoCard({ profile }: { profile: Profile }) {
 
         <Field
           label="Social Share Image (OG Image)"
+          htmlFor="seo-og-image"
           help="1200x630px recommended (1.91:1 ratio). JPG, PNG or WEBP. Max 2 MB."
         >
           <div className="space-y-3">
@@ -501,6 +519,7 @@ function SeoCard({ profile }: { profile: Profile }) {
               </div>
             )}
             <input
+              id="seo-og-image"
               type="file"
               accept="image/jpeg,image/png,image/webp"
               disabled={uploading}
@@ -629,6 +648,7 @@ function UsernameCard({ profile }: { profile: Profile }) {
           <div className="flex items-center rounded-xl border border-input focus-within:ring-2 focus-within:ring-ring">
             <span className="pl-3 text-muted-foreground">{PUBLIC_HOST}/</span>
             <input
+              aria-label="Username"
               value={value}
               maxLength={30}
               onChange={(e) => setValue(e.target.value.toLowerCase().replace(/\s/g, ""))}

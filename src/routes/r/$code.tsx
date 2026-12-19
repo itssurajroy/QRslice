@@ -1,21 +1,15 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { resolveDynamicQr } from "@/lib/qr.functions";
+import { isSafeUrl } from "@/lib/validation";
 import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
-import {
-  QrCode,
-  AlertTriangle,
-  ArrowRight,
-  ShieldAlert,
-  Sparkles,
-  ExternalLink,
-} from "lucide-react";
+import { QrCode, AlertTriangle, ArrowRight, ShieldAlert, Sparkles } from "lucide-react";
 
 export const Route = createFileRoute("/r/$code")({
   loader: async ({ params }) => {
     const code = params.code;
     const res = await resolveDynamicQr({ data: { code } });
-    if (res?.found && res.isActive && res.destinationUrl) {
+    if (res?.found && res.isActive && res.destinationUrl && isSafeUrl(res.destinationUrl)) {
       throw redirect({
         href: res.destinationUrl.trim(),
         statusCode: 302,
@@ -48,9 +42,11 @@ function QrUnavailablePage() {
 export function QrFallbackView({
   qr,
   code,
+  routePrefix = "r",
 }: {
   qr?: { found: boolean; isActive: boolean; destinationUrl?: string | null } | null;
   code: string;
+  routePrefix?: "r" | "s";
 }) {
   const isPaused = qr?.found && !qr.isActive;
 
@@ -67,19 +63,28 @@ export function QrFallbackView({
       </header>
 
       {/* Main Content */}
-      <main className="flex flex-1 items-center justify-center p-6">
-        <div className="w-full max-w-lg rounded-3xl border border-border bg-card p-8 text-center shadow-xl shadow-primary/5 sm:p-10">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="flex flex-1 items-center justify-center p-4 sm:p-6"
+      >
+        <div className="w-full max-w-lg rounded-3xl border border-border bg-card p-6 text-center shadow-xl shadow-primary/5 sm:p-10">
           <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-3xl bg-lavender/60 text-primary ring-8 ring-lavender/30">
             {isPaused ? (
-              <ShieldAlert className="h-10 w-10 text-amber-600 dark:text-amber-400" />
+              <ShieldAlert
+                className="h-10 w-10 text-amber-600 dark:text-amber-400"
+                aria-hidden="true"
+              />
             ) : (
-              <AlertTriangle className="h-10 w-10 text-destructive" />
+              <AlertTriangle className="h-10 w-10 text-destructive" aria-hidden="true" />
             )}
           </div>
 
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-xs font-mono font-medium text-muted-foreground mb-4">
-            <QrCode className="h-3.5 w-3.5" />
-            qrslice.com/r/{code}
+          <div className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-xs font-mono font-medium text-muted-foreground mb-4 break-all">
+            <QrCode className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>
+              qrslice.com/{routePrefix}/{code}
+            </span>
           </div>
 
           <h1 className="text-2xl font-black text-violet-ink sm:text-3xl">

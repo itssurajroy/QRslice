@@ -5,10 +5,24 @@ import { AuthShell, Field, PasswordInput, GoogleOAuthButton } from "@/components
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
-import { useServerFn } from "@tanstack/react-start";
 import { checkAccess } from "@/lib/admin";
 import { isValidEmail } from "@/lib/validation";
-import { AlertCircle, Loader2, Mail, Lock, ShieldCheck, Sparkles } from "lucide-react";
+import { AlertCircle, Loader2, Mail, Lock, ShieldCheck } from "lucide-react";
+
+function getSafeRedirectPath(raw: unknown): string {
+  if (typeof raw !== "string") return "/dashboard";
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.startsWith("/\\")) {
+    return "/dashboard";
+  }
+  try {
+    const parsed = new URL(trimmed, "https://qrslice.local");
+    if (parsed.origin !== "https://qrslice.local") return "/dashboard";
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return "/dashboard";
+  }
+}
 import { MfaChallengeDialog } from "@/components/auth/MfaManager";
 
 export const Route = createFileRoute("/sign-in")({
@@ -58,6 +72,12 @@ export function SignIn() {
     }
   }, []);
 
+  const redirectTarget = getSafeRedirectPath(
+    typeof window !== "undefined"
+      ? new URLSearchParams(window.location.search).get("redirect")
+      : null,
+  );
+
   const handleGoogleSignIn = async () => {
     try {
       setOauthBusy(true);
@@ -65,7 +85,7 @@ export function SignIn() {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${window.location.origin}/dashboard`,
+          redirectTo: `${window.location.origin}${redirectTarget}`,
         },
       });
       if (error) {
@@ -76,11 +96,6 @@ export function SignIn() {
     } finally {
       setOauthBusy(false);
     }
-  };
-
-  const handleQuickFillTest = () => {
-    setEmail("surajrai1204@gmail.com");
-    setError(null);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -145,7 +160,7 @@ export function SignIn() {
         setError("Your account is suspended. Please contact safety@qrslice.com.");
         return;
       }
-      await nav({ to: "/dashboard" });
+      await nav({ to: redirectTarget as "/dashboard" });
     } catch {
       setError("Couldn't open your account. Please try again.");
     }
@@ -160,7 +175,7 @@ export function SignIn() {
         setError("Your account is suspended. Please contact safety@qrslice.com.");
         return;
       }
-      await nav({ to: "/dashboard" });
+      await nav({ to: redirectTarget as "/dashboard" });
     } catch {
       setError("Failed to open your account after 2FA verification.");
     }
@@ -279,18 +294,6 @@ export function SignIn() {
               "Sign in to Dashboard"
             )}
           </Button>
-
-          {/* Quick Fill Test Account Helper (Discrete, developer friendly) */}
-          <div className="pt-1 text-center">
-            <button
-              type="button"
-              onClick={handleQuickFillTest}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold text-primary bg-primary/10 hover:bg-primary/15 border border-primary/20 transition-all hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
-            >
-              <Sparkles className="h-3 w-3 text-primary" />
-              <span>Quick test? Click to fill test email (surajrai1204@gmail.com)</span>
-            </button>
-          </div>
         </form>
 
         {/* Security Trust Badges */}

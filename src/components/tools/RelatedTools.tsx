@@ -35,8 +35,7 @@ export function RelatedTools({
         </div>
         <h2 className="text-2xl font-black text-violet-ink sm:text-3xl">Related Free Tools</h2>
         <p className="mt-2 text-xs md:text-sm text-muted-foreground max-w-xl">
-          Boost your workflow with complementary 100% free QR, audience, and monetization
-          utilities.
+          Boost your workflow with complementary 100% free QR, audience, and monetization utilities.
         </p>
       </div>
 

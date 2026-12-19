@@ -2,11 +2,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export function DashboardPending() {
   return (
-    <div
-      role="status"
-      aria-label="Loading your dashboard"
-      className="min-h-screen bg-pale/40 flex"
-    >
+    <div role="status" aria-label="Loading your dashboard" className="min-h-screen bg-pale/40 flex">
       {/* Desktop Sidebar Skeleton */}
       <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col border-r border-border bg-card px-4 py-5 lg:flex shadow-sm z-20">
         {/* Logo and Studio badge */}
@@ -58,7 +54,11 @@ export function DashboardPending() {
         </header>
 
         {/* Body Workspace Skeleton */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="flex-1 p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl"
+        >
           {/* Quick Stats Grid */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <Skeleton className="h-24 rounded-2xl shadow-xs" />

@@ -329,14 +329,15 @@ export async function renderCompositeQrPng(options: CompositeQrOptions): Promise
     ctx.fillText(frameLabel.toUpperCase(), totalWidth / 2, bannerY + actualBannerH / 2);
   }
 
-  // Draw QR code matrix
+  // Draw QR code matrix — never return a canvas without the QR matrix itself
   const qrImg = await loadCanvasImage(baseQrDataUrl);
-  if (qrImg) {
-    try {
-      ctx.drawImage(qrImg, qrX, qrY, qrSize, qrSize);
-    } catch {
-      // safe fallback in mocked contexts
-    }
+  if (!qrImg) {
+    return baseQrDataUrl;
+  }
+  try {
+    ctx.drawImage(qrImg, qrX, qrY, qrSize, qrSize);
+  } catch {
+    return baseQrDataUrl;
   }
 
   // Draw centered logo badge with halo

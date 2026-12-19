@@ -90,8 +90,8 @@ export function PrivacyPage() {
       <section id="statutory" className="scroll-mt-24 space-y-4">
         <h2 className="text-xl font-bold text-ink">1. Statutory Scope & Data Fiduciary</h2>
         <p className="text-sm text-muted-foreground leading-relaxed">
-          This Privacy Policy applies to personal data processed by QrSlice Technologies Private
-          Limited ("QRslice", "we", "us", or "our") as a <strong>Data Fiduciary</strong> under the
+          This Privacy Policy applies to personal data processed by QRslice (&quot;we&quot;,
+          &quot;us&quot;, or &quot;our&quot;) as a <strong>Data Fiduciary</strong> under the Digital
           Digital Personal Data Protection Act, 2023 (India) and as a{" "}
           <strong>Data Controller</strong> under the General Data Protection Regulation (Regulation
           (EU) 2016/679 - GDPR) and the California Consumer Privacy Act (CCPA).

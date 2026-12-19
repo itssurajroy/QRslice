@@ -1,9 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import crypto from "node:crypto";
-import {
-  verifyRazorpayPaymentSignature,
-  calculateStoreFees,
-} from "@/lib/store.functions";
+import { verifyRazorpayPaymentSignature, calculateStoreFees } from "@/lib/store.functions";
 import {
   verifyRazorpaySignature,
   verifyRazorpayWebhookSignature,

@@ -97,6 +97,13 @@ function LeadsPage() {
 
   return (
     <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-black text-foreground">Leads &amp; CRM</h1>
+        <p className="text-xs text-muted-foreground mt-0.5">
+          Track subscribers and audience contacts captured from your creator page.
+        </p>
+      </div>
+
       {/* Analytics Cards */}
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
@@ -199,6 +206,7 @@ function LeadsPage() {
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
               <Input
+                aria-label="Search leads by email"
                 placeholder="Search leads by email..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}

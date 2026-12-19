@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import crypto from "node:crypto";
 import { generateDownloadToken, verifyDownloadToken } from "@/lib/monetization.functions";
 import { verifyWebhookSignature, enforceProfileQuota } from "@/lib/billing.functions";
-import { isSafeUrl, safeUrl, validateUsername } from "@/lib/validation";
+import { isSafeUrl, safeUrl, validateUsername, RESERVED_USERNAMES } from "@/lib/validation";
 import { sanitizeHtml } from "@/lib/media";
 import { validateCreateDynamicQrInput, validateUpdateDynamicQrInput } from "@/lib/qr.functions";
 
@@ -152,25 +152,46 @@ describe("Phase 7: Security, Testing, Performance & Production Hardening Suite",
       expect(clean).toContain("<p>Legitimate creator bio</p>");
     });
 
-    it("neutralizes javascript:, vbscript:, and non-image data: URIs in attributes without fragment corruption", () => {
+    it("neutralizes javascript:, vbscript:, and data: URIs in attributes without fragment corruption", () => {
       const raw = `
         <a href="javascript:alert('pwned')">Click Link</a>
         <a href='javascript:alert("pwned")'>Single Quoted</a>
         <a href="vbscript:msgbox('hello')">VBScript Link</a>
         <a href="data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==">Data URI</a>
-        <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==" alt="avatar" />
+        <img src="data:image/svg+xml;utf8,<svg onload=alert(1)></svg>" alt="svg-xss" />
+        <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==" alt="data-img" />
+        <img src="https://example.com/avatar.png" alt="avatar" />
       `;
       const clean = sanitizeHtml(raw);
       expect(clean).not.toContain("javascript:");
       expect(clean).not.toContain("vbscript:");
       expect(clean).not.toContain("data:text/html");
+      expect(clean).not.toContain("data:image/svg+xml");
+      expect(clean).not.toContain("data:image/png");
       expect(clean).not.toContain("'pwned')");
       expect(clean).not.toContain('"pwned")');
-      expect(clean).toContain('href="#"');
-      expect(clean).toContain("Click Link");
-      expect(clean).toContain("Single Quoted");
-      // Safe base64 image data URI must be preserved
-      expect(clean).toContain("data:image/png;base64,");
+      expect(clean).toContain("<a>Click Link</a>");
+      expect(clean).toContain("<a>Single Quoted</a>");
+      expect(clean).toContain("<a>VBScript Link</a>");
+      expect(clean).toContain("<a>Data URI</a>");
+      expect(clean).toContain('<img src="https://example.com/avatar.png" alt="avatar">');
+    });
+
+    it("strips style attributes and control-char obfuscated event handlers while adding rel=noopener noreferrer", () => {
+      const raw = `
+        <p style="position:fixed;inset:0;background:url(javascript:alert(1))">Styled</p>
+        <div \x00onmouseover="alert(1)" on\x07click="alert(2)">Hover</div>
+        <a href="https://example.com/docs" target="_blank">Docs</a>
+      `;
+      const clean = sanitizeHtml(raw);
+      expect(clean).not.toContain("style=");
+      expect(clean).not.toContain("onmouseover");
+      expect(clean).not.toContain("onclick");
+      expect(clean).not.toContain("alert(");
+      expect(clean).toContain("<p>Styled</p>");
+      expect(clean).toContain("<div>Hover</div>");
+      expect(clean).toContain('href="https://example.com/docs"');
+      expect(clean).toContain('rel="noopener noreferrer"');
     });
 
     it("neutralizes HTML entity-encoded and obfuscated javascript: URI schemes", () => {
@@ -252,9 +273,28 @@ describe("Phase 7: Security, Testing, Performance & Production Hardening Suite",
       expect(isSafeUrl("http://127.0.0.1:8080/preview")).toBe(true);
     });
 
-    it("blocks non-localhost HTTP URLs for public security", () => {
+    it("blocks non-localhost HTTP URLs and private/RFC1918/metadata SSRF IPs", () => {
       expect(isSafeUrl("http://unencrypted-site.com")).toBe(false);
       expect(isSafeUrl("http://phishing.com")).toBe(false);
+
+      const ssrfUrls = [
+        "https://169.254.169.254/latest/meta-data/",
+        "https://metadata.google.internal/computeMetadata/v1/",
+        "https://10.0.0.1/admin",
+        "https://172.16.0.1/internal",
+        "https://172.31.255.254/internal",
+        "https://192.168.1.1/router",
+        "https://0.0.0.0/",
+        "https://[::1]/",
+        "https://127.0.0.1/",
+        "https://printer.local/",
+      ];
+      for (const u of ssrfUrls) {
+        expect(isSafeUrl(u)).toBe(false);
+        expect(safeUrl(u)).toBeNull();
+      }
+      // Public non-RFC1918 IPs remain permitted
+      expect(isSafeUrl("https://172.32.0.1/public")).toBe(true);
     });
 
     it("enforces safe URL validation when creating dynamic QRs", () => {
@@ -344,9 +384,13 @@ describe("Phase 7: Security, Testing, Performance & Production Hardening Suite",
     it("protects system reserved usernames against claim attempts", () => {
       const reserved = [
         "admin",
+        "moderator",
         "pricing",
         "features",
         "about",
+        "contact",
+        "terms",
+        "privacy",
         "tools",
         "dashboard",
         "api",
@@ -360,6 +404,20 @@ describe("Phase 7: Security, Testing, Performance & Production Hardening Suite",
         if (!val.ok) {
           expect(val.message).toMatch(/reserved/i);
         }
+      }
+
+      for (const routePrefix of [
+        "moderator",
+        "contact",
+        "terms",
+        "privacy",
+        "refund-policy",
+        "cookie-policy",
+        "r",
+        "s",
+        "d",
+      ]) {
+        expect(RESERVED_USERNAMES).toContain(routePrefix);
       }
     });
 

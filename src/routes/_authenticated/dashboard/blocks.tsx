@@ -1,7 +1,7 @@
 import { panelHead } from "@/lib/metadata";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useCallback } from "react";
 import { toast } from "sonner";
 import QRCode from "qrcode";
 import {
@@ -61,7 +61,7 @@ import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Field } from "@/components/AuthShell";
-import { downloadDataUrl } from "@/components/qr/ProfileQr";
+import { downloadDataUrl } from "@/components/qr/qr-utils";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -92,8 +92,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { Block, BlockData, Profile, PriceListItem, SocialGridItem } from "@/lib/types";
-import { isSafeUrl, parseVideoUrl, parseAudioUrl } from "@/lib/validation";
-import { isPaid } from "@/lib/plans";
+import { isSafeUrl, isValidUpiId, parseVideoUrl, parseAudioUrl } from "@/lib/validation";
+import { isPaid, canUseBlockType, BUSINESS_BLOCK_TYPES } from "@/lib/plans";
 import { CheckoutModal } from "@/components/dashboard/CheckoutModal";
 import { uploadImage } from "@/lib/upload";
 
@@ -219,6 +219,7 @@ const TYPES = [
     type: "email",
     label: "Lead Capture",
     icon: Mail,
+    pro: true,
     category: "engagement",
     desc: "Collect emails and subscriber lists directly",
   },
@@ -341,10 +342,10 @@ function Blocks() {
   const isBiz = profile.plan === "business";
   const key = blocksQuery(profile.id).queryKey;
 
-  const refresh = async () => {
-    await qc.invalidateQueries({ queryKey: key });
+  const refresh = useCallback(async () => {
+    await qc.invalidateQueries({ queryKey: blocksQuery(profile.id).queryKey });
     flashSaved();
-  };
+  }, [qc, profile.id, flashSaved]);
 
   useEffect(() => {
     if (!qrModalBlock?.url) {
@@ -361,22 +362,12 @@ function Blocks() {
   }, [qrModalBlock]);
 
   function add(type: string) {
-    const info = typeInfo(type);
-    if ("biz" in info && info.biz && !isBiz) {
-      setCheckoutPlan("business");
-      setCheckoutOpen(true);
-      return;
-    }
-    if (type === "email" && !paid) {
-      const emailCount = (blocks ?? []).filter((b) => b.type === "email").length;
-      if (emailCount >= 1) {
+    if (!canUseBlockType(profile.plan, type)) {
+      if ((BUSINESS_BLOCK_TYPES as readonly string[]).includes(type)) {
+        setCheckoutPlan("business");
+      } else {
         setCheckoutPlan("pro");
-        setCheckoutOpen(true);
-        return;
       }
-    }
-    if ("pro" in info && info.pro && !paid) {
-      setCheckoutPlan("pro");
       setCheckoutOpen(true);
       return;
     }
@@ -471,23 +462,10 @@ function Blocks() {
 
   async function save(d: Draft) {
     setSavingInline(true);
-    if (d.type === "countdown" && !isBiz) {
-      setCheckoutPlan("business");
-      setCheckoutOpen(true);
-      setSavingInline(false);
-      return false;
-    }
-    if (d.type === "email" && !paid && !d.id) {
-      const emailCount = (blocks ?? []).filter((b) => b.type === "email").length;
-      if (emailCount >= 1) {
-        setCheckoutPlan("pro");
-        setCheckoutOpen(true);
-        setSavingInline(false);
-        return false;
-      }
-    }
-    if (["product", "price_list", "custom_html", "audio"].includes(d.type) && !paid) {
-      setCheckoutPlan("pro");
+    if (!canUseBlockType(profile.plan, d.type)) {
+      setCheckoutPlan(
+        (BUSINESS_BLOCK_TYPES as readonly string[]).includes(d.type) ? "business" : "pro",
+      );
       setCheckoutOpen(true);
       setSavingInline(false);
       return false;
@@ -523,9 +501,14 @@ function Blocks() {
       };
     }
 
-    if (d.type === "upi" && d.data?.upi_id) {
+    if (d.type === "upi" && d.data?.upi_id !== undefined) {
       const upi = String(d.data.upi_id).trim();
       if (upi) {
+        if (!isValidUpiId(upi)) {
+          setSavingInline(false);
+          toast.error("Enter a valid UPI ID (e.g. name@okhdfcbank).");
+          return false;
+        }
         await supabase.from("profiles").update({ upi_id: upi }).eq("id", profile.id);
         await qc.invalidateQueries({ queryKey: ["my-profile"] });
       }
@@ -601,17 +584,12 @@ function Blocks() {
   }
 
   async function toggle(b: Block, active: boolean) {
-    if (active) {
-      if (b.type === "countdown" && !isBiz) {
-        setCheckoutPlan("business");
-        setCheckoutOpen(true);
-        return;
-      }
-      if (["email", "product", "price_list", "custom_html", "audio"].includes(b.type) && !paid) {
-        setCheckoutPlan("pro");
-        setCheckoutOpen(true);
-        return;
-      }
+    if (active && !canUseBlockType(profile.plan, b.type)) {
+      setCheckoutPlan(
+        (BUSINESS_BLOCK_TYPES as readonly string[]).includes(b.type) ? "business" : "pro",
+      );
+      setCheckoutOpen(true);
+      return;
     }
     qc.setQueryData(
       key,
@@ -645,7 +623,7 @@ function Blocks() {
     await refresh();
   }
 
-  async function handleUndo() {
+  const handleUndo = useCallback(async () => {
     if (!undoStack.length) return;
     const last = undoStack[0];
     if (last && last.action === "delete" && last.block) {
@@ -673,7 +651,7 @@ function Blocks() {
       toast.success("Block restored!");
       await refresh();
     }
-  }
+  }, [undoStack, refresh]);
 
   async function togglePin(b: Block) {
     const d = (b.data ?? {}) as BlockData;
@@ -773,7 +751,7 @@ function Blocks() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [undoStack]);
+  }, [handleUndo]);
 
   // Toggle collapse state for a block
   const toggleCollapse = (id: string) => {
@@ -868,41 +846,46 @@ function Blocks() {
 
   return (
     <div className="space-y-5">
-      <Card
-        title="Blocks"
-        desc="Changes go live as soon as you make them. Drag, search, pin, or collapse cards for fast editing."
-        action={
-          <div className="flex flex-wrap items-center gap-2">
-            {savingInline && (
-              <span className="text-xs text-primary font-semibold animate-pulse mr-1">
-                Saving changes...
-              </span>
-            )}
-            {blocks && blocks.length > 0 && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={allCollapsed ? expandAll : collapseAll}
-                className="text-xs font-semibold gap-1.5 h-9"
-                title={allCollapsed ? "Expand all blocks" : "Collapse all blocks into compact list"}
-              >
-                <ChevronsUpDown className="h-3.5 w-3.5 text-muted-foreground" />
-                <span>{allCollapsed ? "Expand All" : "Collapse All"}</span>
-              </Button>
-            )}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-black text-foreground">Blocks</h1>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Changes go live as soon as you make them. Drag, search, pin, or collapse cards for fast
+            editing.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {savingInline && (
+            <span className="text-xs text-primary font-semibold animate-pulse mr-1">
+              Saving changes...
+            </span>
+          )}
+          {blocks && blocks.length > 0 && (
             <Button
               variant="outline"
               size="sm"
-              onClick={runHealthCheck}
+              onClick={allCollapsed ? expandAll : collapseAll}
               className="text-xs font-semibold gap-1.5 h-9"
+              title={allCollapsed ? "Expand all blocks" : "Collapse all blocks into compact list"}
             >
-              <Activity className="h-3.5 w-3.5 text-primary" />
-              <span>Link Health</span>
+              <ChevronsUpDown className="h-3.5 w-3.5 text-muted-foreground" />
+              <span>{allCollapsed ? "Expand All" : "Collapse All"}</span>
             </Button>
-            {addBlockButton}
-          </div>
-        }
-      >
+          )}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={runHealthCheck}
+            className="text-xs font-semibold gap-1.5 h-9"
+          >
+            <Activity className="h-3.5 w-3.5 text-primary" />
+            <span>Link Health</span>
+          </Button>
+          {addBlockButton}
+        </div>
+      </div>
+
+      <Card>
         {/* Search, Filter Bar & Batch Actions (Power-User Feature) */}
         {blocks && blocks.length > 0 && (
           <div className="space-y-3 border-b border-border pb-4 mb-4">
@@ -912,6 +895,7 @@ function Blocks() {
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                 <Input
                   id="blocks-search-input"
+                  aria-label="Search blocks"
                   placeholder="Search blocks by title, url, collection, or type... (/)"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
@@ -919,6 +903,8 @@ function Blocks() {
                 />
                 {searchQuery && (
                   <button
+                    type="button"
+                    aria-label="Clear search"
                     onClick={() => setSearchQuery("")}
                     className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-0.5"
                   >
@@ -941,6 +927,7 @@ function Blocks() {
                 ).map((f) => (
                   <button
                     key={f.id}
+                    type="button"
                     onClick={() => setFilterType(f.id)}
                     className={`rounded-lg px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition-colors ${
                       filterType === f.id
@@ -1108,6 +1095,7 @@ function Blocks() {
                     {/* Move Up/Down Controls */}
                     <div className="flex flex-col">
                       <button
+                        type="button"
                         aria-label="Move up"
                         disabled={i === 0}
                         onClick={() => move(i, -1)}
@@ -1116,6 +1104,7 @@ function Blocks() {
                         <ArrowUp className="h-3.5 w-3.5" />
                       </button>
                       <button
+                        type="button"
                         aria-label="Move down"
                         disabled={i === displayedBlocks.length - 1}
                         onClick={() => move(i, 1)}
@@ -1225,18 +1214,12 @@ function Blocks() {
                         variant="ghost"
                         aria-label="Edit"
                         onClick={() => {
-                          if (
-                            !paid &&
-                            ["email", "product", "price_list", "custom_html", "audio"].includes(
-                              b.type,
-                            )
-                          ) {
-                            setCheckoutPlan("pro");
-                            setCheckoutOpen(true);
-                            return;
-                          }
-                          if (!isBiz && b.type === "countdown") {
-                            setCheckoutPlan("business");
+                          if (!canUseBlockType(profile.plan, b.type)) {
+                            setCheckoutPlan(
+                              (BUSINESS_BLOCK_TYPES as readonly string[]).includes(b.type)
+                                ? "business"
+                                : "pro",
+                            );
                             setCheckoutOpen(true);
                             return;
                           }
@@ -1377,9 +1360,11 @@ function Blocks() {
           <div className="space-y-3 py-2">
             <Field
               label="Collection / Category Name"
+              htmlFor="bulk-move-collection-input"
               help="Type a collection name (e.g. 'Socials', 'My Gear', 'Resources') or leave empty to uncategorize."
             >
               <Input
+                id="bulk-move-collection-input"
                 placeholder="e.g. My Gear"
                 value={targetCollectionName}
                 onChange={(e) => setTargetCollectionName(e.target.value)}
@@ -1423,6 +1408,7 @@ function Blocks() {
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
+                aria-label="Search block types"
                 placeholder="Search 16+ block types (e.g. link, poll, music, product)..."
                 value={pickerSearch}
                 onChange={(e) => setPickerSearch(e.target.value)}
@@ -1431,6 +1417,8 @@ function Blocks() {
               />
               {pickerSearch && (
                 <button
+                  type="button"
+                  aria-label="Clear block search"
                   onClick={() => setPickerSearch("")}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                 >
@@ -1452,6 +1440,7 @@ function Blocks() {
               ).map((cat) => (
                 <button
                   key={cat.id}
+                  type="button"
                   onClick={() => setPickerCategory(cat.id)}
                   className={`rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
                     pickerCategory === cat.id
@@ -1725,6 +1714,17 @@ function BlockEditor({
       else if (d.title.length > 60) e.title = "Max 60 characters.";
       if (!d.data.button_text?.trim()) e.button = "Add button text.";
     }
+    if (d.type === "upi") {
+      const upi = (d.data.upi_id ?? profile.upi_id ?? "").trim();
+      if (!upi) {
+        e.upi_id = "Enter your UPI ID (e.g. name@okhdfcbank).";
+      } else if (!isValidUpiId(upi)) {
+        e.upi_id = "Enter a valid UPI ID (e.g. name@okhdfcbank).";
+      }
+      if (d.title && d.title.length > 60) {
+        e.title = "Max 60 characters.";
+      }
+    }
     setErr(e);
     return !Object.keys(e).length;
   }
@@ -1741,9 +1741,13 @@ function BlockEditor({
         <div className="space-y-4">
           {/* Business Plan Multi-Page Tab Assignment */}
           {profile.plan === "business" && (
-            <Field label="Page / Tab" help="Choose which sub-page or tab this block appears on.">
+            <Field
+              label="Page / Tab"
+              htmlFor="block-tab-select"
+              help="Choose which sub-page or tab this block appears on."
+            >
               <Select value={d.data.tab ?? "all"} onValueChange={(val) => setData({ tab: val })}>
-                <SelectTrigger className="h-11 rounded-xl">
+                <SelectTrigger id="block-tab-select" className="h-11 rounded-xl">
                   <SelectValue placeholder="All Pages" />
                 </SelectTrigger>
                 <SelectContent>
@@ -1760,22 +1764,34 @@ function BlockEditor({
           {/* Link Block with Power Tools (F1) */}
           {d.type === "link" && (
             <div className="space-y-4">
-              <Field label="Title" error={err.title} help={`${d.title?.length ?? 0}/60`}>
+              <Field
+                label="Title"
+                htmlFor="block-link-title"
+                error={err.title}
+                help={`${d.title?.length ?? 0}/60`}
+              >
                 <Input
+                  id="block-link-title"
                   maxLength={60}
                   value={d.title ?? ""}
                   onChange={(e) => set({ title: e.target.value })}
                 />
               </Field>
-              <Field label="URL" error={err.url}>
+              <Field label="URL" htmlFor="block-link-url" error={err.url}>
                 <Input
+                  id="block-link-url"
                   placeholder="https://"
                   value={d.url ?? ""}
                   onChange={(e) => set({ url: e.target.value.trim() })}
                 />
               </Field>
-              <Field label="Icon (optional)" help="An emoji or short text.">
+              <Field
+                label="Icon (optional)"
+                htmlFor="block-link-icon"
+                help="An emoji or short text."
+              >
                 <Input
+                  id="block-link-icon"
                   maxLength={4}
                   value={d.data.icon ?? ""}
                   onChange={(e) => setData({ icon: e.target.value })}
@@ -1785,11 +1801,13 @@ function BlockEditor({
               {/* Collections Grouping (F1) */}
               <Field
                 label="Collection / Category (optional)"
+                htmlFor="block-link-collection"
                 error={err.collection}
                 help="Group your links under headers on your public page (Free up to 3 collections, Pro unlimited)."
               >
                 <div className="space-y-2">
                   <Input
+                    id="block-link-collection"
                     placeholder="e.g. My Music, Resources, Socials"
                     value={d.data.collection ?? ""}
                     onChange={(e) => setData({ collection: e.target.value || null })}
@@ -1832,10 +1850,14 @@ function BlockEditor({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                   <div>
-                    <label className="text-[11px] font-bold text-muted-foreground block mb-1">
+                    <label
+                      htmlFor="block-schedule-start"
+                      className="text-[11px] font-bold text-muted-foreground block mb-1"
+                    >
                       Start Date (Live from)
                     </label>
                     <Input
+                      id="block-schedule-start"
                       type="datetime-local"
                       className="text-xs h-9"
                       value={d.data.scheduled_start ? d.data.scheduled_start.slice(0, 16) : ""}
@@ -1849,10 +1871,14 @@ function BlockEditor({
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-bold text-muted-foreground block mb-1">
+                    <label
+                      htmlFor="block-schedule-end"
+                      className="text-[11px] font-bold text-muted-foreground block mb-1"
+                    >
                       End Date (Expire on)
                     </label>
                     <Input
+                      id="block-schedule-end"
                       type="datetime-local"
                       className="text-xs h-9"
                       value={d.data.scheduled_end ? d.data.scheduled_end.slice(0, 16) : ""}
@@ -1883,6 +1909,7 @@ function BlockEditor({
                   </div>
                   {paid && (
                     <Switch
+                      aria-label="Enable UTM tracking parameters"
                       checked={Boolean(d.data.utm?.enabled)}
                       onCheckedChange={(checked) =>
                         setData({ utm: { ...(d.data.utm ?? {}), enabled: checked } })
@@ -1895,6 +1922,7 @@ function BlockEditor({
                   <div className="flex items-center justify-between pt-1 text-xs text-muted-foreground">
                     <span>Add utm_source, medium, and campaign tags to measure conversions.</span>
                     <Button
+                      type="button"
                       variant="outline"
                       size="sm"
                       onClick={() => onUpgradePrompt("pro")}
@@ -1907,10 +1935,14 @@ function BlockEditor({
                   d.data.utm?.enabled && (
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2">
                       <div>
-                        <label className="text-[10px] font-bold text-muted-foreground block mb-1">
+                        <label
+                          htmlFor="block-utm-source"
+                          className="text-[10px] font-bold text-muted-foreground block mb-1"
+                        >
                           utm_source
                         </label>
                         <Input
+                          id="block-utm-source"
                           placeholder="e.g. bio"
                           className="text-xs h-8"
                           value={d.data.utm?.source ?? ""}
@@ -1922,10 +1954,14 @@ function BlockEditor({
                         />
                       </div>
                       <div>
-                        <label className="text-[10px] font-bold text-muted-foreground block mb-1">
+                        <label
+                          htmlFor="block-utm-medium"
+                          className="text-[10px] font-bold text-muted-foreground block mb-1"
+                        >
                           utm_medium
                         </label>
                         <Input
+                          id="block-utm-medium"
                           placeholder="e.g. qrslice"
                           className="text-xs h-8"
                           value={d.data.utm?.medium ?? ""}
@@ -1937,10 +1973,14 @@ function BlockEditor({
                         />
                       </div>
                       <div>
-                        <label className="text-[10px] font-bold text-muted-foreground block mb-1">
+                        <label
+                          htmlFor="block-utm-campaign"
+                          className="text-[10px] font-bold text-muted-foreground block mb-1"
+                        >
                           utm_campaign
                         </label>
                         <Input
+                          id="block-utm-campaign"
                           placeholder="e.g. promo"
                           className="text-xs h-8"
                           value={d.data.utm?.campaign ?? ""}
@@ -1960,8 +2000,14 @@ function BlockEditor({
 
           {/* Header Block */}
           {d.type === "header" && (
-            <Field label="Text" error={err.title} help={`${d.title?.length ?? 0}/80`}>
+            <Field
+              label="Text"
+              htmlFor="block-header-text"
+              error={err.title}
+              help={`${d.title?.length ?? 0}/80`}
+            >
               <Input
+                id="block-header-text"
                 maxLength={80}
                 value={d.title ?? ""}
                 onChange={(e) => set({ title: e.target.value })}
@@ -1972,10 +2018,16 @@ function BlockEditor({
           {/* Image Block */}
           {d.type === "image" && (
             <>
-              <Field label="Image" error={err.image} help="JPG, PNG or WEBP. Max 2 MB.">
+              <Field
+                label="Image"
+                htmlFor="block-image-file"
+                error={err.image}
+                help="JPG, PNG or WEBP. Max 2 MB."
+              >
                 <div className="space-y-2">
                   {d.image_url && <img src={d.image_url} alt="" className="max-h-48 rounded-xl" />}
                   <input
+                    id="block-image-file"
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
                     disabled={busy}
@@ -1995,8 +2047,9 @@ function BlockEditor({
                   />
                 </div>
               </Field>
-              <Field label="Caption (optional)">
+              <Field label="Caption (optional)" htmlFor="block-image-caption">
                 <Input
+                  id="block-image-caption"
                   value={d.data.caption ?? ""}
                   onChange={(e) => setData({ caption: e.target.value })}
                 />
@@ -2009,17 +2062,20 @@ function BlockEditor({
             <>
               <Field
                 label="Video URL"
+                htmlFor="block-video-url"
                 error={err.url}
                 help="Supports YouTube videos, YouTube Shorts, Vimeo, and TikTok."
               >
                 <Input
+                  id="block-video-url"
                   placeholder="https://www.youtube.com/watch?v=..."
                   value={d.url ?? ""}
                   onChange={(e) => set({ url: e.target.value.trim() })}
                 />
               </Field>
-              <Field label="Title / Label (optional)">
+              <Field label="Title / Label (optional)" htmlFor="block-video-title">
                 <Input
+                  id="block-video-title"
                   maxLength={60}
                   placeholder="Latest Vlog"
                   value={d.title ?? ""}
@@ -2034,17 +2090,20 @@ function BlockEditor({
             <>
               <Field
                 label="Audio Track or Playlist URL"
+                htmlFor="block-audio-url"
                 error={err.url}
                 help="Supports Spotify tracks/albums, SoundCloud, and Apple Music."
               >
                 <Input
+                  id="block-audio-url"
                   placeholder="https://open.spotify.com/track/..."
                   value={d.url ?? ""}
                   onChange={(e) => set({ url: e.target.value.trim() })}
                 />
               </Field>
-              <Field label="Title / Label (optional)">
+              <Field label="Title / Label (optional)" htmlFor="block-audio-title">
                 <Input
+                  id="block-audio-title"
                   maxLength={60}
                   placeholder="My New Single"
                   value={d.title ?? ""}
@@ -2057,8 +2116,9 @@ function BlockEditor({
           {/* Price List Block */}
           {d.type === "price_list" && (
             <div className="space-y-4">
-              <Field label="Section Title" error={err.title}>
+              <Field label="Section Title" htmlFor="block-pricelist-title" error={err.title}>
                 <Input
+                  id="block-pricelist-title"
                   maxLength={60}
                   placeholder="Services & Pricing"
                   value={d.title ?? ""}
@@ -2066,7 +2126,8 @@ function BlockEditor({
                 />
               </Field>
 
-              <Field label="Services / Items" error={err.items}>
+              <div className="space-y-1.5">
+                <span className="block text-xs font-semibold text-ink">Services / Items</span>
                 <div className="space-y-3">
                   {(d.data.items ?? []).map((item, i) => (
                     <div
@@ -2075,6 +2136,7 @@ function BlockEditor({
                     >
                       <div className="flex gap-2">
                         <Input
+                          aria-label={`Service ${i + 1} name`}
                           placeholder="Service name (e.g. 1-on-1 Consultation)"
                           className="h-9 text-xs"
                           value={item.title ?? ""}
@@ -2086,6 +2148,7 @@ function BlockEditor({
                         />
                         <div className="w-24">
                           <Input
+                            aria-label={`Service ${i + 1} price`}
                             placeholder="Price (₹)"
                             className="h-9 text-xs"
                             value={item.price ?? ""}
@@ -2097,8 +2160,10 @@ function BlockEditor({
                           />
                         </div>
                         <Button
+                          type="button"
                           size="icon"
                           variant="ghost"
+                          aria-label="Remove item"
                           className="h-9 w-9 text-muted-foreground hover:text-destructive"
                           onClick={() => {
                             setData({
@@ -2111,6 +2176,7 @@ function BlockEditor({
                       </div>
 
                       <Input
+                        aria-label={`Service ${i + 1} description`}
                         placeholder="Description (optional)"
                         className="h-8 text-xs"
                         value={item.description ?? ""}
@@ -2123,6 +2189,7 @@ function BlockEditor({
 
                       <div className="flex gap-2">
                         <Input
+                          aria-label={`Service ${i + 1} link`}
                           placeholder="Button link (https://...)"
                           className="h-8 text-xs"
                           value={item.url ?? ""}
@@ -2133,6 +2200,7 @@ function BlockEditor({
                           }}
                         />
                         <Input
+                          aria-label={`Service ${i + 1} button label`}
                           placeholder="Button label (e.g. Book)"
                           className="h-8 text-xs w-32"
                           value={item.button_text ?? ""}
@@ -2147,6 +2215,7 @@ function BlockEditor({
                   ))}
 
                   <Button
+                    type="button"
                     size="sm"
                     variant="outline"
                     className="w-full text-xs font-semibold"
@@ -2169,23 +2238,38 @@ function BlockEditor({
                     <Plus className="h-3.5 w-3.5 mr-1" /> Add Service / Price Item
                   </Button>
                 </div>
-              </Field>
+                {err.items && (
+                  <p className="text-xs text-destructive animate-in fade-in flex items-center gap-1 pt-0.5">
+                    <span className="font-semibold">&bull;</span> {err.items}
+                  </p>
+                )}
+              </div>
             </div>
           )}
 
           {/* Countdown Timer Block */}
           {d.type === "countdown" && (
             <div className="space-y-4">
-              <Field label="Event Title / Headline" error={err.title}>
+              <Field
+                label="Event Title / Headline"
+                htmlFor="block-countdown-title"
+                error={err.title}
+              >
                 <Input
+                  id="block-countdown-title"
                   maxLength={60}
                   placeholder="Drop Launches In"
                   value={d.title ?? ""}
                   onChange={(e) => set({ title: e.target.value })}
                 />
               </Field>
-              <Field label="Target Date & Time" error={err.target_date}>
+              <Field
+                label="Target Date & Time"
+                htmlFor="block-countdown-date"
+                error={err.target_date}
+              >
                 <Input
+                  id="block-countdown-date"
                   type="datetime-local"
                   value={d.data.target_date ? d.data.target_date.slice(0, 16) : ""}
                   onChange={(e) => {
@@ -2194,23 +2278,34 @@ function BlockEditor({
                   }}
                 />
               </Field>
-              <Field label="Expired Message" help="Text displayed after timer expires.">
+              <Field
+                label="Expired Message"
+                htmlFor="block-countdown-expired"
+                help="Text displayed after timer expires."
+              >
                 <Input
+                  id="block-countdown-expired"
                   maxLength={60}
                   placeholder="The drop is live now!"
                   value={d.data.expired_message ?? ""}
                   onChange={(e) => setData({ expired_message: e.target.value })}
                 />
               </Field>
-              <Field label="CTA Button Link (optional)" error={err.url}>
+              <Field
+                label="CTA Button Link (optional)"
+                htmlFor="block-countdown-url"
+                error={err.url}
+              >
                 <Input
+                  id="block-countdown-url"
                   placeholder="https://..."
                   value={d.url ?? ""}
                   onChange={(e) => set({ url: e.target.value.trim() })}
                 />
               </Field>
-              <Field label="CTA Button Text">
+              <Field label="CTA Button Text" htmlFor="block-countdown-btn">
                 <Input
+                  id="block-countdown-btn"
                   maxLength={24}
                   placeholder="Get Notified"
                   value={d.data.button_text ?? ""}
@@ -2223,8 +2318,9 @@ function BlockEditor({
           {/* Custom HTML Block */}
           {d.type === "custom_html" && (
             <div className="space-y-4">
-              <Field label="Section Header (optional)">
+              <Field label="Section Header (optional)" htmlFor="block-html-title">
                 <Input
+                  id="block-html-title"
                   maxLength={60}
                   placeholder="Custom Widget"
                   value={d.title ?? ""}
@@ -2233,10 +2329,12 @@ function BlockEditor({
               </Field>
               <Field
                 label="Custom HTML"
+                htmlFor="block-html-code"
                 error={err.html}
                 help="Sanitized HTML markup (scripts are stripped for security)."
               >
                 <textarea
+                  id="block-html-code"
                   rows={6}
                   className="w-full rounded-xl border border-input bg-background p-3 text-xs font-mono text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
                   placeholder="<p>Custom HTML content here</p>"
@@ -2250,8 +2348,9 @@ function BlockEditor({
           {/* Feature F6: Community Poll Block */}
           {d.type === "poll" && (
             <div className="space-y-4">
-              <Field label="Poll Question" error={err.title}>
+              <Field label="Poll Question" htmlFor="block-poll-question" error={err.title}>
                 <Input
+                  id="block-poll-question"
                   maxLength={100}
                   placeholder="What should I create next?"
                   value={d.title ?? d.data.poll_question ?? ""}
@@ -2262,11 +2361,8 @@ function BlockEditor({
                 />
               </Field>
 
-              <Field
-                label="Poll Options"
-                error={err.poll_options}
-                help="Add 2 to 5 options for visitors to vote on."
-              >
+              <div className="space-y-1.5">
+                <span className="block text-xs font-semibold text-ink">Poll Options</span>
                 <div className="space-y-2">
                   {(
                     d.data.poll_options ?? [
@@ -2276,6 +2372,7 @@ function BlockEditor({
                   ).map((opt, i) => (
                     <div key={opt.id} className="flex gap-2">
                       <Input
+                        aria-label={`Poll option ${i + 1}`}
                         placeholder={`Option ${i + 1}`}
                         value={opt.text}
                         onChange={(e) => {
@@ -2298,8 +2395,10 @@ function BlockEditor({
                       />
                       {(d.data.poll_options?.length ?? 2) > 2 && (
                         <Button
+                          type="button"
                           size="icon"
                           variant="ghost"
+                          aria-label="Remove poll option"
                           onClick={() => {
                             const current = d.data.poll_options ?? [];
                             setData({ poll_options: current.filter((_, idx) => idx !== i) });
@@ -2313,6 +2412,7 @@ function BlockEditor({
 
                   {(d.data.poll_options?.length ?? 2) < 5 && (
                     <Button
+                      type="button"
                       size="sm"
                       variant="outline"
                       onClick={() => {
@@ -2336,15 +2436,29 @@ function BlockEditor({
                     </Button>
                   )}
                 </div>
-              </Field>
+                {err.poll_options ? (
+                  <p className="text-xs text-destructive animate-in fade-in flex items-center gap-1 pt-0.5">
+                    <span className="font-semibold">&bull;</span> {err.poll_options}
+                  </p>
+                ) : (
+                  <div className="text-[11px] text-muted-foreground">
+                    Add 2 to 5 options for visitors to vote on.
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
           {/* Feature F6: Announcement Bar Block */}
           {d.type === "announcement" && (
             <div className="space-y-4">
-              <Field label="Announcement Message" error={err.title}>
+              <Field
+                label="Announcement Message"
+                htmlFor="block-announcement-msg"
+                error={err.title}
+              >
                 <Input
+                  id="block-announcement-msg"
                   maxLength={120}
                   placeholder="New YouTube video is out! Check it out below"
                   value={d.title ?? d.data.announcement_message ?? ""}
@@ -2355,16 +2469,26 @@ function BlockEditor({
                 />
               </Field>
               <div className="grid grid-cols-2 gap-3">
-                <Field label="Badge Text" help="e.g. NEW, SALE, LIVE">
+                <Field
+                  label="Badge Text"
+                  htmlFor="block-announcement-badge"
+                  help="e.g. NEW, SALE, LIVE"
+                >
                   <Input
+                    id="block-announcement-badge"
                     maxLength={16}
                     placeholder="NEW"
                     value={d.data.announcement_badge ?? "ANNOUNCEMENT"}
                     onChange={(e) => setData({ announcement_badge: e.target.value })}
                   />
                 </Field>
-                <Field label="Button Text" help="Optional action button">
+                <Field
+                  label="Button Text"
+                  htmlFor="block-announcement-btn"
+                  help="Optional action button"
+                >
                   <Input
+                    id="block-announcement-btn"
                     maxLength={20}
                     placeholder="Watch Now"
                     value={d.data.announcement_button_text ?? "View"}
@@ -2372,8 +2496,13 @@ function BlockEditor({
                   />
                 </Field>
               </div>
-              <Field label="Destination URL (Optional)" error={err.url}>
+              <Field
+                label="Destination URL (Optional)"
+                htmlFor="block-announcement-url"
+                error={err.url}
+              >
                 <Input
+                  id="block-announcement-url"
                   placeholder="https://..."
                   value={d.url ?? d.data.announcement_link ?? ""}
                   onChange={(e) => {
@@ -2388,8 +2517,9 @@ function BlockEditor({
           {/* Social Grid Block */}
           {d.type === "social_grid" && (
             <div className="space-y-4">
-              <Field label="Section Header (optional)">
+              <Field label="Section Header (optional)" htmlFor="block-socialgrid-title">
                 <Input
+                  id="block-socialgrid-title"
                   maxLength={60}
                   placeholder="Follow My Channels"
                   value={d.title ?? ""}
@@ -2397,7 +2527,8 @@ function BlockEditor({
                 />
               </Field>
 
-              <Field label="Channels & Accounts" error={err.grid_items}>
+              <div className="space-y-1.5">
+                <span className="block text-xs font-semibold text-ink">Channels & Accounts</span>
                 <div className="space-y-3">
                   {(d.data.grid_items ?? []).map((s, i) => (
                     <div
@@ -2417,7 +2548,10 @@ function BlockEditor({
                             setData({ grid_items: updated });
                           }}
                         >
-                          <SelectTrigger className="h-9 w-32 rounded-xl text-xs">
+                          <SelectTrigger
+                            aria-label={`Channel ${i + 1} network`}
+                            className="h-9 w-32 rounded-xl text-xs"
+                          >
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -2441,6 +2575,7 @@ function BlockEditor({
                         </Select>
 
                         <Input
+                          aria-label={`Channel ${i + 1} URL`}
                           placeholder="https://"
                           className="h-9 text-xs"
                           value={s.url}
@@ -2452,8 +2587,10 @@ function BlockEditor({
                         />
 
                         <Button
+                          type="button"
                           size="icon"
                           variant="ghost"
+                          aria-label="Remove social channel"
                           className="h-9 w-9 text-muted-foreground hover:text-destructive"
                           onClick={() => {
                             setData({
@@ -2467,6 +2604,7 @@ function BlockEditor({
 
                       <div className="flex gap-2">
                         <Input
+                          aria-label={`Channel ${i + 1} display label`}
                           placeholder="Display label (e.g. YouTube Channel)"
                           className="h-8 text-xs"
                           value={s.label ?? ""}
@@ -2477,6 +2615,7 @@ function BlockEditor({
                           }}
                         />
                         <Input
+                          aria-label={`Channel ${i + 1} handle`}
                           placeholder="Handle (e.g. @username)"
                           className="h-8 text-xs"
                           value={s.handle ?? ""}
@@ -2491,6 +2630,7 @@ function BlockEditor({
                   ))}
 
                   <Button
+                    type="button"
                     size="sm"
                     variant="outline"
                     className="w-full text-xs font-semibold"
@@ -2507,13 +2647,19 @@ function BlockEditor({
                     <Plus className="h-3.5 w-3.5 mr-1" /> Add Social Channel
                   </Button>
                 </div>
-              </Field>
+                {err.grid_items && (
+                  <p className="text-xs text-destructive animate-in fade-in flex items-center gap-1 pt-0.5">
+                    <span className="font-semibold">&bull;</span> {err.grid_items}
+                  </p>
+                )}
+              </div>
             </div>
           )}
 
           {/* Social Icons Row Block */}
           {d.type === "social" && (
-            <Field label="Social links" error={err.socials}>
+            <div className="space-y-1.5">
+              <span className="block text-xs font-semibold text-ink">Social links</span>
               <div className="space-y-2">
                 {(d.data.socials ?? []).map((s, i) => (
                   <div key={i} className="flex gap-2">
@@ -2527,7 +2673,10 @@ function BlockEditor({
                         })
                       }
                     >
-                      <SelectTrigger className="h-11 w-36 rounded-xl">
+                      <SelectTrigger
+                        aria-label={`Social link ${i + 1} network`}
+                        className="h-11 w-36 rounded-xl"
+                      >
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -2539,6 +2688,7 @@ function BlockEditor({
                       </SelectContent>
                     </Select>
                     <Input
+                      aria-label={`Social link ${i + 1} URL`}
                       placeholder="https://"
                       value={s.url}
                       onChange={(e) =>
@@ -2550,6 +2700,7 @@ function BlockEditor({
                       }
                     />
                     <Button
+                      type="button"
                       size="icon"
                       variant="ghost"
                       aria-label="Remove"
@@ -2562,6 +2713,7 @@ function BlockEditor({
                   </div>
                 ))}
                 <Button
+                  type="button"
                   size="sm"
                   variant="outline"
                   onClick={() =>
@@ -2574,15 +2726,20 @@ function BlockEditor({
                   Add row
                 </Button>
               </div>
-            </Field>
+              {err.socials && (
+                <p className="text-xs text-destructive animate-in fade-in flex items-center gap-1 pt-0.5">
+                  <span className="font-semibold">&bull;</span> {err.socials}
+                </p>
+              )}
+            </div>
           )}
 
           {/* Product Block */}
           {d.type === "product" &&
             (products.length ? (
-              <Field label="Product" error={err.product}>
+              <Field label="Product" htmlFor="block-product-select" error={err.product}>
                 <Select value={d.product_id ?? ""} onValueChange={(v) => set({ product_id: v })}>
-                  <SelectTrigger className="h-11 rounded-xl">
+                  <SelectTrigger id="block-product-select" className="h-11 rounded-xl">
                     <SelectValue placeholder="Choose a product" />
                   </SelectTrigger>
                   <SelectContent>
@@ -2607,15 +2764,17 @@ function BlockEditor({
           {/* Email Capture Block */}
           {d.type === "email" && (
             <>
-              <Field label="Heading" error={err.title}>
+              <Field label="Heading" htmlFor="block-email-heading" error={err.title}>
                 <Input
+                  id="block-email-heading"
                   maxLength={60}
                   value={d.title ?? ""}
                   onChange={(e) => set({ title: e.target.value })}
                 />
               </Field>
-              <Field label="Button text" error={err.button}>
+              <Field label="Button text" htmlFor="block-email-button" error={err.button}>
                 <Input
+                  id="block-email-button"
                   maxLength={24}
                   value={d.data.button_text ?? ""}
                   onChange={(e) => setData({ button_text: e.target.value })}
@@ -2627,8 +2786,9 @@ function BlockEditor({
           {/* UPI Payment Block */}
           {d.type === "upi" && (
             <div className="space-y-4">
-              <Field label="Block Label / Title" error={err.title}>
+              <Field label="Block Label / Title" htmlFor="upi-block-title" error={err.title}>
                 <Input
+                  id="upi-block-title"
                   maxLength={60}
                   placeholder="Support My Work"
                   value={d.title ?? ""}
@@ -2637,14 +2797,20 @@ function BlockEditor({
               </Field>
               <Field
                 label="Your UPI ID (VPA)"
+                htmlFor="upi-block-vpa"
+                error={err.upi_id}
                 help="Direct tips will be sent straight to this UPI address (e.g. name@okhdfcbank)."
               >
                 <Input
+                  id="upi-block-vpa"
                   placeholder="name@okhdfcbank"
                   value={d.data.upi_id ?? profile.upi_id ?? ""}
                   onChange={(e) => {
                     const val = e.target.value.trim();
                     setData({ upi_id: val });
+                    if (err.upi_id) {
+                      setErr((x) => ({ ...x, upi_id: "" }));
+                    }
                   }}
                 />
               </Field>

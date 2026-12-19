@@ -113,11 +113,11 @@ describe("Legal Pages & Statutory Compliance", () => {
     expect(screen.getAllByText(/Global Privacy Control \(GPC\)/i).length).toBeGreaterThan(0);
   });
 
-  it("renders Contact page with Grievance Officer and handles interactive form submission", async () => {
+  it("renders Contact page with grievance guidance and handles interactive form submission", async () => {
     render(<ContactPage />);
     expect(screen.getByText(/We're here to help/i)).toBeInTheDocument();
-    expect(screen.getByText(/Aditi Sharma/i)).toBeInTheDocument();
-    expect(screen.getByText(/grievance@qrslice.com/i)).toBeInTheDocument();
+    expect(screen.getByText(/Grievance & Privacy Inquiries/i)).toBeInTheDocument();
+    expect(screen.getByText(/How to reach us/i)).toBeInTheDocument();
 
     // Fill contact form
     const nameInput = screen.getByLabelText(/Your Name/i);
@@ -126,8 +126,8 @@ describe("Legal Pages & Statutory Compliance", () => {
     const messageInput = screen.getByLabelText(/Message/i);
     const submitBtn = screen.getByRole("button", { name: /Send Message/i });
 
-    fireEvent.change(nameInput, { target: { value: "Rohan Patel" } });
-    fireEvent.change(emailInput, { target: { value: "rohan@creator.in" } });
+    fireEvent.change(nameInput, { target: { value: "Test Creator" } });
+    fireEvent.change(emailInput, { target: { value: "creator@example.in" } });
     fireEvent.change(subjectInput, { target: { value: "Dynamic QR help" } });
     fireEvent.change(messageInput, { target: { value: "How do I link UPI to my dynamic QR?" } });
 
@@ -136,7 +136,7 @@ describe("Legal Pages & Statutory Compliance", () => {
     await waitFor(
       () => {
         expect(screen.getByText(/Message Received!/i)).toBeInTheDocument();
-        expect(screen.getByText(/Rohan Patel/i)).toBeInTheDocument();
+        expect(screen.getByText(/Test Creator/i)).toBeInTheDocument();
       },
       { timeout: 2000 },
     );
@@ -542,7 +542,7 @@ describe("Marketing Footer Legal Organization", () => {
       "href",
       "/privacy",
     );
-    expect(screen.getByRole("link", { name: "Refund & Cancellation" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Refund Policy" })).toHaveAttribute(
       "href",
       "/refund-policy",
     );
@@ -550,7 +550,7 @@ describe("Marketing Footer Legal Organization", () => {
       "href",
       "/cookie-policy",
     );
-    expect(screen.getByRole("link", { name: "Contact & Grievance" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Contact & Support" })).toHaveAttribute(
       "href",
       "/contact",
     );

@@ -55,13 +55,19 @@ export function AuthShell({
             Back to website <ArrowRight className="h-3 w-3" />
           </Link>
         </div>
-        <div className="flex flex-1 items-start justify-center px-4 pb-16 pt-6 md:pt-16">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="flex flex-1 items-start justify-center px-4 pb-16 pt-6 md:pt-16"
+        >
           <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 md:p-8 shadow-sm">
             <h1 className="text-2xl font-bold tracking-tight text-ink">{title}</h1>
-            {subtitle && <p className="mt-1.5 text-sm text-muted-foreground leading-relaxed">{subtitle}</p>}
+            {subtitle && (
+              <p className="mt-1.5 text-sm text-muted-foreground leading-relaxed">{subtitle}</p>
+            )}
             <div className="mt-6">{children}</div>
           </div>
-        </div>
+        </main>
         {footer && <div className="pb-6 text-center text-sm text-muted-foreground">{footer}</div>}
         <div className="border-t border-border py-6 text-center text-xs text-muted-foreground space-y-2">
           <div className="flex flex-wrap items-center justify-center gap-3">
@@ -86,8 +92,7 @@ export function AuthShell({
             </Link>
           </div>
           <p className="text-[11px] text-muted-foreground">
-            &copy; {new Date().getFullYear()} QRslice Inc. Grievance Redressal compliant with India
-            IT Rules 2021.
+            &copy; {new Date().getFullYear()} QRslice. All rights reserved.
           </p>
         </div>
       </div>
@@ -159,9 +164,7 @@ export function AuthShell({
                   <div className="absolute inset-0 bg-gradient-to-t from-[#2E1065] via-[#2E1065]/40 to-transparent pointer-events-none" />
                   <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-xs text-white">
                     <span className="font-bold text-[11px] bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-md border border-white/10">
-                      {isSignIn
-                        ? "Creator Dashboard & Analytics"
-                        : "Claim Your Creator Identity"}
+                      {isSignIn ? "Creator Dashboard & Analytics" : "Claim Your Creator Identity"}
                     </span>
                     <span className="text-[11px] font-bold text-emerald-300 bg-emerald-500/20 border border-emerald-400/30 px-2.5 py-1 rounded-full backdrop-blur-md">
                       0% Platform Fee
@@ -216,8 +219,22 @@ export function AuthShell({
                         <circle cx="60" cy="82" r="3" fill="#18181b" />
 
                         {/* QRslice Center Logo Badge */}
-                        <circle cx="50" cy="50" r="13" fill="#ffffff" stroke="#e2e8f0" strokeWidth="1.5" />
-                        <image href="/logo-icon.png" x="39" y="39" width="22" height="22" preserveAspectRatio="xMidYMid meet" />
+                        <circle
+                          cx="50"
+                          cy="50"
+                          r="13"
+                          fill="#ffffff"
+                          stroke="#e2e8f0"
+                          strokeWidth="1.5"
+                        />
+                        <image
+                          href="/logo-icon.png"
+                          x="39"
+                          y="39"
+                          width="22"
+                          height="22"
+                          preserveAspectRatio="xMidYMid meet"
+                        />
                       </svg>
                     </div>
                     <span className="text-[10px] font-semibold text-zinc-600 mt-1 uppercase tracking-wider">
@@ -234,7 +251,9 @@ export function AuthShell({
                       <div>
                         <div className="flex items-center gap-1">
                           <p className="font-bold text-white">Ananya Verma</p>
-                          <span className="h-3 w-3 rounded-full bg-blue-500 text-white flex items-center justify-center text-[8px] font-bold">✓</span>
+                          <span className="h-3 w-3 rounded-full bg-blue-500 text-white flex items-center justify-center text-[8px] font-bold">
+                            ✓
+                          </span>
                         </div>
                         <p className="text-[10px] text-violet-300">Musician & Visual Creator</p>
                       </div>
@@ -319,7 +338,11 @@ export function AuthShell({
         </div>
 
         {/* Main Form Box */}
-        <div className="w-full max-w-[420px] mx-auto my-auto py-6 sm:py-8">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="w-full max-w-[420px] mx-auto my-auto py-6 sm:py-8"
+        >
           {/* Quick Tab Switcher */}
           <div className="grid grid-cols-2 p-1 bg-slate-200/60 rounded-xl mb-6 text-xs font-bold text-center border border-slate-300/50">
             <Link
@@ -358,12 +381,8 @@ export function AuthShell({
             {children}
           </div>
 
-          {footer && (
-            <div className="mt-5 text-center text-sm text-muted-foreground">
-              {footer}
-            </div>
-          )}
-        </div>
+          {footer && <div className="mt-5 text-center text-sm text-muted-foreground">{footer}</div>}
+        </main>
 
         {/* Bottom Form Footer & Statutory Links */}
         <div className="border-t border-border pt-6 text-center text-xs text-muted-foreground space-y-2">
@@ -389,8 +408,7 @@ export function AuthShell({
             </Link>
           </div>
           <p className="text-[11px] text-muted-foreground">
-            &copy; {new Date().getFullYear()} QRslice Inc. Grievance Redressal compliant with India
-            IT Rules 2021.
+            &copy; {new Date().getFullYear()} QRslice. All rights reserved.
           </p>
         </div>
       </div>
@@ -470,9 +488,8 @@ export function PasswordInput({
       />
       <button
         type="button"
-        tabIndex={-1}
         onClick={() => setShow((prev) => !prev)}
-        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground focus:outline-none cursor-pointer p-1 rounded-md transition-colors"
+        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 cursor-pointer p-1 rounded-md transition-colors"
         aria-label={show ? "Hide password" : "Show password"}
       >
         {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}

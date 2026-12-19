@@ -66,8 +66,8 @@ export function TermsPage() {
       <section id="acceptance" className="scroll-mt-24 space-y-4">
         <h2 className="text-xl font-bold text-ink">1. Acceptance & Eligibility</h2>
         <p className="text-sm text-muted-foreground leading-relaxed">
-          Welcome to QRslice ("Platform", "we", "us", or "our"), operated by QrSlice Technologies
-          Private Limited. By accessing our website, creating an account, generating QR codes, or
+          Welcome to QRslice (&quot;Platform&quot;, &quot;we&quot;, &quot;us&quot;, or
+          &quot;our&quot;). By accessing our website, creating an account, generating QR codes, or
           using our creator tools, you agree to be bound by these Terms of Service ("Terms") and our{" "}
           <Link to="/privacy" className="font-medium text-primary underline underline-offset-2">
             Privacy Policy
@@ -215,8 +215,8 @@ export function TermsPage() {
         </p>
         <p className="text-sm text-muted-foreground leading-relaxed">
           <strong>Platform IP:</strong> All platform code, designs, algorithms, QR styling engines,
-          and trademarks are the exclusive property of QrSlice Technologies Pvt. Ltd. You may not
-          copy, modify, or commercially resell our proprietary software.
+          and trademarks are the exclusive property of QRslice. You may not copy, modify, or
+          commercially resell our proprietary software.
         </p>
       </section>
 
@@ -243,11 +243,10 @@ export function TermsPage() {
           ERROR-FREE, OR SECURE AT ALL TIMES.
         </p>
         <p className="text-sm text-muted-foreground leading-relaxed">
-          TO THE MAXIMUM EXTENT PERMITTED BY LAW, QRSLICE TECHNOLOGIES PVT. LTD. SHALL NOT BE LIABLE
-          FOR ANY INDIRECT, INCIDENTAL, SPECIAL, OR CONSEQUENTIAL DAMAGES, INCLUDING LOSS OF
-          PROFITS, DATA, OR GOODWILL, ARISING FROM YOUR USE OF THE SERVICE. OUR TOTAL LIABILITY
-          SHALL NOT EXCEED THE AMOUNT PAID BY YOU TO QRSLICE DURING THE PRECEDING TWELVE (12)
-          MONTHS.
+          TO THE MAXIMUM EXTENT PERMITTED BY LAW, QRslice SHALL NOT BE LIABLE FOR ANY INDIRECT,
+          INCIDENTAL, SPECIAL, OR CONSEQUENTIAL DAMAGES, INCLUDING LOSS OF PROFITS, DATA, OR
+          GOODWILL, ARISING FROM YOUR USE OF THE SERVICE. OUR TOTAL LIABILITY SHALL NOT EXCEED THE
+          AMOUNT PAID BY YOU TO QRslice DURING THE PRECEDING TWELVE (12) MONTHS.
         </p>
       </section>
 

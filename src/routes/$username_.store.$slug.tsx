@@ -1,6 +1,6 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { createClientOnlyFn } from "@tanstack/react-start";
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import {
   ShoppingBag,
   FileText,
@@ -10,13 +10,12 @@ import {
   ArrowLeft,
   Sparkles,
   ShieldCheck,
-  Tag,
   Loader2,
   AlertCircle,
-  HelpCircle,
-  ExternalLink,
+  Mail,
 } from "lucide-react";
 import { Logo } from "@/components/Logo";
+import { FriendlyError } from "@/components/NotFoundPage";
 import { PublicProfilePending } from "@/components/profile/PublicProfilePending";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,9 +32,15 @@ import {
   completeStorePaidOrder,
   validateDiscountCode,
   serveStoreDownload,
+  resendStoreDownloadReceipt,
 } from "@/lib/store.functions";
-import { loadRazorpayCheckoutScript } from "@/lib/razorpay.client";
+import { isValidEmail } from "@/lib/validation";
 import { toast } from "sonner";
+
+const loadRazorpayOnClient = createClientOnlyFn(async () => {
+  const { loadRazorpayCheckoutScript } = await import("@/lib/razorpay.client");
+  return await loadRazorpayCheckoutScript();
+});
 
 export const Route = createFileRoute("/$username_/store/$slug")({
   loader: async ({ params }) => {
@@ -55,7 +60,8 @@ export const Route = createFileRoute("/$username_/store/$slug")({
     }
     const { product, creator } = loaderData;
     const title = `${product.title} — by ${creator.display_name || `@${creator.username}`} | QRslice`;
-    const desc = product.summary || product.description.slice(0, 160) || "Digital download on QRslice";
+    const desc =
+      product.summary || product.description.slice(0, 160) || "Digital download on QRslice";
     return {
       meta: [
         { title },
@@ -70,11 +76,16 @@ export const Route = createFileRoute("/$username_/store/$slug")({
   pendingComponent: PublicProfilePending,
   component: PublicProductPage,
   notFoundComponent: ProductNotFound,
+  errorComponent: FriendlyError,
 });
 
 function ProductNotFound() {
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-6 bg-pale text-center">
+    <main
+      id="main-content"
+      tabIndex={-1}
+      className="min-h-screen flex flex-col items-center justify-center p-6 bg-pale text-center"
+    >
       <div className="max-w-md w-full bg-card border border-border rounded-3xl p-8 shadow-sm space-y-4">
         <div className="w-12 h-12 rounded-full bg-destructive/10 text-destructive flex items-center justify-center mx-auto">
           <AlertCircle className="h-6 w-6" />
@@ -91,7 +102,7 @@ function ProductNotFound() {
           </Link>
         </div>
       </div>
-    </div>
+    </main>
   );
 }
 
@@ -99,12 +110,13 @@ export function PublicProductPage() {
   const data = Route.useLoaderData();
   const { product, creator, files } = data;
 
+  const initialPwyw = product.suggestedPriceInr || product.minPriceInr || product.priceInr || 99;
+  const minPwywPrice = product.minPriceInr || 1;
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [buyerName, setBuyerName] = useState("");
   const [buyerEmail, setBuyerEmail] = useState("");
-  const [customPrice, setCustomPrice] = useState<number>(
-    product.suggestedPriceInr || product.minPriceInr || product.priceInr || 99,
-  );
+  const [customPriceRaw, setCustomPriceRaw] = useState<string>(String(initialPwyw));
+  const [customPrice, setCustomPrice] = useState<number>(initialPwyw);
   const [discountCode, setDiscountCode] = useState("");
   const [appliedDiscount, setAppliedDiscount] = useState<{
     code: string;
@@ -125,9 +137,22 @@ export function PublicProductPage() {
     orderId: string;
     downloadToken: string;
   } | null>(null);
+  const [cachedSignedUrls, setCachedSignedUrls] = useState<Record<string, string>>({});
   const [downloading, setDownloading] = useState<string | null>(null);
+  const [resendBusy, setResendBusy] = useState(false);
+  const [resendFeedback, setResendFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
   const isFree = product.priceInr === 0 && !product.payWhatYouWant;
+  const parsedPwyw = Number(customPriceRaw);
+  const pwywError = product.payWhatYouWant
+    ? !customPriceRaw.trim() || !Number.isFinite(parsedPwyw) || !Number.isInteger(parsedPwyw)
+      ? "Enter a whole rupee amount."
+      : parsedPwyw < minPwywPrice
+        ? `Minimum price is ₹${minPwywPrice}.`
+        : parsedPwyw > 500000
+          ? "Maximum single checkout amount is ₹5,00,000."
+          : null
+    : null;
   const effectivePrice = product.payWhatYouWant ? customPrice : product.priceInr;
   const finalPrice = appliedDiscount ? appliedDiscount.finalPriceInr : effectivePrice;
 
@@ -162,17 +187,23 @@ export function PublicProductPage() {
   };
 
   const handleStartCheckout = async () => {
-    if (!buyerName.trim()) {
+    if (pwywError) {
+      setCheckoutError(pwywError);
+      return;
+    }
+    if (buyerName.trim().length < 2) {
       setCheckoutError("Please enter your full name.");
       return;
     }
-    if (!buyerEmail.trim() || !buyerEmail.includes("@")) {
+    if (!isValidEmail(buyerEmail)) {
       setCheckoutError("Please enter a valid email address.");
       return;
     }
 
     setCheckoutBusy(true);
     setCheckoutError(null);
+    setCachedSignedUrls({});
+    setResendFeedback(null);
 
     try {
       const checkoutRes = await initStoreCheckout({
@@ -243,7 +274,7 @@ export function PublicProductPage() {
             toast.success("Payment successful! Access granted.");
           } catch (err: unknown) {
             setCheckoutError(
-              "We're confirming your payment — your download link will arrive by email shortly."
+              "We're confirming your payment — your download link will arrive by email shortly.",
             );
           } finally {
             setCheckoutBusy(false);
@@ -257,9 +288,14 @@ export function PublicProductPage() {
       };
 
       // Load Razorpay Standard Checkout script and open modal
-      await loadRazorpayCheckoutScript();
-      if (typeof window !== "undefined" && (window as unknown as { Razorpay?: new (opts: unknown) => { open: () => void } }).Razorpay) {
-        const rzp = new (window as unknown as { Razorpay: new (opts: unknown) => { open: () => void } }).Razorpay(options);
+      await loadRazorpayOnClient();
+      if (
+        typeof window !== "undefined" &&
+        (window as unknown as { Razorpay?: new (opts: unknown) => { open: () => void } }).Razorpay
+      ) {
+        const rzp = new (
+          window as unknown as { Razorpay: new (opts: unknown) => { open: () => void } }
+        ).Razorpay(options);
         rzp.open();
       } else {
         throw new Error(
@@ -273,6 +309,13 @@ export function PublicProductPage() {
   };
 
   const handleDownloadFile = async (token: string, fileName: string) => {
+    const cachedUrl = cachedSignedUrls[fileName];
+    if (cachedUrl) {
+      window.open(cachedUrl, "_blank", "noopener,noreferrer");
+      toast.success(`Starting download: ${fileName}`);
+      return;
+    }
+
     setDownloading(fileName);
     try {
       const res = await serveStoreDownload({ data: { token } });
@@ -281,14 +324,47 @@ export function PublicProductPage() {
         return;
       }
       if (res.files && res.files.length > 0) {
+        const urlMap: Record<string, string> = {};
+        for (const f of res.files) {
+          urlMap[f.fileName] = f.signedUrl;
+        }
+        setCachedSignedUrls(urlMap);
         const target = res.files.find((f) => f.fileName === fileName) || res.files[0]!;
-        window.open(target.signedUrl, "_blank");
+        window.open(target.signedUrl, "_blank", "noopener,noreferrer");
         toast.success(`Starting download: ${target.fileName}`);
+      } else {
+        toast.error("No files available for download.");
       }
     } catch {
       toast.error("Download failed. Please check your email receipt.");
     } finally {
       setDownloading(null);
+    }
+  };
+
+  const handleResendReceipt = async () => {
+    if (!purchasedOrder || resendBusy) return;
+    setResendBusy(true);
+    setResendFeedback(null);
+    try {
+      await resendStoreDownloadReceipt({
+        data: {
+          email: buyerEmail.trim().toLowerCase(),
+          tokenOrOrderId: purchasedOrder.orderId,
+        },
+      });
+      setResendFeedback({
+        ok: true,
+        text: `Receipt re-sent to ${buyerEmail.trim().toLowerCase()}.`,
+      });
+      toast.success("Receipt re-sent to your email!");
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error ? err.message : "Could not re-send receipt. Please try again.";
+      setResendFeedback({ ok: false, text: msg });
+      toast.error(msg);
+    } finally {
+      setResendBusy(false);
     }
   };
 
@@ -312,7 +388,11 @@ export function PublicProductPage() {
       </header>
 
       {/* Main Product Container */}
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-12">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-12"
+      >
         {/* Cover Banner if present */}
         {product.coverUrl && (
           <div className="mb-8 rounded-3xl overflow-hidden border border-border bg-card shadow-sm aspect-video sm:aspect-21/9 max-h-[420px] w-full">
@@ -363,7 +443,9 @@ export function PublicProductPage() {
             {files.length > 0 && (
               <div className="rounded-2xl border border-border bg-card p-5 space-y-3">
                 <div className="flex items-center justify-between text-xs font-bold text-ink uppercase tracking-wider">
-                  <span>What's inside ({files.length} {files.length === 1 ? "file" : "files"})</span>
+                  <span>
+                    What's inside ({files.length} {files.length === 1 ? "file" : "files"})
+                  </span>
                   <span className="text-muted-foreground font-medium">Digital Download</span>
                 </div>
                 <div className="divide-y divide-border/60">
@@ -410,20 +492,39 @@ export function PublicProductPage() {
                   ) : product.payWhatYouWant ? (
                     <div className="space-y-2 w-full">
                       <div className="flex items-baseline gap-1.5">
-                        <span className="text-3xl font-extrabold text-ink">₹{customPrice}</span>
-                        <span className="text-xs text-muted-foreground">
-                          (Min ₹{product.minPriceInr || 1})
+                        <span className="text-3xl font-extrabold text-ink">
+                          ₹{pwywError ? minPwywPrice : customPrice}
                         </span>
+                        <span className="text-xs text-muted-foreground">(Min ₹{minPwywPrice})</span>
                       </div>
                       <div className="space-y-1">
-                        <label className="text-xs font-semibold text-ink">Name a fair price (₹):</label>
+                        <label htmlFor="pwyw-price" className="text-xs font-semibold text-ink">
+                          Name a fair price (₹):
+                        </label>
                         <Input
+                          id="pwyw-price"
                           type="number"
-                          min={product.minPriceInr || 1}
-                          value={customPrice}
-                          onChange={(e) => setCustomPrice(Math.max(product.minPriceInr || 1, Number(e.target.value) || 0))}
+                          inputMode="numeric"
+                          min={minPwywPrice}
+                          max={500000}
+                          value={customPriceRaw}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            setCustomPriceRaw(raw);
+                            const n = Number(raw);
+                            if (Number.isInteger(n) && n >= minPwywPrice && n <= 500000) {
+                              setCustomPrice(n);
+                              if (appliedDiscount) setAppliedDiscount(null);
+                            }
+                          }}
+                          aria-invalid={Boolean(pwywError)}
                           className="h-10 text-sm"
                         />
+                        {pwywError && (
+                          <p role="alert" className="text-xs font-semibold text-destructive">
+                            {pwywError}
+                          </p>
+                        )}
                       </div>
                     </div>
                   ) : (
@@ -444,14 +545,20 @@ export function PublicProductPage() {
                 <div className="flex items-center gap-1.5 text-xs text-muted-foreground bg-muted/40 px-3 py-1.5 rounded-xl border border-border/60">
                   <Sparkles className="h-3.5 w-3.5 text-primary" />
                   <span>
-                    <strong className="text-ink">{product.salesCount}</strong> {product.salesCount === 1 ? "sale" : "sales"} recorded
+                    <strong className="text-ink">{product.salesCount}</strong>{" "}
+                    {product.salesCount === 1 ? "sale" : "sales"} recorded
                   </span>
                 </div>
               )}
 
               {/* Purchase CTA */}
               <Button
-                onClick={() => setCheckoutOpen(true)}
+                type="button"
+                disabled={Boolean(pwywError)}
+                onClick={() => {
+                  setCheckoutError(null);
+                  setCheckoutOpen(true);
+                }}
                 className="w-full h-12 text-base font-bold bg-primary hover:bg-primary/90 text-primary-foreground rounded-2xl shadow-xs transition-all active:scale-[0.99]"
               >
                 {isFree ? (
@@ -510,7 +617,8 @@ export function PublicProductPage() {
                   Purchase Successful
                 </div>
                 <p className="text-muted-foreground leading-relaxed">
-                  A receipt and signed download links have been sent to <strong>{buyerEmail}</strong>.
+                  A receipt and signed download links have been sent to{" "}
+                  <strong>{buyerEmail}</strong>.
                 </p>
               </div>
 
@@ -519,38 +627,92 @@ export function PublicProductPage() {
                 <div className="text-xs font-bold uppercase tracking-wider text-ink">
                   Available Files ({files.length})
                 </div>
-                <div className="space-y-2">
-                  {files.map((file) => (
-                    <div
-                      key={file.id}
-                      className="flex items-center justify-between p-3 rounded-xl border border-border bg-card"
-                    >
-                      <div className="truncate pr-2">
-                        <div className="font-semibold text-xs text-ink truncate">{file.file_name}</div>
-                        <div className="text-[10px] text-muted-foreground">{formatBytes(file.size_bytes)}</div>
-                      </div>
-                      <Button
-                        size="sm"
-                        onClick={() => handleDownloadFile(purchasedOrder.downloadToken, file.file_name)}
-                        disabled={downloading === file.file_name}
-                        className="h-8 rounded-lg font-bold text-xs shrink-0"
+                {files.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
+                    No files attached to this product yet. Your order receipt has been saved.
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {files.map((file) => (
+                      <div
+                        key={file.id}
+                        className="flex items-center justify-between gap-2 p-3 rounded-xl border border-border bg-card"
                       >
-                        {downloading === file.file_name ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <>
-                            <Download className="mr-1.5 h-3.5 w-3.5" />
-                            Download
-                          </>
-                        )}
-                      </Button>
-                    </div>
-                  ))}
-                </div>
+                        <div className="min-w-0 truncate pr-2">
+                          <div className="font-semibold text-xs text-ink truncate">
+                            {file.file_name}
+                          </div>
+                          <div className="text-[10px] text-muted-foreground">
+                            {formatBytes(file.size_bytes)}
+                          </div>
+                        </div>
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() =>
+                            handleDownloadFile(purchasedOrder.downloadToken, file.file_name)
+                          }
+                          disabled={downloading === file.file_name}
+                          className="h-8 rounded-lg font-bold text-xs shrink-0"
+                        >
+                          {downloading === file.file_name ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                          ) : (
+                            <>
+                              <Download className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                              Download
+                            </>
+                          )}
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
-              <div className="pt-2">
+              <div className="space-y-2 pt-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Link
+                    to="/d/$token"
+                    params={{ token: purchasedOrder.downloadToken }}
+                    className="text-xs font-semibold text-primary hover:underline"
+                  >
+                    Open dedicated download page
+                  </Link>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleResendReceipt}
+                    disabled={resendBusy}
+                    className="h-8 px-2.5 text-xs font-semibold text-muted-foreground hover:text-ink"
+                  >
+                    {resendBusy ? (
+                      <>
+                        <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                        Sending...
+                      </>
+                    ) : (
+                      <>
+                        <Mail className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                        Re-send receipt
+                      </>
+                    )}
+                  </Button>
+                </div>
+                {resendFeedback && (
+                  <p
+                    role="status"
+                    className={`text-xs font-medium ${resendFeedback.ok ? "text-emerald-600" : "text-destructive"}`}
+                  >
+                    {resendFeedback.text}
+                  </p>
+                )}
+              </div>
+
+              <div className="pt-1">
                 <Button
+                  type="button"
                   variant="outline"
                   className="w-full rounded-xl"
                   onClick={() => setCheckoutOpen(false)}
@@ -571,8 +733,11 @@ export function PublicProductPage() {
 
               <div className="space-y-3">
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-ink">Full Name</label>
+                  <label htmlFor="checkout-buyer-name" className="text-xs font-semibold text-ink">
+                    Full Name
+                  </label>
                   <Input
+                    id="checkout-buyer-name"
                     placeholder="e.g. Maya Lin"
                     value={buyerName}
                     onChange={(e) => setBuyerName(e.target.value)}
@@ -582,8 +747,11 @@ export function PublicProductPage() {
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-ink">Email Address</label>
+                  <label htmlFor="checkout-buyer-email" className="text-xs font-semibold text-ink">
+                    Email Address
+                  </label>
                   <Input
+                    id="checkout-buyer-email"
                     type="email"
                     placeholder="you@domain.com"
                     value={buyerEmail}
@@ -599,7 +767,10 @@ export function PublicProductPage() {
                 {/* Discount Code input */}
                 {!isFree && (
                   <div className="space-y-1 pt-1">
-                    <label className="text-xs font-semibold text-ink flex items-center justify-between">
+                    <label
+                      htmlFor="checkout-discount-code"
+                      className="text-xs font-semibold text-ink flex items-center justify-between"
+                    >
                       <span>Discount Code</span>
                       {appliedDiscount && (
                         <span className="text-emerald-600 font-bold text-[11px]">
@@ -609,6 +780,7 @@ export function PublicProductPage() {
                     </label>
                     <div className="flex gap-2">
                       <Input
+                        id="checkout-discount-code"
                         placeholder="e.g. LAUNCH50"
                         value={discountCode}
                         onChange={(e) => setDiscountCode(e.target.value.toUpperCase())}

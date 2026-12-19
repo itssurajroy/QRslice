@@ -19,12 +19,12 @@ export const myProfileQuery = queryOptions({
     const profile = profiles?.find((p) => p.id === selected) ?? profiles?.[0] ?? null;
     if (!profile) return null;
 
-    // Admin power: Administrators automatically receive full Business plan privileges everywhere
+    // Administrators receive Business plan privileges via user_roles RBAC check
     const { data: isAdmin } = await supabase.rpc("has_role", {
       _user_id: u.user.id,
       _role: "admin",
     });
-    if (isAdmin || u.user.email === "surajrai1204@gmail.com") {
+    if (isAdmin) {
       return {
         ...profile,
         plan: "business",
@@ -51,7 +51,7 @@ export const myProfilesQuery = queryOptions({
       _user_id: u.user.id,
       _role: "admin",
     });
-    if (isAdmin || u.user.email === "surajrai1204@gmail.com") {
+    if (isAdmin) {
       return rawProfiles.map((p) => ({ ...p, plan: "business" }));
     }
     return rawProfiles;
