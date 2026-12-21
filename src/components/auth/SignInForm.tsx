@@ -27,10 +27,13 @@ function getSafeRedirectPath(raw: unknown): string {
 
 export function SignInForm({
   onSwitchToSignUp,
+  onSuccess,
   idPrefix = "",
   compact = false,
 }: {
   onSwitchToSignUp?: () => void;
+  /** Called after sign-in (and MFA, when required) succeeds, before redirect. */
+  onSuccess?: () => void;
   idPrefix?: string;
   /** Tighter spacing for the auth popup, matching the create-account form. */
   compact?: boolean;
@@ -163,6 +166,11 @@ export function SignInForm({
           setMfaModalOpen(true);
           return;
         }
+        // AAL2 is required but no verified factor could be loaded: never
+        // fall through to the dashboard on an AAL1 session.
+        await supabase.auth.signOut();
+        setError("Two-factor verification could not be started. Please sign in again.");
+        return;
       }
 
       const access = await checkAccess();
@@ -171,6 +179,7 @@ export function SignInForm({
         setError("Your account is suspended. Please contact safety@qrslice.com.");
         return;
       }
+      onSuccess?.();
       await nav({ to: redirectTarget as "/dashboard" });
     } catch {
       setError("Couldn't open your account. Please try again.");
@@ -190,6 +199,7 @@ export function SignInForm({
         setError("Your account is suspended. Please contact safety@qrslice.com.");
         return;
       }
+      onSuccess?.();
       await nav({ to: redirectTarget as "/dashboard" });
     } catch {
       setError("Failed to open your account after 2FA verification.");

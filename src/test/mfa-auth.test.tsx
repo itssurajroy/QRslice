@@ -107,6 +107,46 @@ describe("MFA (Multi-Factor Authentication) Suite", () => {
         expect(screen.getByDisplayValue("JBSWY3DPEHPK3PXP")).toBeDefined();
       });
     });
+
+    it("unenrolls stale unverified factors before enrolling again", async () => {
+      mockListFactors.mockResolvedValue({
+        data: {
+          totp: [],
+          all: [
+            {
+              id: "factor-stale",
+              friendly_name: "QRslice Authenticator (old)",
+              factor_type: "totp",
+              status: "unverified",
+              created_at: new Date().toISOString(),
+              updated_at: new Date().toISOString(),
+            },
+          ],
+        },
+        error: null,
+      });
+      mockUnenroll.mockResolvedValue({ data: { id: "factor-stale" }, error: null });
+      mockEnroll.mockResolvedValue({
+        data: {
+          id: "factor-new",
+          type: "totp",
+          totp: { secret: "JBSWY3DPEHPK3PXP", uri: "otpauth://totp/QRslice:test" },
+        },
+        error: null,
+      });
+
+      render(<MfaSettingsSection />);
+      await waitFor(() => {
+        expect(screen.getByText("Enable 2FA Authenticator")).toBeDefined();
+      });
+      fireEvent.click(screen.getByText("Enable 2FA Authenticator"));
+
+      await waitFor(() => {
+        expect(mockUnenroll).toHaveBeenCalledWith({ factorId: "factor-stale" });
+        expect(mockEnroll).toHaveBeenCalled();
+        expect(screen.getByText("Set Up Authenticator App")).toBeDefined();
+      });
+    });
   });
 
   describe("MfaChallengeDialog", () => {

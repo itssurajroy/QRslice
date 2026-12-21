@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useRouterState } from "@tanstack/react-router";
 import { X } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { SignInForm } from "@/components/auth/SignInForm";
@@ -7,6 +8,13 @@ import { SignUpForm } from "@/components/auth/SignUpForm";
 export type AuthTab = "sign-in" | "sign-up";
 
 const OPEN_AUTH_EVENT = "qrslice:open-auth";
+const CLOSE_AUTH_EVENT = "qrslice:close-auth";
+
+/** Close the auth popup from anywhere (e.g. after a successful sign-in). */
+export function closeAuthModal() {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new Event(CLOSE_AUTH_EVENT));
+}
 
 /** Open the auth popup from anywhere without navigating to a separate page. */
 export function openAuthModal(tab: AuthTab = "sign-in") {
@@ -32,6 +40,14 @@ export function AuthModal() {
   const closeRef = useRef<HTMLButtonElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const openerRef = useRef<Element | null>(null);
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+
+  // The popup lives in the root layout, so navigation (successful login
+  // redirect, forgot-password link, etc.) does not unmount it. Close it
+  // whenever the route changes so it never stays over the next page.
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
 
   useEffect(() => {
     const onOpen = (event: Event) => {
@@ -40,8 +56,13 @@ export function AuthModal() {
       setTab(detail === "sign-up" ? "sign-up" : "sign-in");
       setOpen(true);
     };
+    const onClose = () => setOpen(false);
     window.addEventListener(OPEN_AUTH_EVENT, onOpen);
-    return () => window.removeEventListener(OPEN_AUTH_EVENT, onOpen);
+    window.addEventListener(CLOSE_AUTH_EVENT, onClose);
+    return () => {
+      window.removeEventListener(OPEN_AUTH_EVENT, onOpen);
+      window.removeEventListener(CLOSE_AUTH_EVENT, onClose);
+    };
   }, []);
 
   useEffect(() => {
@@ -132,9 +153,19 @@ export function AuthModal() {
         </div>
 
         {tab === "sign-in" ? (
-          <SignInForm idPrefix="modal-" compact onSwitchToSignUp={() => switchTab("sign-up")} />
+          <SignInForm
+            idPrefix="modal-"
+            compact
+            onSwitchToSignUp={() => switchTab("sign-up")}
+            onSuccess={() => setOpen(false)}
+          />
         ) : (
-          <SignUpForm idPrefix="modal-" compact onSwitchToSignIn={() => switchTab("sign-in")} />
+          <SignUpForm
+            idPrefix="modal-"
+            compact
+            onSwitchToSignIn={() => switchTab("sign-in")}
+            onSuccess={() => setOpen(false)}
+          />
         )}
       </div>
     </div>

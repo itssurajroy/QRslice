@@ -31,10 +31,13 @@ function getSafeRedirectPath(raw: unknown): string {
 
 export function SignUpForm({
   onSwitchToSignIn,
+  onSuccess,
   idPrefix = "",
   compact = false,
 }: {
   onSwitchToSignIn?: () => void;
+  /** Called after sign-up creates a session, before redirect. */
+  onSuccess?: () => void;
   idPrefix?: string;
   /** Tighter spacing for the auth popup, so the whole form fits the viewport. */
   compact?: boolean;
@@ -203,6 +206,7 @@ export function SignUpForm({
       return;
     }
 
+    onSuccess?.();
     await nav({ to: redirectTarget as "/dashboard" });
   };
 

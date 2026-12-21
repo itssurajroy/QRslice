@@ -88,16 +88,25 @@ export function RevealManager() {
 
   useEffect(() => {
     let raf = 0;
+    let mutations: MutationObserver | null = null;
     const schedule = () => {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(scan);
     };
-    schedule();
-    const mutations = new MutationObserver(schedule);
-    mutations.observe(document.body, { childList: true, subtree: true });
+    // Defer the initial DOM mutation pass and observer until React finishes
+    // hydrating streamed/lazy route boundaries so added classes/attributes
+    // (qs-reveal, is-revealed, data-reveal-observed) never trigger hydration
+    // mismatches. Content remains visible until scan() adds html.qs-js.
+    const start = () => {
+      schedule();
+      mutations = new MutationObserver(schedule);
+      mutations.observe(document.body, { childList: true, subtree: true });
+    };
+    const timer = window.setTimeout(start, 250);
     return () => {
+      window.clearTimeout(timer);
       cancelAnimationFrame(raf);
-      mutations.disconnect();
+      mutations?.disconnect();
     };
   }, [pathname]);
 

@@ -64,8 +64,11 @@ export function MfaSettingsSection() {
         console.warn("MFA listFactors warning:", error.message);
         setFactors([]);
       } else {
-        const totpFactors = (data?.totp ?? []) as MfaFactor[];
-        setFactors(totpFactors);
+        // data.totp only contains verified factors; data.all also carries
+        // unverified leftovers from cancelled enrolments, which we need to
+        // see so they can be cleaned up before enrolling again.
+        const all = (data?.all ?? data?.totp ?? []) as MfaFactor[];
+        setFactors(all.filter((f) => f.factor_type === "totp"));
       }
     } catch (err: any) {
       console.warn("Error fetching MFA factors:", err.message);
@@ -85,9 +88,21 @@ export function MfaSettingsSection() {
     try {
       setEnrolling(true);
       setVerifyCode("");
+      // Clean up unverified factors left behind by cancelled or failed
+      // enrolments. Without this, re-enrolling fails (duplicate friendly
+      // name) or piles up dead factors on the account.
+      const { data: existing } = await supabase.auth.mfa.listFactors();
+      const stale = ((existing?.all ?? []) as MfaFactor[]).filter(
+        (f) => f.factor_type === "totp" && f.status === "unverified",
+      );
+      for (const factor of stale) {
+        await supabase.auth.mfa.unenroll({ factorId: factor.id });
+      }
       const { data, error } = await supabase.auth.mfa.enroll({
         factorType: "totp",
-        friendlyName: `QRslice Authenticator (${new Date().toLocaleDateString("en-IN")})`,
+        // Unique per attempt: Supabase rejects a second factor with the
+        // same friendly name, so a date-only name broke same-day retries.
+        friendlyName: `QRslice Authenticator (${new Date().toLocaleString("en-IN")})`,
       });
 
       if (error) {
@@ -100,18 +115,28 @@ export function MfaSettingsSection() {
         const secretCode = data.totp.secret;
         setSecret(secretCode);
 
-        // Generate QR code data URL from totp.uri or qr_code
+        // Generate QR code data URL from totp.uri, falling back to the
+        // qr_code Supabase returns (an SVG string, not always a data URL).
         const uri = data.totp.uri;
+        let qrUrl: string | null = null;
         if (uri) {
-          const qrUrl = await QRCode.toDataURL(uri, {
-            margin: 2,
-            width: 240,
-            color: { dark: "#1E1B4B", light: "#FFFFFF" },
-          });
-          setQrCodeDataUrl(qrUrl);
-        } else if (data.totp.qr_code) {
-          setQrCodeDataUrl(data.totp.qr_code);
+          try {
+            qrUrl = await QRCode.toDataURL(uri, {
+              margin: 2,
+              width: 240,
+              color: { dark: "#1E1B4B", light: "#FFFFFF" },
+            });
+          } catch {
+            qrUrl = null;
+          }
         }
+        if (!qrUrl && data.totp.qr_code) {
+          const raw = data.totp.qr_code;
+          qrUrl = raw.startsWith("data:")
+            ? raw
+            : `data:image/svg+xml;utf8,${encodeURIComponent(raw)}`;
+        }
+        setQrCodeDataUrl(qrUrl);
         setEnrollModalOpen(true);
       }
     } catch (err: any) {
@@ -136,18 +161,39 @@ export function MfaSettingsSection() {
       });
 
       if (error) {
-        toast.error(error.message || "Invalid authentication code. Please check your app.");
+        setVerifyCode("");
+        toast.error(
+          "That code did not match. Wait for a fresh 6-digit code in your app and try again.",
+        );
         return;
       }
 
       toast.success("Two-Factor Authentication (MFA) successfully enabled!");
       setEnrollModalOpen(false);
       setVerifyCode("");
+      setFactorId(null);
+      setSecret(null);
+      setQrCodeDataUrl(null);
       await fetchFactors();
     } catch (err: any) {
       toast.error(err.message || "Verification failed. Please try again.");
     } finally {
       setVerifying(false);
+    }
+  };
+
+  // Closing the enrolment dialog without verifying must remove the pending
+  // unverified factor, otherwise it blocks the next enrolment attempt.
+  const cancelEnrollment = async () => {
+    const pendingId = factorId;
+    setEnrollModalOpen(false);
+    setVerifyCode("");
+    setFactorId(null);
+    setSecret(null);
+    setQrCodeDataUrl(null);
+    if (pendingId) {
+      await supabase.auth.mfa.unenroll({ factorId: pendingId });
+      await fetchFactors();
     }
   };
 
@@ -159,7 +205,12 @@ export function MfaSettingsSection() {
       });
 
       if (error) {
-        toast.error(error.message || "Failed to disable authenticator.");
+        const msg = error.message.toLowerCase();
+        toast.error(
+          msg.includes("aal2") || msg.includes("assurance")
+            ? "Sign out and sign in again with your authenticator code first, then remove it."
+            : error.message || "Failed to disable authenticator.",
+        );
         return;
       }
 
@@ -299,7 +350,12 @@ export function MfaSettingsSection() {
       </div>
 
       {/* Enrollment Dialog */}
-      <Dialog open={enrollModalOpen} onOpenChange={setEnrollModalOpen}>
+      <Dialog
+        open={enrollModalOpen}
+        onOpenChange={(open) => {
+          if (!open && !verifying) void cancelEnrollment();
+        }}
+      >
         <DialogContent className="max-w-md rounded-3xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-lg">
@@ -396,7 +452,7 @@ export function MfaSettingsSection() {
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => setEnrollModalOpen(false)}
+              onClick={() => void cancelEnrollment()}
               disabled={verifying}
               className="text-xs font-semibold"
             >
@@ -447,6 +503,15 @@ export function MfaChallengeDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Fresh state every time the challenge is shown again.
+  useEffect(() => {
+    if (open) {
+      setCode("");
+      setBusy(false);
+      setError(null);
+    }
+  }, [open]);
+
   const handleVerify = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (code.length !== 6) {
@@ -464,20 +529,30 @@ export function MfaChallengeDialog({
       });
 
       if (verifyErr) {
-        setError(verifyErr.message || "Invalid security code. Please check your app.");
+        setCode("");
+        setError("That code did not match. Wait for a fresh code in your app and try again.");
         setBusy(false);
         return;
       }
 
       onSuccess();
     } catch (err: any) {
+      setCode("");
       setError(err.message || "Verification failed. Please try again.");
       setBusy(false);
     }
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        // Closing via X / Esc / backdrop must behave like Cancel (sign
+        // out), never leave a half-authenticated AAL1 session behind.
+        if (!next && !busy) onCancel();
+        else if (next) onOpenChange(next);
+      }}
+    >
       <DialogContent className="max-w-md rounded-3xl">
         <DialogHeader>
           <div className="mx-auto p-3 rounded-2xl bg-primary/10 text-primary w-fit mb-2">
