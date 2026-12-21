@@ -35,7 +35,7 @@ export default defineConfig(({ command }) => ({
     react(),
     command === "build" &&
       nitro({
-        preset: "cloudflare-module",
+        preset: process.env.VERCEL ? "vercel" : "cloudflare-module",
       }),
   ].filter(Boolean),
 }));

@@ -78,3 +78,5 @@ image-originals/
 
 .agents/
 .tanstack/
+.vercel
+.env*

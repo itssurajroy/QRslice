@@ -98,7 +98,7 @@ export function PlanLock({ title, feature, description, requiredPlan = "pro" }: 
         <div className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-6 space-y-4">
           <div className="relative overflow-hidden rounded-2xl border border-border/80 bg-[#160B33]">
             <img
-              src="/images/features/auto-media-kit.jpg"
+              src="/images/features/auto-media-kit.webp"
               alt="Auto-Updating Creator Media Kit"
               className="w-full h-44 sm:h-52 object-cover object-center"
             />
