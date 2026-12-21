@@ -23,10 +23,9 @@ export const Route = createFileRoute("/refund-policy")({
 
 const SECTIONS: LegalSection[] = [
   { id: "overview", title: "Overview & Principles" },
-  { id: "subscriptions", title: "SaaS Subscriptions & 7-Day Guarantee" },
+  { id: "subscriptions", title: "Subscriptions & Refunds" },
   { id: "cancellations", title: "Cancellation Process" },
   { id: "upi-tips", title: "Creator Direct UPI Tips" },
-  { id: "merchandise", title: "Physical Products" },
   { id: "request-refund", title: "How to Request a Refund" },
   { id: "chargebacks", title: "Disputes & Chargebacks" },
 ];
@@ -50,8 +49,8 @@ export function RefundPolicyPage() {
           <div className="flex items-start gap-2">
             <CheckCircle2 className="h-4 w-4 text-success shrink-0 mt-0.5" />
             <span>
-              <strong>7-Day Money-Back Guarantee:</strong> Full 100% refund for first-time annual
-              Pro and Business subscribers within 7 days.
+              <strong>Subscription Refunds:</strong> Refund requests are reviewed individually on
+              a case-by-case basis through our support team.
             </span>
           </div>
           <div className="flex items-start gap-2">
@@ -71,8 +70,8 @@ export function RefundPolicyPage() {
           <div className="flex items-start gap-2">
             <CheckCircle2 className="h-4 w-4 text-success shrink-0 mt-0.5" />
             <span>
-              <strong>Fast Bank Processing:</strong> Approved refunds are credited back to your
-              original payment method within 5–7 business days.
+              <strong>Refund Processing:</strong> Approved refunds are returned to your original
+              payment method according to your payment provider's settlement schedule.
             </span>
           </div>
         </div>
@@ -100,28 +99,22 @@ export function RefundPolicyPage() {
         className="scroll-mt-28 space-y-4 rounded-3xl border border-[#EEEAFE] bg-white p-6 sm:p-9 shadow-sm"
       >
         <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#17142B]">
-          2. SaaS Subscriptions & 7-Day Money-Back Guarantee
+          2. Subscriptions & Refunds
         </h2>
         <div className="space-y-3 text-[15px] leading-[1.8] text-[#4B4763]">
           <div className="rounded-2xl border border-[#EEEAFE] bg-[#FBFAFF] p-5 space-y-2">
-            <p className="font-semibold text-ink">Annual Subscriptions (Pro & Business):</p>
+            <p className="font-semibold text-ink">Paid Subscriptions (Pro & Business):</p>
             <p className="text-xs">
-              If you purchase a new annual subscription and decide that QRslice is not right for
-              your needs, you may request a{" "}
-              <strong>100% full refund within seven (7) calendar days</strong> of your initial
-              purchase date. No questions asked.
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-[#EEEAFE] bg-[#FBFAFF] p-5 space-y-2">
-            <p className="font-semibold text-ink">Monthly Subscriptions:</p>
-            <p className="text-xs">
-              Monthly subscriptions provide immediate access to premium features (dynamic QR
-              routing, custom domains, white-label attribution). Because server resources and edge
-              bandwidth are provisioned immediately upon upgrade, monthly payments are generally
-              non-refundable for the active billing month. However, if platform service downtime
-              exceeds 12 consecutive hours or billing occurred due to a verifiable technical glitch,
-              a full or prorated refund will be promptly issued.
+              Paid plans provide immediate access to digital software features. You can cancel
+              renewal at any time from your dashboard. Refund requests for duplicate charges,
+              billing errors, or other eligible issues are reviewed case by case by contacting{" "}
+              <a
+                href="mailto:support@qrslice.com"
+                className="font-semibold text-primary underline"
+              >
+                support@qrslice.com
+              </a>
+              .
             </p>
           </div>
         </div>
@@ -198,26 +191,11 @@ export function RefundPolicyPage() {
 
       {/* Section 5 */}
       <section
-        id="merchandise"
-        className="scroll-mt-28 space-y-4 rounded-3xl border border-[#EEEAFE] bg-white p-6 sm:p-9 shadow-sm"
-      >
-        <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#17142B]">
-          5. Physical Products
-        </h2>
-        <p className="text-[15px] leading-[1.85] text-[#4B4763]">
-          QRslice does not currently sell physical merchandise, NFC cards, or printed QR stickers.
-          If physical products are offered in the future, the price, delivery, and refund terms for
-          those products will be shown before you pay.
-        </p>
-      </section>
-
-      {/* Section 6 */}
-      <section
         id="request-refund"
         className="scroll-mt-28 space-y-4 rounded-3xl border border-[#EEEAFE] bg-white p-6 sm:p-9 shadow-sm"
       >
         <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#17142B]">
-          6. How to Request a Refund
+          5. How to Request a Refund
         </h2>
         <p className="text-[15px] leading-[1.85] text-[#4B4763]">
           To initiate an eligible refund for your subscription, submit a request via one of the

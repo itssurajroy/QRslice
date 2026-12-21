@@ -25,7 +25,7 @@ import { breadcrumbJsonLd, buildPageHead } from "@/lib/seo";
 export const Route = createFileRoute("/contact")({
   head: () =>
     buildPageHead({
-      title: "Contact Us & Grievance Redressal | QRslice",
+      title: "Contact Us | QRslice",
       description:
         "Contact QRslice for account help, billing questions, privacy requests, or reporting abuse. Use the form and pick the category that fits.",
       path: "/contact",
@@ -112,7 +112,7 @@ export function ContactPage() {
               Contact
             </h1>
             <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-[#4B4566] md:text-lg">
-              Page, QR, billing, privacy, or grievance — send the form and pick a category.
+              Page, QR, billing, privacy, or copyright (DMCA) — send the form or email support@qrslice.com.
             </p>
           </div>
         </section>
@@ -250,7 +250,7 @@ export function ContactPage() {
                         <option value="billing">Billing, Subscriptions & Invoicing</option>
                         <option value="refund">Refund Request</option>
                         <option value="grievance">
-                          Statutory Grievance / Privacy Request (DPDP Act)
+                          Privacy / Data / Copyright (DMCA) Request
                         </option>
                         <option value="copyright">Copyright or trademark report</option>
                         <option value="enterprise">Custom domain help</option>
@@ -367,7 +367,7 @@ export function ContactPage() {
                 </div>
               </div>
 
-              {/* Grievance & Privacy Card */}
+              {/* Privacy & DMCA Contact Card */}
               <div className="rounded-3xl border border-[#E4DEFF] bg-white p-6 shadow-sm space-y-4">
                 <div className="flex items-center gap-2.5">
                   <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#EEEAFE] text-[#4328D9]">
@@ -375,19 +375,26 @@ export function ContactPage() {
                   </div>
                   <div>
                     <h3 className="text-base font-extrabold text-[#17142B]">
-                      Grievance and privacy
+                      Privacy &amp; DMCA contact
                     </h3>
-                    <p className="text-xs text-[#4B4566]">QRslice support &amp; data requests</p>
+                    <p className="text-xs text-[#4B4566]">support@qrslice.com</p>
                   </div>
                 </div>
 
                 <div className="space-y-2 text-sm text-[#4B4566] leading-relaxed">
                   <p>
-                    Select{" "}
+                    For privacy, data requests, or copyright/DMCA takedown notices, email{" "}
+                    <a
+                      href="mailto:support@qrslice.com"
+                      className="font-bold text-[#4328D9] underline"
+                    >
+                      support@qrslice.com
+                    </a>{" "}
+                    or select{" "}
                     <strong className="text-[#17142B]">
-                      Statutory Grievance / Privacy Request (DPDP Act)
+                      Privacy / Data / Copyright (DMCA) Request
                     </strong>{" "}
-                    in the form category dropdown to route your request.
+                    in the form.
                   </p>
                 </div>
 
@@ -514,7 +521,7 @@ export function ContactPage() {
                   desc: "The invoice or order reference and the plan you bought. Cancelling first stops renewal; refund eligibility is set out in the Refund & Cancellation Policy linked above.",
                 },
                 {
-                  title: "Grievance / privacy (DPDP Act)",
+                  title: "Privacy / data / DMCA",
                   desc: "What data the request is about and the email tied to the account, so we can verify it is yours. Account deletion is also self-serve in Dashboard > Settings > Account.",
                 },
                 {

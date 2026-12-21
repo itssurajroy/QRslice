@@ -30,7 +30,7 @@ const SECTIONS: LegalSection[] = [
   { id: "sharing-storage", title: "Sub-Processors & Data Storage" },
   { id: "advertising", title: "Advertising & Google AdSense" },
   { id: "retention", title: "Data Retention & Erasure" },
-  { id: "dpdp-rights", title: "Your Rights under DPDP Act & GDPR" },
+  { id: "dpdp-rights", title: "Your Privacy Rights & Choices" },
   { id: "security", title: "Security Measures & Standards" },
   { id: "minors", title: "Children's Privacy Protections" },
   { id: "grievance-officer", title: "Questions & Contact" },
@@ -181,41 +181,38 @@ export function PrivacyPage() {
         className="scroll-mt-28 space-y-4 rounded-3xl border border-[#EEEAFE] bg-white p-6 sm:p-9 shadow-sm"
       >
         <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#17142B]">
-          4. Legal Grounds for Processing (DPDP & GDPR)
+          4. Why We Process Your Information
         </h2>
         <div className="overflow-x-auto rounded-2xl border border-[#EEEAFE] shadow-sm">
-          <table className="w-full min-w-[560px] text-left text-[13px]">
+          <table className="w-full min-w-[420px] text-left text-[13px]">
             <thead className="bg-[#EEEAFE]/80 text-[#17142B] font-extrabold">
               <tr>
                 <th className="px-4 py-3.5 border-b border-[#DDD3FF]/70">Purpose</th>
-                <th className="px-4 py-3.5 border-b border-[#DDD3FF]/70">
-                  Legal Ground (DPDP Act)
-                </th>
-                <th className="px-4 py-3.5 border-b border-[#DDD3FF]/70">Legal Ground (GDPR)</th>
+                <th className="px-4 py-3.5 border-b border-[#DDD3FF]/70">Basis</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border text-muted-foreground">
               <tr>
                 <td className="p-3 font-medium text-ink">Account setup & page hosting</td>
-                <td className="px-4 py-3.5 leading-relaxed">Consent & Legitimate Use</td>
                 <td className="px-4 py-3.5 leading-relaxed">
-                  Performance of Contract (Art. 6(1)(b))
+                  Providing the service you signed up for
                 </td>
               </tr>
               <tr>
-                <td className="p-3 font-medium text-ink">Subscription billing & tax records</td>
-                <td className="px-4 py-3.5 leading-relaxed">Legal Obligation</td>
-                <td className="px-4 py-3.5 leading-relaxed">Legal Obligation (Art. 6(1)(c))</td>
+                <td className="p-3 font-medium text-ink">Subscription billing & records</td>
+                <td className="px-4 py-3.5 leading-relaxed">
+                  Billing administration and applicable legal obligations
+                </td>
               </tr>
               <tr>
-                <td className="p-3 font-medium text-ink">DDoS mitigation & fraud prevention</td>
-                <td className="px-4 py-3.5 leading-relaxed">Legitimate Use (Sec. 7)</td>
-                <td className="px-4 py-3.5 leading-relaxed">Legitimate Interests (Art. 6(1)(f))</td>
+                <td className="p-3 font-medium text-ink">Abuse & fraud prevention</td>
+                <td className="px-4 py-3.5 leading-relaxed">
+                  Protecting the platform and its users
+                </td>
               </tr>
               <tr>
-                <td className="p-3 font-medium text-ink">Marketing newsletters (optional)</td>
-                <td className="px-4 py-3.5 leading-relaxed">Affirmative Consent</td>
-                <td className="px-4 py-3.5 leading-relaxed">Freely Given Consent (Art. 6(1)(a))</td>
+                <td className="p-3 font-medium text-ink">Product updates (optional)</td>
+                <td className="px-4 py-3.5 leading-relaxed">Your opt-in preference</td>
               </tr>
             </tbody>
           </table>
@@ -341,11 +338,11 @@ export function PrivacyPage() {
           account via the Dashboard or request erasure:
         </p>
         <ul className="space-y-2 text-[15px] leading-[1.8] text-[#4B4763] list-disc pl-5 marker:text-[#5738F5]">
-          <li>Your public profile and bio links are taken offline immediately.</li>
-          <li>All uploaded avatar images and media kit banners are purged within 30 days.</li>
+          <li>Your public profile and bio links are taken offline when your account is deleted.</li>
+          <li>Uploaded avatar images and media assets are removed as part of account cleanup.</li>
           <li>
-            Financial records and tax invoices are retained for the statutory period required by
-            Indian tax authorities (typically 7 years) and subsequently permanently purged.
+            Billing records may be retained where required to meet applicable accounting or legal
+            obligations.
           </li>
         </ul>
       </section>
@@ -356,40 +353,40 @@ export function PrivacyPage() {
         className="scroll-mt-28 space-y-4 rounded-3xl border border-[#EEEAFE] bg-white p-6 sm:p-9 shadow-sm"
       >
         <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#17142B]">
-          9. Your Rights under DPDP Act 2023 & GDPR
+          9. Your Privacy Rights & Choices
         </h2>
         <p className="text-[15px] leading-[1.85] text-[#4B4763]">
-          Depending on your location, you hold significant statutory rights regarding your personal
-          data:
+          You can manage or request changes to your personal information at any time:
         </p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-muted-foreground">
           <div className="rounded-xl border border-border bg-card p-3.5 space-y-1">
             <p className="font-bold text-ink flex items-center gap-1.5">
-              <UserCheck className="h-4 w-4 text-primary" /> Right to Access & Summary
+              <UserCheck className="h-4 w-4 text-primary" /> Access & Export
             </p>
-            <p>Request a complete export of the personal data we hold about you.</p>
+            <p>Request a copy of the account data we hold about you.</p>
           </div>
           <div className="rounded-xl border border-border bg-card p-3.5 space-y-1">
             <p className="font-bold text-ink flex items-center gap-1.5">
-              <Lock className="h-4 w-4 text-primary" /> Right to Correction & Erasure
+              <Lock className="h-4 w-4 text-primary" /> Correction & Deletion
             </p>
-            <p>Update inaccurate profile details or request complete deletion of your data.</p>
+            <p>Update inaccurate profile details or request deletion of your account data.</p>
           </div>
           <div className="rounded-xl border border-border bg-card p-3.5 space-y-1">
             <p className="font-bold text-ink flex items-center gap-1.5">
-              <Eye className="h-4 w-4 text-primary" /> Right to Nominate (DPDP Sec. 14)
+              <Eye className="h-4 w-4 text-primary" /> Communication Preferences
+            </p>
+            <p>Opt out of optional product updates or newsletters at any time.</p>
+          </div>
+          <div className="rounded-xl border border-border bg-card p-3.5 space-y-1">
+            <p className="font-bold text-ink flex items-center gap-1.5">
+              <FileSpreadsheet className="h-4 w-4 text-primary" /> Questions & Requests
             </p>
             <p>
-              Nominate an individual to exercise your rights in the event of death or incapacity.
-            </p>
-          </div>
-          <div className="rounded-xl border border-border bg-card p-3.5 space-y-1">
-            <p className="font-bold text-ink flex items-center gap-1.5">
-              <FileSpreadsheet className="h-4 w-4 text-primary" /> Right to Grievance Redressal
-            </p>
-            <p>
-              Raise a grievance with QRslice through the contact form, or with the Data Protection
-              Board where applicable.
+              Email{" "}
+              <a href="mailto:support@qrslice.com" className="font-semibold text-primary underline">
+                support@qrslice.com
+              </a>{" "}
+              or use the contact form for privacy questions or data requests.
             </p>
           </div>
         </div>
@@ -435,9 +432,12 @@ export function PrivacyPage() {
           11. Children's Privacy Protections
         </h2>
         <p className="text-[15px] leading-[1.85] text-[#4B4763]">
-          QRslice does not knowingly process personal data of children under 13 without verifiable
-          parental consent, in accordance with Section 9 of the DPDP Act, 2023 and COPPA. If you
-          believe a minor has submitted personal data to us, please report it through the{" "}
+          QRslice is not intended for children under 13. If you believe a child has submitted
+          personal data to us, please report it to{" "}
+          <a href="mailto:support@qrslice.com" className="font-semibold text-primary underline">
+            support@qrslice.com
+          </a>{" "}
+          or through the{" "}
           <Link
             to="/contact"
             className="font-semibold text-[#5738F5] underline decoration-[#DDD3FF] underline-offset-4 transition hover:text-[#4328D9]"

@@ -192,8 +192,8 @@ export function TermsPage() {
           <p className="font-semibold text-ink">Renewal & Cancellation:</p>
           <p>
             Subscriptions automatically renew at the conclusion of each billing period unless
-            cancelled prior via your Dashboard settings. For complete refund criteria and money-back
-            guarantees, please consult our{" "}
+            cancelled prior via your Dashboard settings. For refund eligibility and details, please
+            consult our{" "}
             <Link to="/refund-policy" className="font-semibold text-primary underline">
               Refund Policy
             </Link>
