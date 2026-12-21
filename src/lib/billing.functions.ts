@@ -1,5 +1,4 @@
 import { createServerFn } from "@tanstack/react-start";
-import { getRequest } from "@tanstack/react-start/server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
   PLAN_PRICING,
@@ -148,12 +147,9 @@ function randomHex(byteCount: number): string {
 
 export function getWebhookSecret(overrideSecret?: string): string {
   if (overrideSecret) return overrideSecret;
-  return (
-    process.env["RAZORPAY_WEBHOOK_SECRET"] ||
-    process.env["RAZORPAY_KEY_SECRET"] ||
-    process.env["RAZORPAY_SECRET"] ||
-    ""
-  );
+  // Dedicated webhook secret only, fail closed: never fall back to the
+  // API key secret (a leaked key secret must not forge webhook events).
+  return process.env["RAZORPAY_WEBHOOK_SECRET"] || "";
 }
 
 /**
@@ -418,8 +414,32 @@ export function resolveWebhookPlanProvisioning(eventData: WebhookEventPayload) {
 }
 
 /**
+ * Supabase returns errors instead of throwing. A webhook DB failure must
+ * throw so the route answers non-2xx and Razorpay retries the delivery;
+ * swallowing it would acknowledge an event that was never applied.
+ * Only the error code/message are surfaced (never payloads or secrets).
+ */
+function assertWebhookDbOk(
+  operation: string,
+  error: { code?: string; message?: string } | null | undefined,
+): void {
+  if (error) {
+    throw new Error(
+      `Webhook ${operation} failed (${error.code || "unknown"}): ${error.message || "database error"}`,
+    );
+  }
+}
+
+/**
  * Shared idempotent DB synchronization helper for subscription webhook events.
- * Used by both `handleBillingWebhook` server function and `/api/webhooks/razorpay` route.
+ * Used by the `/api/webhooks/razorpay` route (the only webhook entry point).
+ *
+ * Contract: resolves only when the event is fully applied or permanently
+ * ignorable (validation failure, duplicate already provisioned, another
+ * account's order). Any database failure throws, and profiles.plan is
+ * only elevated after the subscription row is confirmed recorded, so a
+ * failed insert/update can never grant a paid plan or stop Razorpay
+ * from retrying.
  */
 export async function syncSubscriptionWebhookCore(parsed: WebhookEventPayload): Promise<{
   received: boolean;
@@ -552,62 +572,132 @@ export async function syncSubscriptionWebhookCore(parsed: WebhookEventPayload): 
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
   if (isActivation) {
+    // Without a real gateway id there is no idempotency key: a fabricated
+    // one would insert a fresh subscription (and extend the plan) on
+    // every redelivery. Permanently ignorable, so do not write anything.
+    if (!subEntity?.id && !payEntity?.order_id && !orderEntity?.id) {
+      return { received: true, ignored: "Missing gateway subscription/order id" };
+    }
+
     let existingSubId: string | undefined;
-    if (gatewaySubscriptionId) {
-      const { data: existing } = await supabaseAdmin
-        .from("subscriptions")
-        .select("id")
-        .eq("gateway_subscription_id", gatewaySubscriptionId)
-        .maybeSingle();
-      if (existing?.id) {
+    let skipSubscriptionWrite = false;
+    let profilePlan: SubscriptionPlan = plan;
+    const { data: existing, error: existingError } = await supabaseAdmin
+      .from("subscriptions")
+      .select("id, user_id, plan, status, current_period_end")
+      .eq("gateway_subscription_id", gatewaySubscriptionId)
+      .maybeSingle();
+    // Unknown existing state: fail (non-2xx, Razorpay retries) rather
+    // than risk a duplicate insert or elevating on a guess.
+    assertWebhookDbOk("subscription lookup", existingError);
+    if (existing?.id) {
+      if (existing.user_id && existing.user_id !== userId) {
+        return { received: true, ignored: "Gateway order belongs to another account" };
+      }
+      // One-time checkout orders are unique per purchase: a duplicate
+      // payment.captured / order.paid delivery must not reset the
+      // period and extend the plan. Subscription lifecycle events
+      // (charged/activated) still update below for real renewals.
+      if (parsed.event === "payment.captured" || parsed.event === "order.paid") {
+        const existingPeriodEndMs = existing.current_period_end
+          ? new Date(existing.current_period_end).getTime()
+          : 0;
+        if (
+          (existing.status !== "active" && existing.status !== "cancelled") ||
+          !Number.isFinite(existingPeriodEndMs) ||
+          existingPeriodEndMs <= Date.now()
+        ) {
+          // Replay of a payment whose paid period already ended must
+          // never re-elevate the profile.
+          return { received: true, ignored: "Duplicate payment event already provisioned" };
+        }
+        // Still in its paid period: skip the subscription write (no
+        // period extension) but re-assert the profile plan below, in
+        // case the first delivery died after inserting the row.
+        skipSubscriptionWrite = true;
+        profilePlan =
+          existing.plan === "business" ? "business" : existing.plan === "pro" ? "pro" : plan;
+      } else {
         existingSubId = existing.id;
       }
     }
 
-    if (existingSubId) {
-      await supabaseAdmin
-        .from("subscriptions")
-        .update({
+    if (!skipSubscriptionWrite) {
+      if (existingSubId) {
+        const { data: updatedSubs, error: updateError } = await supabaseAdmin
+          .from("subscriptions")
+          .update({
+            profile_id: profileId || null,
+            plan,
+            billing_cycle: billingCycle,
+            gateway: "razorpay",
+            gateway_customer_id: gatewayCustomerId,
+            status: "active",
+            amount_inr: amountInr,
+            current_period_start: currentPeriodStart,
+            current_period_end: currentPeriodEnd,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", existingSubId)
+          .select("id");
+        assertWebhookDbOk("subscription update", updateError);
+        if (!updatedSubs || updatedSubs.length === 0) {
+          throw new Error("Webhook subscription update failed: subscription row not found");
+        }
+      } else {
+        const { error: insertError } = await supabaseAdmin.from("subscriptions").insert({
+          user_id: userId,
           profile_id: profileId || null,
           plan,
           billing_cycle: billingCycle,
           gateway: "razorpay",
+          gateway_subscription_id: gatewaySubscriptionId,
           gateway_customer_id: gatewayCustomerId,
           status: "active",
           amount_inr: amountInr,
           current_period_start: currentPeriodStart,
           current_period_end: currentPeriodEnd,
           updated_at: new Date().toISOString(),
-        })
-        .eq("id", existingSubId);
-    } else {
-      await supabaseAdmin.from("subscriptions").insert({
-        user_id: userId,
-        profile_id: profileId || null,
-        plan,
-        billing_cycle: billingCycle,
-        gateway: "razorpay",
-        gateway_subscription_id: gatewaySubscriptionId,
-        gateway_customer_id: gatewayCustomerId,
-        status: "active",
-        amount_inr: amountInr,
-        current_period_start: currentPeriodStart,
-        current_period_end: currentPeriodEnd,
-        updated_at: new Date().toISOString(),
-      });
+        });
+        if (insertError?.code === "23505") {
+          // Concurrent duplicate delivery inserted first. Idempotent
+          // only if that row is this user's; fall through so the
+          // profile plan is still elevated if the winner died before
+          // doing so. Any other insert error throws below, before
+          // the profile is touched.
+          const { data: raced, error: racedError } = await supabaseAdmin
+            .from("subscriptions")
+            .select("id, user_id")
+            .eq("gateway_subscription_id", gatewaySubscriptionId)
+            .maybeSingle();
+          assertWebhookDbOk("duplicate subscription lookup", racedError);
+          if (!raced?.id) {
+            throw new Error(
+              "Webhook subscription insert failed: duplicate row could not be confirmed",
+            );
+          }
+          if (raced.user_id && raced.user_id !== userId) {
+            return { received: true, ignored: "Gateway order belongs to another account" };
+          }
+        } else {
+          assertWebhookDbOk("subscription insert", insertError);
+        }
+      }
     }
 
-    if (profileId) {
-      await supabaseAdmin
-        .from("profiles")
-        .update({ plan, updated_at: new Date().toISOString() })
-        .eq("id", profileId)
-        .eq("user_id", userId);
-    } else {
-      await supabaseAdmin
-        .from("profiles")
-        .update({ plan, updated_at: new Date().toISOString() })
-        .eq("user_id", userId);
+    // Elevate only now that the subscription row is confirmed recorded.
+    // A failed or zero-row profile update throws so Razorpay retries
+    // instead of the paid plan silently never landing.
+    let profileUpdate = supabaseAdmin
+      .from("profiles")
+      .update({ plan: profilePlan, updated_at: new Date().toISOString() });
+    profileUpdate = profileId
+      ? profileUpdate.eq("id", profileId).eq("user_id", userId)
+      : profileUpdate.eq("user_id", userId);
+    const { data: updatedProfiles, error: profileError } = await profileUpdate.select("id");
+    assertWebhookDbOk("profile plan update", profileError);
+    if (!updatedProfiles || updatedProfiles.length === 0) {
+      throw new Error("Webhook profile plan update failed: profile row not found");
     }
   } else if (isCancellation || isPause) {
     const nextSubStatus = isCancellation ? "cancelled" : "past_due";
@@ -622,26 +712,66 @@ export async function syncSubscriptionWebhookCore(parsed: WebhookEventPayload): 
     if (gatewaySubscriptionId) {
       updateQuery = updateQuery.eq("gateway_subscription_id", gatewaySubscriptionId);
     }
-    await updateQuery;
+    const { error: cancelError } = await updateQuery;
+    // Throw before touching profiles.plan: a failed cancellation must
+    // return non-2xx for retry, not be acknowledged as applied.
+    assertWebhookDbOk("subscription cancellation update", cancelError);
 
-    // Revert profiles to free if no other active subscription exists
-    const { data: remainingSubs } = await supabaseAdmin
+    // Cancellation stops renewal; paid access is retained until the end
+    // of the current paid cycle (refund policy). Only revert to Free
+    // when no subscription is still inside its paid period.
+    const { data: remainingSubs, error: remainingError } = await supabaseAdmin
       .from("subscriptions")
-      .select("plan")
+      .select("plan, status, current_period_end")
       .eq("user_id", userId)
-      .eq("status", "active")
-      .order("created_at", { ascending: false })
-      .limit(1);
+      .in("status", ["active", "cancelled"])
+      .order("created_at", { ascending: false });
+    // On error remainingSubs is null, which would read as "no paid
+    // period left" and wrongfully downgrade the profile to Free.
+    assertWebhookDbOk("remaining subscription lookup", remainingError);
 
-    const nextPlan = remainingSubs?.[0]?.plan || "free";
+    const inPeriod = (remainingSubs ?? []).find(
+      (s: any) => s.current_period_end && new Date(s.current_period_end).getTime() > Date.now(),
+    );
+    const nextPlan = inPeriod?.plan || "free";
 
-    await supabaseAdmin
+    const { error: profileError } = await supabaseAdmin
       .from("profiles")
       .update({ plan: nextPlan, updated_at: new Date().toISOString() })
       .eq("user_id", userId);
+    assertWebhookDbOk("profile plan update", profileError);
   }
 
   return { received: true, status };
+}
+
+/**
+ * Sandbox/mock billing grants a paid plan without money moving, so every
+ * sandbox path must pass ALL of these, with no exemptions:
+ *   1. Explicit opt-in: ALLOW_MOCK_BILLING === "true" (no other flag
+ *      enables it).
+ *   2. NODE_ENV on the allowlist below. "production", staging/preview,
+ *      and an unset NODE_ENV are all denied, even for admins.
+ *   3. The caller is a platform admin (assertSandboxAdmin), including in
+ *      tests: automated tests must set ALLOW_MOCK_BILLING=true with
+ *      NODE_ENV=test and use/mock an admin account. There is no test
+ *      exemption and no admin exemption from the env gate.
+ */
+const MOCK_BILLING_NODE_ENVS = new Set(["development", "test"]);
+
+function isMockBillingAllowed(): boolean {
+  return (
+    process.env["ALLOW_MOCK_BILLING"] === "true" &&
+    MOCK_BILLING_NODE_ENVS.has(process.env["NODE_ENV"] ?? "")
+  );
+}
+
+async function assertBillingSandboxAdmin(userId: string): Promise<void> {
+  if (!isMockBillingAllowed()) {
+    throw new Error("Unauthorized (403): Sandbox billing is disabled.");
+  }
+  const { assertSandboxAdmin } = await import("./razorpay.server");
+  await assertSandboxAdmin(userId);
 }
 
 // Bounded in-memory intent registry for verifying subscription checkout order parameters
@@ -703,7 +833,8 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
 
 /**
  * Server Function: createSubscriptionOrder
- * Creates a server-side Razorpay order (or sandbox order only in non-prod sandbox mode)
+ * Creates a server-side Razorpay order (or a sandbox order only when
+ * isMockBillingAllowed() passes and the caller is an admin)
  * for subscription plan upgrades.
  */
 export const createSubscriptionOrder = createServerFn({ method: "POST" })
@@ -752,12 +883,7 @@ export const createSubscriptionOrder = createServerFn({ method: "POST" })
     const { getRazorpayCredentials, createRazorpayOrder } = await import("./razorpay.server");
     const { keyId, keySecret } = getRazorpayCredentials();
 
-    const isProduction = process.env["NODE_ENV"] === "production";
-    const isSandboxEnabled =
-      !isProduction &&
-      (process.env["ALLOW_MOCK_BILLING"] === "true" ||
-        process.env["ENABLE_SANDBOX_PAYMENTS"] === "true" ||
-        process.env["NODE_ENV"] === "test");
+    const isSandboxEnabled = isMockBillingAllowed();
 
     if (keyId && keySecret) {
       const rzpOrder = await createRazorpayOrder({
@@ -803,6 +929,7 @@ export const createSubscriptionOrder = createServerFn({ method: "POST" })
     }
 
     if (isSandboxEnabled) {
+      await assertBillingSandboxAdmin(context.userId);
       const sandboxOrderId = `order_sandbox_${randomHex(8)}`;
       recordSubscriptionIntent(sandboxOrderId, {
         userId: context.userId,
@@ -897,12 +1024,7 @@ export const verifySubscriptionPayment = createServerFn({ method: "POST" })
       throw new Error("Payment amount does not match selected plan pricing.");
     }
 
-    const isProduction = process.env["NODE_ENV"] === "production";
-    const isSandboxEnabled =
-      !isProduction &&
-      (process.env["ALLOW_MOCK_BILLING"] === "true" ||
-        process.env["ENABLE_SANDBOX_PAYMENTS"] === "true" ||
-        process.env["NODE_ENV"] === "test");
+    const isSandboxEnabled = isMockBillingAllowed();
 
     const isSandboxOrder = data.razorpayOrderId.startsWith("order_sandbox_");
 
@@ -928,6 +1050,7 @@ export const verifySubscriptionPayment = createServerFn({ method: "POST" })
       if (!intent || !intent.sandbox) {
         throw new Error("Unauthorized (403): Invalid or missing sandbox order intent.");
       }
+      await assertBillingSandboxAdmin(context.userId);
     } else {
       const { verifyRazorpaySignature, fetchRazorpayOrderStatus } =
         await import("./razorpay.server");
@@ -1005,6 +1128,28 @@ export const verifySubscriptionPayment = createServerFn({ method: "POST" })
       .maybeSingle();
 
     let sub = existing;
+    if (sub) {
+      if (sub.user_id !== context.userId) {
+        throw new Error("Unauthorized (403): Subscription order belongs to another account.");
+      }
+      // A valid signature for an old payment stays valid forever, so
+      // replaying it must never re-activate an expired or cancelled
+      // subscription. Only an in-period active record is idempotent.
+      const periodEndMs = sub.current_period_end ? new Date(sub.current_period_end).getTime() : 0;
+      if (sub.status !== "active" || !Number.isFinite(periodEndMs) || periodEndMs <= Date.now()) {
+        throw new Error(
+          "Unauthorized (403): This payment has already been used and its period has ended.",
+        );
+      }
+      subscriptionOrderIntents.delete(data.razorpayOrderId);
+      return {
+        success: true,
+        subscription: sub,
+        plan: sub.plan,
+        amount: expectedAmountInr,
+        message: "Payment already verified for the current period.",
+      };
+    }
     if (!sub) {
       const { data: inserted, error: subErr } = await supabaseAdmin
         .from("subscriptions")
@@ -1025,11 +1170,51 @@ export const verifySubscriptionPayment = createServerFn({ method: "POST" })
         .single();
 
       if (subErr) {
-        console.error("[Billing] Failed to create subscription record:", subErr);
+        if (subErr.code !== "23505") {
+          // Never elevate profiles.plan without a subscription record
+          // behind it: a failed insert means no paid period exists, so
+          // fail before touching the profile and let the caller retry.
+          console.error("[Billing] Failed to create subscription record:", subErr);
+          throw new Error(
+            "Payment verified, but the subscription could not be recorded. Please retry or contact support.",
+          );
+        }
+        // Unique violation on gateway_subscription_id: a concurrent
+        // request already activated this order. Idempotent only if
+        // that row is this user's and still in its paid period (same
+        // replay rule as the existing-row check above); then fall
+        // through so the profile plan is still elevated exactly once
+        // in effect, even if the winning request died before doing so.
+        const { data: raced, error: racedErr } = await supabaseAdmin
+          .from("subscriptions")
+          .select("*")
+          .eq("gateway_subscription_id", data.razorpayOrderId)
+          .maybeSingle();
+        if (racedErr || !raced) {
+          console.error("[Billing] Duplicate subscription not readable:", racedErr);
+          throw new Error(
+            "Payment verified, but the subscription could not be confirmed. Please retry or contact support.",
+          );
+        }
+        if (raced.user_id !== context.userId) {
+          throw new Error("Unauthorized (403): Subscription order belongs to another account.");
+        }
+        const racedPeriodEndMs = raced.current_period_end
+          ? new Date(raced.current_period_end).getTime()
+          : 0;
+        if (
+          raced.status !== "active" ||
+          !Number.isFinite(racedPeriodEndMs) ||
+          racedPeriodEndMs <= Date.now()
+        ) {
+          throw new Error(
+            "Unauthorized (403): This payment has already been used and its period has ended.",
+          );
+        }
+        sub = raced;
+      } else {
+        sub = inserted;
       }
-      sub = inserted;
-    } else if (sub.user_id !== context.userId) {
-      throw new Error("Unauthorized (403): Subscription order belongs to another account.");
     }
 
     // Elevate profile(s) plan using service role
@@ -1057,35 +1242,11 @@ export const verifySubscriptionPayment = createServerFn({ method: "POST" })
     };
   });
 
-/**
- * Server Function: handleBillingWebhook
- * Verifies cryptographic HMAC-SHA256 webhook signature and provisions subscription/profile plans.
- */
-export const handleBillingWebhook = createServerFn({ method: "POST" })
-  .validator((d: { rawBody: string; signature?: string }) => d)
-  .handler(async ({ data }) => {
-    const request = getRequest();
-    const signature = data.signature || request?.headers?.get("x-razorpay-signature") || "";
-
-    const secret = getWebhookSecret();
-    if (!secret) {
-      throw new Error("Webhook secret is not configured on the server.");
-    }
-    const isValid = verifyWebhookSignature(data.rawBody, signature, secret);
-
-    if (!isValid) {
-      throw new Error("Invalid webhook signature");
-    }
-
-    let parsed: WebhookEventPayload;
-    try {
-      parsed = JSON.parse(data.rawBody);
-    } catch {
-      throw new Error("Invalid webhook JSON payload");
-    }
-
-    return await syncSubscriptionWebhookCore(parsed);
-  });
+// NOTE: there is intentionally no handleBillingWebhook server function.
+// Razorpay webhooks enter only through POST /api/webhooks/razorpay
+// (src/server.ts -> handleRazorpayWebhookRequest), which verifies the
+// signature over the raw body. A server-function copy would accept a
+// caller-supplied rawBody/signature pair and duplicate that surface.
 
 /**
  * Server Function: getSubscriptionStatus
@@ -1107,7 +1268,17 @@ export const getSubscriptionStatus = createServerFn({ method: "GET" })
       console.error("[Billing] Failed to load subscription:", error);
     }
 
-    const activeSub = subs?.find((s) => s.status === "active") || subs?.[0] || null;
+    // Paid access runs to the end of the paid period, including after
+    // cancellation (which only stops renewal). An "active" row whose
+    // period has ended no longer grants a paid plan.
+    const nowMs = Date.now();
+    const inPeriod = (s: any) =>
+      s &&
+      (s.status === "active" || s.status === "cancelled") &&
+      s.current_period_end &&
+      new Date(s.current_period_end).getTime() > nowMs;
+    const paidSub = subs?.find(inPeriod) || null;
+    const activeSub = paidSub || subs?.[0] || null;
 
     const { data: profile } = await supabaseAdmin
       .from("profiles")
@@ -1117,16 +1288,42 @@ export const getSubscriptionStatus = createServerFn({ method: "GET" })
       .limit(1)
       .maybeSingle();
 
-    const plan: SubscriptionPlan | "free" =
-      activeSub?.status === "active" ? activeSub.plan : (profile?.plan as any) || "free";
+    // Lazy expiry: if every paid period has ended and the profile still
+    // carries that subscription's plan, return it to Free. A paid plan
+    // with no subscription row at all (admin grant) is left untouched,
+    // as is an admin account. The scheduled sweep in migration 0018
+    // covers accounts that never open billing settings.
+    if (!paidSub && subs && subs.length > 0 && profile?.plan && profile.plan !== "free") {
+      const { data: roleRow } = await supabaseAdmin
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", context.userId)
+        .maybeSingle();
+      if (roleRow?.role !== "admin") {
+        await supabaseAdmin
+          .from("profiles")
+          .update({ plan: "free", updated_at: new Date().toISOString() })
+          .eq("user_id", context.userId);
+        if (profile) profile.plan = "free" as any;
+      }
+    }
+
+    const plan: SubscriptionPlan | "free" = paidSub
+      ? paidSub.plan
+      : (profile?.plan as any) || "free";
 
     const cycle: BillingCycle = activeSub?.billing_cycle === "annual" ? "annual" : "monthly";
 
     return {
-      hasSubscription: !!activeSub && activeSub.status === "active",
+      // True only while a subscription will renew / can be cancelled.
+      // A cancelled subscription inside its paid period still grants the
+      // plan (see accessUntil) but is not an active subscription.
+      hasSubscription: !!paidSub && paidSub.status === "active",
       subscription: activeSub,
       plan,
-      status: activeSub?.status || (plan !== "free" ? "active" : "none"),
+      status: paidSub?.status || (plan !== "free" ? "active" : "none"),
+      accessUntil: paidSub?.current_period_end || null,
+      willRenew: !!paidSub && paidSub.status === "active",
       billingCycle: activeSub?.billing_cycle || (plan !== "free" ? "monthly" : null),
       renewalDate: activeSub?.current_period_end || null,
       amountInr: activeSub?.amount_inr || (plan === "free" ? 0 : getPlanPrice(plan, cycle)),
@@ -1143,48 +1340,63 @@ export const cancelSubscription = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
+    // Only a live subscription can be cancelled. Cancelling stops
+    // renewal; paid access is retained until the end of the current
+    // paid cycle, as the refund policy and the cancel dialog promise.
     let query = supabaseAdmin
       .from("subscriptions")
       .update({
         status: "cancelled",
         updated_at: new Date().toISOString(),
       })
-      .eq("user_id", context.userId);
+      .eq("user_id", context.userId)
+      .in("status", ["active", "past_due"]);
 
     if (data?.subscriptionId) {
       query = query.eq("id", data.subscriptionId);
     }
 
-    const { error } = await query;
+    const { data: cancelledRows, error } = await query.select("id, plan, current_period_end");
     if (error) {
       throw new Error("Could not cancel subscription. Please try again.");
+    }
+    if (!cancelledRows || cancelledRows.length === 0) {
+      throw new Error("No active subscription to cancel.");
     }
 
     const { data: remainingSubs } = await supabaseAdmin
       .from("subscriptions")
-      .select("plan")
+      .select("plan, status, current_period_end")
       .eq("user_id", context.userId)
-      .eq("status", "active")
-      .order("created_at", { ascending: false })
-      .limit(1);
+      .in("status", ["active", "cancelled"])
+      .order("created_at", { ascending: false });
 
-    const nextPlan = remainingSubs?.[0]?.plan || "free";
+    const inPeriod = (remainingSubs ?? []).find(
+      (s: any) => s.current_period_end && new Date(s.current_period_end).getTime() > Date.now(),
+    );
+    const nextPlan = inPeriod?.plan || "free";
 
     await supabaseAdmin
       .from("profiles")
       .update({ plan: nextPlan, updated_at: new Date().toISOString() })
       .eq("user_id", context.userId);
 
+    const accessUntil = inPeriod?.current_period_end || null;
     return {
       success: true,
-      message: `Subscription cancelled successfully.${nextPlan === "free" ? " Your account has returned to Free." : ` Remaining active tier: ${nextPlan}.`}`,
+      accessUntil,
+      message: accessUntil
+        ? `Subscription cancelled. Your ${nextPlan === "business" ? "Business" : "Pro"} access continues until ${new Date(accessUntil).toLocaleDateString("en-IN", { year: "numeric", month: "short", day: "numeric" })}, then your account returns to Free.`
+        : "Subscription cancelled. Your account has returned to Free.",
     };
   });
 
 /**
  * Server Function: confirmSubscriptionMock
- * Strictly gated to explicit non-production sandbox mode (`ALLOW_MOCK_BILLING === "true"` and `NODE_ENV !== "production"`).
- * Throws Unauthorized (403) in all other environments.
+ * Strictly gated to explicit sandbox mode: ALLOW_MOCK_BILLING === "true"
+ * AND NODE_ENV in {"development", "test"} AND caller is an admin
+ * (see isMockBillingAllowed / assertBillingSandboxAdmin). No exemptions.
+ * Throws Unauthorized (403) in all other cases.
  */
 export const confirmSubscriptionMock = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -1194,12 +1406,10 @@ export const confirmSubscriptionMock = createServerFn({ method: "POST" })
     profileId: d.profileId ? String(d.profileId) : undefined,
   }))
   .handler(async ({ data, context }) => {
-    const isMockAllowed =
-      process.env["ALLOW_MOCK_BILLING"] === "true" && process.env["NODE_ENV"] !== "production";
-
-    if (!isMockAllowed) {
+    if (!isMockBillingAllowed()) {
       throw new Error("Unauthorized (403): Mock billing upgrades are disabled.");
     }
+    await assertBillingSandboxAdmin(context.userId);
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 

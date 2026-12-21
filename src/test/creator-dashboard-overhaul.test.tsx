@@ -47,7 +47,7 @@ const mockProfile: Profile = {
 
 describe("Creator Dashboard Overhaul Suite (R1-R7 & F1-F9)", () => {
   describe("R4 & PlanLock: Per-Feature Pro Walls", () => {
-    it("renders feature-specific store pro wall with ₹149/₹299 pricing and storefront preview", () => {
+    it("renders pro wall with ₹149/₹299 pricing and no storefront preview (store UI removed)", () => {
       renderWithClient(
         <PlanLock
           title="Creator Store"
@@ -59,9 +59,12 @@ describe("Creator Dashboard Overhaul Suite (R1-R7 & F1-F9)", () => {
 
       expect(screen.getByText("Creator Store")).toBeDefined();
       expect(screen.getByText("Upgrade to Pro — ₹149/mo")).toBeDefined();
-      expect(screen.getByText("Storefront Preview")).toBeDefined();
-      expect(screen.getByText("0% Platform Commission")).toBeDefined();
-      expect(screen.getByText("Creator Presets & LUTs Pack")).toBeDefined();
+      expect(screen.getByText("View Business (₹299/mo)")).toBeDefined();
+      // Subscription-only launch: no storefront preview or product pack.
+      expect(screen.queryByText("Storefront Preview")).toBeNull();
+      expect(screen.queryByText("Creator Presets & LUTs Pack")).toBeNull();
+      expect(screen.getByText("No commission")).toBeDefined();
+      expect(screen.getByText(/QRslice takes 0%/i)).toBeDefined();
     });
 
     it("renders feature-specific media kit wall with verified deck preview", () => {
@@ -70,8 +73,10 @@ describe("Creator Dashboard Overhaul Suite (R1-R7 & F1-F9)", () => {
       );
 
       expect(screen.getByText("Creator Media Kit")).toBeDefined();
-      expect(screen.getByText("Media Kit Pitch Deck Preview")).toBeDefined();
-      expect(screen.getByText("Total Audience Reach")).toBeDefined();
+      expect(screen.getByText("Media kit preview")).toBeDefined();
+      expect(screen.getByText(/Sample numbers/i)).toBeDefined();
+      expect(screen.getByText("Total reach")).toBeDefined();
+      expect(screen.getByText("Engagement rate")).toBeDefined();
     });
   });
 
@@ -97,7 +102,9 @@ describe("Creator Dashboard Overhaul Suite (R1-R7 & F1-F9)", () => {
         created_at: new Date().toISOString(),
       };
 
-      render(<PublicPageView profile={mockProfile} blocks={[pollBlock]} products={[]} preview />);
+      renderWithClient(
+        <PublicPageView profile={mockProfile} blocks={[pollBlock]} products={[]} preview />,
+      );
 
       expect(screen.getByText("What project should I launch next?")).toBeDefined();
       expect(screen.getByText("React Course")).toBeDefined();
@@ -133,7 +140,7 @@ describe("Creator Dashboard Overhaul Suite (R1-R7 & F1-F9)", () => {
         created_at: new Date().toISOString(),
       };
 
-      render(
+      renderWithClient(
         <PublicPageView profile={mockProfile} blocks={[announcementBlock]} products={[]} preview />,
       );
 
@@ -170,7 +177,7 @@ describe("Creator Dashboard Overhaul Suite (R1-R7 & F1-F9)", () => {
       };
 
       // In live visitor mode (!preview), future link is hidden
-      const { queryByText } = render(
+      const { queryByText } = renderWithClient(
         <PublicPageView
           profile={mockProfile}
           blocks={[futureBlock]}
@@ -200,7 +207,7 @@ describe("Creator Dashboard Overhaul Suite (R1-R7 & F1-F9)", () => {
         created_at: new Date().toISOString(),
       };
 
-      const { queryByText } = render(
+      const { queryByText } = renderWithClient(
         <PublicPageView
           profile={mockProfile}
           blocks={[expiredBlock]}
@@ -230,7 +237,7 @@ describe("Creator Dashboard Overhaul Suite (R1-R7 & F1-F9)", () => {
         created_at: new Date().toISOString(),
       };
 
-      const { getByText } = render(
+      const { getByText } = renderWithClient(
         <PublicPageView
           profile={mockProfile}
           blocks={[futureBlock]}

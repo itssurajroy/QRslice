@@ -5,7 +5,7 @@ export function PublicProfilePending() {
     <div
       role="status"
       aria-label="Loading creator page"
-      className="min-h-screen bg-pale/40 flex flex-col items-center justify-between py-12 px-4"
+      className="min-h-screen bg-[#F4F1FF] flex flex-col items-center justify-between py-12 px-4"
     >
       <div className="w-full max-w-md mx-auto space-y-6 text-center">
         {/* Profile Avatar */}
@@ -43,7 +43,7 @@ export function PublicProfilePending() {
         </div>
       </div>
 
-      {/* Footer Branding Badge */}
+      {/* Footer watermark */}
       <div className="pt-8">
         <Skeleton className="h-6 w-28 rounded-full mx-auto" />
       </div>

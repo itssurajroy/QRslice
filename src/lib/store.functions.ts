@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeader } from "@tanstack/react-start/server";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireAal2, requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { isPaid } from "@/lib/plans";
 import { isValidUpiId } from "@/lib/validation";
 import type { Order, DiscountCode } from "@/lib/types";
@@ -170,16 +170,143 @@ export function escapeHtml(str: string | null | undefined): string {
 async function storeIpKey(scope: string): Promise<string> {
   let ip = "unknown";
   try {
-    ip =
-      getRequestHeader("cf-connecting-ip") ||
-      getRequestHeader("x-real-ip") ||
-      getRequestHeader("x-forwarded-for")?.split(",")[0]?.trim() ||
-      "unknown";
+    // Only cf-connecting-ip is set by the edge (Cloudflare) and cannot be
+    // spoofed by the client. x-forwarded-for / x-real-ip are client-supplied
+    // when they reach the worker, so trusting them would let an attacker
+    // rotate a fake IP per request and bypass every rate limit below.
+    ip = getRequestHeader("cf-connecting-ip") || "unknown";
   } catch {
     ip = "unknown";
   }
   const day = new Date().toISOString().slice(0, 10);
   return sha256Hex(`${scope}:${ip}:${day}`).slice(0, 32);
+}
+
+// ---------------------------------------------------------------------------
+// Download-token secret + store rate limiting
+// ---------------------------------------------------------------------------
+
+/**
+ * Dedicated secret for download tokens, fail closed. Tokens are stored only
+ * as HMAC-SHA256 hashes (prefix "dtkh_") so a database leak does not hand out
+ * working download links. Never reuse the Razorpay or Supabase secrets here.
+ * Throws when unset so token minting/lookup stops instead of degrading.
+ */
+function downloadTokenSecret(): string {
+  const secret = process.env["DOWNLOAD_TOKEN_SECRET"] || "";
+  if (!secret) {
+    throw new Error("Download token secret is not configured on the server.");
+  }
+  return secret;
+}
+
+function hashDownloadToken(token: string): string {
+  return `dtkh_${hmacSha256Hex(downloadTokenSecret(), token)}`;
+}
+
+/**
+ * Stored values that may match a presented token: the current HMAC hash,
+ * plus the legacy plaintext form for tokens minted before hashing existed
+ * (they expire within 30 days; resending a receipt revokes them).
+ */
+function downloadTokenLookupValues(token: string): string[] {
+  return [hashDownloadToken(token), token];
+}
+
+/**
+ * Per-IP rate limit via the hit_rate RPC. Never fails open: when the RPC
+ * errors, returns a non-boolean, or throws, a bounded in-memory limiter
+ * (same pattern as public.functions checkRateLimit) decides instead, so a
+ * hit_rate outage cannot disable checkout/download throttling.
+ */
+const MAX_STORE_RATE_LIMIT_KEYS = 2000;
+const storeMemoryRateLimits = new Map<string, { count: number; resetAt: number }>();
+
+function checkStoreMemoryRateLimit(key: string, limit: number, windowMs = 60_000): boolean {
+  const now = Date.now();
+  const existing = storeMemoryRateLimits.get(key);
+  if (!existing || now >= existing.resetAt) {
+    if (storeMemoryRateLimits.size >= MAX_STORE_RATE_LIMIT_KEYS) {
+      const oldestKey = storeMemoryRateLimits.keys().next().value;
+      if (oldestKey !== undefined) storeMemoryRateLimits.delete(oldestKey);
+    }
+    storeMemoryRateLimits.set(key, { count: 1, resetAt: now + windowMs });
+    return true;
+  }
+  if (existing.count >= limit) {
+    return false;
+  }
+  existing.count += 1;
+  return true;
+}
+
+async function checkStoreRateLimit(
+  supabaseAdmin: any,
+  key: string,
+  limit: number,
+): Promise<boolean> {
+  try {
+    const { data: allowed, error } = await supabaseAdmin.rpc("hit_rate", {
+      _key: key,
+      _limit: limit,
+    });
+    if (!error && typeof allowed === "boolean") {
+      return allowed;
+    }
+  } catch {
+    // Fall back to the bounded in-memory limiter below.
+  }
+  return checkStoreMemoryRateLimit(key, limit);
+}
+
+async function assertStoreIpRateLimit(
+  supabaseAdmin: any,
+  scope: string,
+  limit: number,
+  message: string,
+): Promise<void> {
+  const rlKey = await storeIpKey(scope);
+  const allowed = await checkStoreRateLimit(supabaseAdmin, rlKey, limit);
+  if (!allowed) throw new Error(message);
+}
+
+/**
+ * A product-files storage_path is only ever signed when it is a plain
+ * relative path inside the product owner's folder (`<ownerUserId>/...`).
+ * Rejects traversal (`..` / `.` segments), empty segments (`//`), leading
+ * slashes, backslashes, percent-encoding tricks, control characters, and
+ * surrounding whitespace, so a poisoned product_files row cannot make the
+ * service-role client sign another creator's file.
+ */
+function isSafeProductFileStoragePath(path: unknown, ownerUserId: string): path is string {
+  if (typeof path !== "string" || !ownerUserId) return false;
+  if (!path || path !== path.trim() || path.startsWith("/")) return false;
+  if (path.includes("\\") || path.includes("%")) return false;
+  for (let i = 0; i < path.length; i++) {
+    const code = path.charCodeAt(i);
+    if (code < 0x20 || code === 0x7f) return false;
+  }
+  if (!path.startsWith(`${ownerUserId}/`)) return false;
+  const segments = path.split("/");
+  if (segments.length < 2) return false;
+  return segments.every((segment) => segment !== "" && segment !== "." && segment !== "..");
+}
+
+/**
+ * Atomically reserve one discount redemption via the redeem_discount_code
+ * RPC (service-role only; increments redemptions_used only while under
+ * max_redemptions, or when max_redemptions is null). Fails closed: an RPC
+ * error or a false result rejects the checkout instead of applying a
+ * discount past its cap. Called exactly once per checkout, when the
+ * discount is applied; fulfilment must not increment again.
+ */
+async function redeemDiscountCode(supabaseAdmin: any, discountCodeId: string): Promise<void> {
+  const { data: redeemed, error } = await supabaseAdmin.rpc("redeem_discount_code", {
+    p_discount_code_id: discountCodeId,
+  });
+  if (error || redeemed !== true) {
+    throw new Error("This discount code has reached its maximum redemptions limit.");
+  }
 }
 
 async function assertStoreProfileOwner(
@@ -211,14 +338,20 @@ async function assertStoreProfileOwner(
   return profile;
 }
 
-async function assertStoreAdmin(supabase: any, userId: string): Promise<void> {
-  const { data: allowed } = await supabase.rpc("has_role", {
-    _user_id: userId,
+async function assertStoreAdmin(context: {
+  supabase: any;
+  userId: string;
+  aal?: string;
+  claims?: { aal?: unknown } | Record<string, unknown>;
+}): Promise<void> {
+  const { data: allowed, error } = await context.supabase.rpc("has_role", {
+    _user_id: context.userId,
     _role: "admin",
   });
-  if (!allowed) {
+  if (error || !allowed) {
     throw new Error("Forbidden");
   }
+  requireAal2(context);
 }
 
 export function maskBankAccount(account: string | null | undefined): string {
@@ -566,24 +699,10 @@ export const saveStoreProduct = createServerFn({ method: "POST" })
     if (data.files !== undefined) {
       for (const file of data.files) {
         const rawPath = String(file.storagePath ?? "");
-        // eslint-disable-next-line no-control-regex
-        if (/[\x00-\x1f\x7f]/.test(rawPath) || rawPath.includes("\\") || rawPath.includes("%")) {
-          throw new Error("Forbidden (403): Invalid file storage path ownership.");
-        }
-        const cleanPath = rawPath.trim().replace(/^\/+/, "");
-        if (cleanPath) {
-          let decoded = cleanPath;
-          try {
-            decoded = decodeURIComponent(cleanPath);
-          } catch {
-            throw new Error("Forbidden (403): Invalid file storage path ownership.");
-          }
-          if (
-            cleanPath.includes("..") ||
-            decoded.includes("..") ||
-            decoded.includes("\\") ||
-            !cleanPath.startsWith(`${context.userId}/`)
-          ) {
+        if (rawPath) {
+          // Same check the download path applies before signing: plain
+          // relative path inside the owner's folder, nothing else.
+          if (!isSafeProductFileStoragePath(rawPath, context.userId)) {
             throw new Error("Forbidden (403): Invalid file storage path ownership.");
           }
         } else if (!file.id) {
@@ -686,7 +805,8 @@ export const saveStoreProduct = createServerFn({ method: "POST" })
 
       for (let i = 0; i < data.files.length; i++) {
         const file = data.files[i]!;
-        const cleanPath = (file.storagePath || "").trim().replace(/^\/+/, "");
+        // Already validated above; store it exactly as provided.
+        const cleanPath = file.storagePath || "";
         const position = file.position ?? i;
 
         if (file.id && existingIds.has(file.id)) {
@@ -850,6 +970,14 @@ export const validateDiscountCode = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
+    // Rate-limit code guessing / enumeration by IP.
+    await assertStoreIpRateLimit(
+      supabaseAdmin,
+      "store_discount_validate",
+      20,
+      "Too many discount code attempts. Please wait a minute and try again.",
+    );
+
     const { data: discount, error } = await supabaseAdmin
       .from("discount_codes")
       .select("*")
@@ -1010,6 +1138,14 @@ export const initStoreCheckout = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
+    // Rate-limit checkout/order spam by IP (also caps free-order token minting).
+    await assertStoreIpRateLimit(
+      supabaseAdmin,
+      "store_checkout",
+      10,
+      "Too many checkout attempts. Please wait a minute and try again.",
+    );
+
     // 1. Fetch product and verify creator profile is active, paid & not suspended
     const { data: product, error: prodErr } = await supabaseAdmin
       .from("products")
@@ -1075,6 +1211,11 @@ export const initStoreCheckout = createServerFn({ method: "POST" })
 
     // If Free product or 100% discount, complete immediately without Razorpay
     if (effectivePriceInr === 0) {
+      // Atomically reserve the redemption before completing; a lost race
+      // against the cap fails the checkout instead of over-redeeming.
+      if (discountCodeId) {
+        await redeemDiscountCode(supabaseAdmin, discountCodeId);
+      }
       const orderRes = await completeStoreOrderCore({
         productId: product.id,
         profileId: product.profile_id,
@@ -1125,10 +1266,13 @@ export const initStoreCheckout = createServerFn({ method: "POST" })
       });
       rzpOrderId = rzpOrder.order_id;
     } catch (createErr: any) {
+      // Sandbox orders skip real payment, so gate them on an explicit
+      // allowlist (same pattern as billing isMockBillingAllowed): opt-in
+      // flag AND a non-production NODE_ENV. Production, staging/preview,
+      // and an unset NODE_ENV are all denied.
       const isSandboxAllowed =
-        process.env.NODE_ENV === "test" ||
-        (process.env.NODE_ENV !== "production" &&
-          process.env["ENABLE_SANDBOX_PAYMENTS"] === "true");
+        process.env["ALLOW_MOCK_BILLING"] === "true" &&
+        (process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test");
       if (isSandboxAllowed) {
         rzpOrderId = `order_${randomHex(8)}`;
       } else {
@@ -1154,6 +1298,20 @@ export const initStoreCheckout = createServerFn({ method: "POST" })
     if (pendingErr) {
       console.error("[Store Checkout] Error creating pending order:", pendingErr);
       throw new Error("Failed to initialize order record in database.");
+    }
+
+    // Atomically reserve the redemption before handing the buyer a payable
+    // checkout. No money has moved yet, so a lost race against the cap
+    // deletes the pending order and fails the checkout; fulfilment later
+    // must not increment again. An abandoned pending order keeps its
+    // redemption reserved (no release path), which is the safe direction.
+    if (discountCodeId) {
+      try {
+        await redeemDiscountCode(supabaseAdmin, discountCodeId);
+      } catch (redeemErr) {
+        await supabaseAdmin.from("orders").delete().eq("razorpay_order_id", rzpOrderId);
+        throw redeemErr;
+      }
     }
 
     return {
@@ -1204,6 +1362,10 @@ export async function fulfilStoreOrder(params: {
     throw new Error(`Order not found for order id: ${params.razorpayOrderId}`);
   }
 
+  // Fail closed before any state transition: without the dedicated secret
+  // we cannot mint a token, so leave the order pending for a later retry.
+  downloadTokenSecret();
+
   const getExistingTokenForOrder = async (orderId: string): Promise<string> => {
     const { data: existingToken } = await supabaseAdmin
       .from("download_tokens")
@@ -1212,7 +1374,11 @@ export async function fulfilStoreOrder(params: {
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
-    return existingToken?.token || "";
+    const stored = existingToken?.token || "";
+    // Current tokens are stored only as HMAC hashes and cannot be recovered;
+    // the buyer already has the plaintext link in the receipt email, and can
+    // resend the receipt for a fresh one. Legacy plaintext rows still return.
+    return stored.startsWith("dtkh_") ? "" : stored;
   };
 
   // 2. Check if already fulfilled (fast path idempotency guard)
@@ -1265,20 +1431,9 @@ export async function fulfilStoreOrder(params: {
     throw new Error(`Order ${order.id} could not transition from status ${order.status}.`);
   }
 
-  // 4. Increment discount code redemption count if applicable
-  if (order.discount_code_id) {
-    const { data: disc } = await supabaseAdmin
-      .from("discount_codes")
-      .select("redemptions_used")
-      .eq("id", order.discount_code_id)
-      .maybeSingle();
-    if (disc) {
-      await supabaseAdmin
-        .from("discount_codes")
-        .update({ redemptions_used: (disc.redemptions_used || 0) + 1 })
-        .eq("id", order.discount_code_id);
-    }
-  }
+  // 4. Discount redemption was already reserved atomically at checkout
+  // (redeem_discount_code RPC in initStoreCheckout); do not increment here,
+  // or a webhook/browser-callback race would double-count it.
 
   // 5. Generate unguessable 30-day download token, max 5 downloads
   const downloadToken = `dtk_${randomBase64Url(24)}`;
@@ -1286,7 +1441,7 @@ export async function fulfilStoreOrder(params: {
 
   await supabaseAdmin.from("download_tokens").insert({
     order_id: order.id,
-    token: downloadToken,
+    token: hashDownloadToken(downloadToken),
     expires_at: expiresAt,
     downloads_used: 0,
     max_downloads: 5,
@@ -1328,6 +1483,14 @@ export const completeStorePaidOrder = createServerFn({ method: "POST" })
   }))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    // Rate-limit payment-verification probing by IP.
+    await assertStoreIpRateLimit(
+      supabaseAdmin,
+      "store_verify_payment",
+      20,
+      "Too many payment verification attempts. Please wait a minute and try again.",
+    );
 
     // 1. Fetch order by razorpay_order_id
     const { data: order, error } = await supabaseAdmin
@@ -1396,6 +1559,9 @@ async function completeStoreOrderCore(params: {
 }): Promise<{ orderId: string; downloadToken: string }> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
+  // Fail closed before recording the order: no secret, no download token.
+  downloadTokenSecret();
+
   // 1. Insert order
   const { data: order, error } = await supabaseAdmin
     .from("orders")
@@ -1419,20 +1585,8 @@ async function completeStoreOrderCore(params: {
     throw new Error("Failed to record store order: " + (error?.message || ""));
   }
 
-  // 2. Increment discount code redemption count if applicable
-  if (params.discountCodeId) {
-    const { data: disc } = await supabaseAdmin
-      .from("discount_codes")
-      .select("redemptions_used")
-      .eq("id", params.discountCodeId)
-      .single();
-    if (disc) {
-      await supabaseAdmin
-        .from("discount_codes")
-        .update({ redemptions_used: (disc.redemptions_used || 0) + 1 })
-        .eq("id", params.discountCodeId);
-    }
-  }
+  // 2. Discount redemption was already reserved atomically at checkout
+  // (redeem_discount_code RPC in initStoreCheckout); do not increment here.
 
   // 3. Generate random, unguessable download token valid for 30 days, max 5 downloads
   const token = `dtk_${randomBase64Url(24)}`;
@@ -1440,7 +1594,7 @@ async function completeStoreOrderCore(params: {
 
   await supabaseAdmin.from("download_tokens").insert({
     order_id: order.id,
-    token,
+    token: hashDownloadToken(token),
     expires_at: expiresAt,
     downloads_used: 0,
     max_downloads: 5,
@@ -1545,25 +1699,24 @@ export const getStoreDownloadDetails = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    // 0. Rate limit token probing by IP
-    try {
+    // 0. Rate limit token probing by IP (in-memory fallback, never fail-open)
+    {
       const rlKey = await storeIpKey("store_dl_info");
-      const { data: allowed } = await supabaseAdmin.rpc("hit_rate", { _key: rlKey, _limit: 60 });
-      if (allowed === false) {
+      const allowed = await checkStoreRateLimit(supabaseAdmin, rlKey, 60);
+      if (!allowed) {
         return {
           expired: true as const,
           message: "Too many download requests. Please wait a minute and try again.",
         };
       }
-    } catch {
-      // ignore if RPC missing in local tests
     }
 
-    // 1. Fetch token without mutating downloads_used
+    // 1. Fetch token without mutating downloads_used (stored as HMAC hash;
+    // legacy plaintext rows accepted until they expire).
     const { data: tokenRow, error: tokErr } = await supabaseAdmin
       .from("download_tokens")
       .select("*, order:orders(*)")
-      .eq("token", data.token)
+      .in("token", downloadTokenLookupValues(data.token))
       .maybeSingle();
 
     if (tokErr || !tokenRow) {
@@ -1626,25 +1779,24 @@ export const serveStoreDownload = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    // 0. Rate limit token probing by IP
-    try {
+    // 0. Rate limit token probing by IP (in-memory fallback, never fail-open)
+    {
       const rlKey = await storeIpKey("store_dl");
-      const { data: allowed } = await supabaseAdmin.rpc("hit_rate", { _key: rlKey, _limit: 30 });
-      if (allowed === false) {
+      const allowed = await checkStoreRateLimit(supabaseAdmin, rlKey, 30);
+      if (!allowed) {
         return {
           expired: true,
           message: "Too many download requests. Please wait a minute and try again.",
         };
       }
-    } catch {
-      // ignore if RPC missing in local tests
     }
 
-    // 1. Fetch token
+    // 1. Fetch token (stored as HMAC hash; legacy plaintext rows accepted
+    // until they expire).
     const { data: tokenRow, error: tokErr } = await supabaseAdmin
       .from("download_tokens")
       .select("*, order:orders(*)")
-      .eq("token", data.token)
+      .in("token", downloadTokenLookupValues(data.token))
       .maybeSingle();
 
     if (tokErr || !tokenRow) {
@@ -1745,7 +1897,14 @@ export const serveStoreDownload = createServerFn({ method: "POST" })
       };
     }
 
-    // 5. Fetch product & files
+    // 5. Fetch product owner & files (enforce owner-folder prefix before service-role signing)
+    const { data: productRow } = await supabaseAdmin
+      .from("products")
+      .select("profile:profiles(user_id)")
+      .eq("id", order.product_id)
+      .maybeSingle();
+    const ownerUserId = (productRow?.profile as { user_id?: string } | null)?.user_id ?? "";
+
     const { data: files } = await supabaseAdmin
       .from("product_files")
       .select("file_name, storage_path, size_bytes")
@@ -1755,7 +1914,10 @@ export const serveStoreDownload = createServerFn({ method: "POST" })
     // 6. Generate signed URLs in parallel for private product-files bucket (valid 15 minutes = 900s)
     const signedEntries = await Promise.all(
       (files ?? []).map(async (f) => {
-        const cleanPath = f.storage_path.replace(/^\/+/, "");
+        const cleanPath = f.storage_path;
+        if (!isSafeProductFileStoragePath(cleanPath, ownerUserId)) {
+          return null;
+        }
         const { data: signed } = await supabaseAdmin.storage
           .from("product-files")
           .createSignedUrl(cleanPath, 900);
@@ -1788,16 +1950,24 @@ export const resendStoreDownloadReceipt = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    // Rate-limit resend requests per IP to prevent email bombing & order enumeration
-    try {
+    // Rate-limit resend requests per IP to prevent email bombing & order
+    // enumeration (in-memory fallback, never fail-open).
+    {
       const rlKey = await storeIpKey("store_resend");
-      const { data: allowed } = await supabaseAdmin.rpc("hit_rate", { _key: rlKey, _limit: 5 });
-      if (allowed === false) {
+      const allowed = await checkStoreRateLimit(supabaseAdmin, rlKey, 5);
+      if (!allowed) {
         throw new Error("Too many receipt requests. Please wait a minute and try again.");
       }
-    } catch (rlErr) {
-      if (rlErr instanceof Error && rlErr.message.includes("Too many receipt requests")) {
-        throw rlErr;
+    }
+
+    // Per-email cap as well, so rotating IPs cannot bomb one inbox or keep
+    // revoking a buyer's live download link.
+    {
+      const day = new Date().toISOString().slice(0, 10);
+      const emailKey = sha256Hex(`store_resend_email:${data.email}:${day}`).slice(0, 32);
+      const allowed = await checkStoreRateLimit(supabaseAdmin, emailKey, 3);
+      if (!allowed) {
+        throw new Error("Too many receipt requests. Please wait a minute and try again.");
       }
     }
 
@@ -1815,7 +1985,7 @@ export const resendStoreDownloadReceipt = createServerFn({ method: "POST" })
         const { data: tokenRow } = await supabaseAdmin
           .from("download_tokens")
           .select("order_id")
-          .eq("token", data.tokenOrOrderId)
+          .in("token", downloadTokenLookupValues(data.tokenOrOrderId))
           .maybeSingle();
 
         if (!tokenRow?.order_id) {
@@ -1834,13 +2004,20 @@ export const resendStoreDownloadReceipt = createServerFn({ method: "POST" })
       throw new Error("No completed order found for this email address.");
     }
 
-    // Generate fresh 30-day token
+    // Fail closed before revoking anything: no secret, no fresh token.
+    downloadTokenSecret();
+
+    // Revoke every prior token for this order (including legacy plaintext
+    // rows) so only the newly emailed link works.
+    await supabaseAdmin.from("download_tokens").delete().eq("order_id", order.id);
+
+    // Generate fresh 30-day token, stored only as an HMAC hash.
     const freshToken = `dtk_${randomBase64Url(24)}`;
     const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
 
     await supabaseAdmin.from("download_tokens").insert({
       order_id: order.id,
-      token: freshToken,
+      token: hashDownloadToken(freshToken),
       expires_at: expiresAt,
       downloads_used: 0,
       max_downloads: 5,
@@ -2062,7 +2239,31 @@ export const refundStoreOrder = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     await assertStoreProfileOwner(supabaseAdmin, data.profileId, context.userId);
 
-    // 1. Atomic conditional refund: only paid/fulfilled orders can be refunded
+    // 1. Load the order first so the gateway refund uses the recorded
+    // payment and amount, never client-supplied values.
+    const { data: orderToRefund, error: loadErr } = await supabaseAdmin
+      .from("orders")
+      .select("id, status, amount_inr, razorpay_payment_id")
+      .eq("id", data.orderId)
+      .eq("profile_id", data.profileId)
+      .maybeSingle();
+    if (loadErr || !orderToRefund || !["paid", "fulfilled"].includes(orderToRefund.status)) {
+      throw new Error("Order not found or is not eligible for refund.");
+    }
+    if (Number(orderToRefund.amount_inr) > 0) {
+      if (!orderToRefund.razorpay_payment_id) {
+        throw new Error("This order has no verified gateway payment to refund.");
+      }
+      // 2. Refund through Razorpay BEFORE marking the order refunded;
+      // a local status change alone never returns money to the buyer.
+      const { createRazorpayRefund } = await import("./razorpay.server");
+      await createRazorpayRefund({
+        paymentId: String(orderToRefund.razorpay_payment_id),
+        amountPaise: Math.round(Number(orderToRefund.amount_inr) * 100),
+      });
+    }
+
+    // 3. Atomic conditional refund: only paid/fulfilled orders can be refunded
     const { data: updatedOrder, error: ordErr } = await supabaseAdmin
       .from("orders")
       .update({ status: "refunded" })
@@ -2077,7 +2278,7 @@ export const refundStoreOrder = createServerFn({ method: "POST" })
       throw new Error("Order not found or is not eligible for refund.");
     }
 
-    // 2. Immediately revoke any download tokens for this order
+    // 4. Immediately revoke any download tokens for this order
     await supabaseAdmin.from("download_tokens").delete().eq("order_id", data.orderId);
 
     return { success: true };
@@ -2090,7 +2291,7 @@ export const refundStoreOrder = createServerFn({ method: "POST" })
 export const getAdminStoreData = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await assertStoreAdmin(context.supabase, context.userId);
+    await assertStoreAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
@@ -2204,7 +2405,7 @@ export const adminReviewPayoutSettings = createServerFn({ method: "POST" })
     note: d.note ? String(d.note).trim() : undefined,
   }))
   .handler(async ({ data, context }) => {
-    await assertStoreAdmin(context.supabase, context.userId);
+    await assertStoreAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const { error } = await supabaseAdmin
@@ -2217,6 +2418,14 @@ export const adminReviewPayoutSettings = createServerFn({ method: "POST" })
       .eq("id", data.settingsId);
 
     if (error) throw new Error("Failed to review payout settings.");
+    await supabaseAdmin.from("admin_audit_logs").insert({
+      id: `log_${Date.now()}_${randomHex(4)}`,
+      action: `payout_settings.${data.status}`,
+      actor: context.userId,
+      target: data.settingsId,
+      details: data.note ? `note: ${data.note}` : "",
+      created_at: new Date().toISOString(),
+    });
     return { success: true };
   });
 
@@ -2228,7 +2437,7 @@ export const adminProcessPayoutRequest = createServerFn({ method: "POST" })
     note: d.note ? String(d.note).trim() : undefined,
   }))
   .handler(async ({ data, context }) => {
-    await assertStoreAdmin(context.supabase, context.userId);
+    await assertStoreAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     // Atomic state guard: only requested or processing payouts can transition to paid/rejected
@@ -2246,5 +2455,13 @@ export const adminProcessPayoutRequest = createServerFn({ method: "POST" })
 
     if (error) throw new Error("Failed to process payout request.");
     if (!updated) throw new Error("Payout request not found or already finalized.");
+    await supabaseAdmin.from("admin_audit_logs").insert({
+      id: `log_${Date.now()}_${randomHex(4)}`,
+      action: `payout.${data.status}`,
+      actor: context.userId,
+      target: data.payoutId,
+      details: data.note ? `note: ${data.note}` : "",
+      created_at: new Date().toISOString(),
+    });
     return { success: true };
   });

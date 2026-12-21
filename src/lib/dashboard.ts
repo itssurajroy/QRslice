@@ -96,64 +96,56 @@ export const dynamicQrsQuery = (profileId: string) =>
   queryOptions({
     queryKey: ["dynamic_qrs", profileId],
     queryFn: async (): Promise<DynamicQr[]> => {
-      try {
-        const { data: qrs, error } = await supabase
-          .from("dynamic_qrs")
-          .select("*")
-          .eq("profile_id", profileId)
-          .order("created_at", { ascending: false });
-        if (error) {
-          console.warn("dynamic_qrs query error:", error.message);
-          return [];
+      // Errors must surface as an error state, never as a fake empty list.
+      const { data: qrs, error } = await supabase
+        .from("dynamic_qrs")
+        .select("*")
+        .eq("profile_id", profileId)
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      if (!qrs || qrs.length === 0) return [];
+
+      {
+        const { data: scans, error: scansError } = await supabase
+          .from("dynamic_qr_scans")
+          .select("qr_id, code, scanned_at")
+          .eq("profile_id", profileId);
+        if (scansError) throw scansError;
+
+        const statsMap = new Map<string, { totalScans: number; lastScannedAt: string | null }>();
+        const qrStatLookup = new Map<
+          string,
+          { totalScans: number; lastScannedAt: string | null }
+        >();
+        for (const qr of qrs) {
+          const initial = { totalScans: 0, lastScannedAt: null };
+          qrStatLookup.set(qr.id, initial);
+          qrStatLookup.set(qr.code, initial);
+          statsMap.set(qr.id, initial);
         }
-        if (!qrs || qrs.length === 0) return [];
 
-        try {
-          const { data: scans } = await supabase
-            .from("dynamic_qr_scans")
-            .select("qr_id, code, scanned_at")
-            .eq("profile_id", profileId);
-
-          const statsMap = new Map<string, { totalScans: number; lastScannedAt: string | null }>();
-          const qrStatLookup = new Map<
-            string,
-            { totalScans: number; lastScannedAt: string | null }
-          >();
-          for (const qr of qrs) {
-            const initial = { totalScans: 0, lastScannedAt: null };
-            qrStatLookup.set(qr.id, initial);
-            qrStatLookup.set(qr.code, initial);
-            statsMap.set(qr.id, initial);
-          }
-
-          for (const s of scans ?? []) {
-            const stat =
-              (s.qr_id ? qrStatLookup.get(s.qr_id) : undefined) || qrStatLookup.get(s.code);
-            if (stat) {
-              stat.totalScans++;
-              if (
-                !stat.lastScannedAt ||
-                (s.scanned_at && new Date(s.scanned_at) > new Date(stat.lastScannedAt))
-              ) {
-                stat.lastScannedAt = s.scanned_at;
-              }
+        for (const s of scans ?? []) {
+          const stat =
+            (s.qr_id ? qrStatLookup.get(s.qr_id) : undefined) || qrStatLookup.get(s.code);
+          if (stat) {
+            stat.totalScans++;
+            if (
+              !stat.lastScannedAt ||
+              (s.scanned_at && new Date(s.scanned_at) > new Date(stat.lastScannedAt))
+            ) {
+              stat.lastScannedAt = s.scanned_at;
             }
           }
-
-          return qrs.map((qr) => {
-            const st = statsMap.get(qr.id);
-            return {
-              ...qr,
-              total_scans: st?.totalScans ?? 0,
-              last_scanned_at: st?.lastScannedAt ?? null,
-            };
-          });
-        } catch {
-          return qrs.map((qr) => ({ ...qr, total_scans: 0, last_scanned_at: null }));
         }
-      } catch (err) {
-        console.warn("dynamicQrsQuery failed:", err);
-        return [];
+
+        return qrs.map((qr) => {
+          const st = statsMap.get(qr.id);
+          return {
+            ...qr,
+            total_scans: st?.totalScans ?? 0,
+            last_scanned_at: st?.lastScannedAt ?? null,
+          };
+        });
       }
     },
   });

@@ -31,11 +31,11 @@ function publicClient() {
 async function ipKey(scope: string) {
   let ip = "unknown";
   try {
-    ip =
-      getRequestHeader("cf-connecting-ip") ||
-      getRequestHeader("x-real-ip") ||
-      getRequestHeader("x-forwarded-for")?.split(",")[0]?.trim() ||
-      "unknown";
+    // Only cf-connecting-ip is set by the edge (Cloudflare) and cannot be
+    // spoofed by the client. x-forwarded-for / x-real-ip are client-supplied
+    // when they reach the worker, so trusting them would let an attacker
+    // rotate a fake IP per request and bypass every rate limit below.
+    ip = getRequestHeader("cf-connecting-ip") || "unknown";
   } catch {
     ip = "unknown";
   }
@@ -181,25 +181,44 @@ export function getServerEvents(profileId?: string, sinceIso?: string): StoredEv
   });
 }
 
+// public_profiles view (migration 0011): display columns only — no user_id,
+// no upi_id, and it already filters active = true AND account_active(user_id).
 const BASE_PROFILE_COLS =
-  "id, username, display_name, bio, avatar_url, theme, background, upi_id, instagram, youtube, x_url, linkedin, plan, custom_domain, created_at, updated_at, active, remove_branding, qr_color";
+  "id, username, display_name, bio, avatar_url, theme, background, instagram, youtube, x_url, linkedin, plan, custom_domain, created_at, updated_at, remove_branding, qr_color";
 const PROFILE_COLS = `${BASE_PROFILE_COLS}, verified_badge, verified_at, verified_category`;
 
 async function fetchPublicProfile(sb: ReturnType<typeof publicClient>, username: string) {
+  // upi_id is not in the public view; fetch it server-side only (admin client)
+  // so the public UPI tip button keeps working without exposing it to anon listing.
+  const withUpi = async <T extends { id: string } | null>(profile: T) => {
+    if (!profile) return null;
+    let upiId: string | null = null;
+    const admin = await getAdminClientIfConfigured();
+    if (admin) {
+      const { data } = await admin
+        .from("profiles")
+        .select("upi_id")
+        .eq("id", profile.id)
+        .maybeSingle();
+      upiId = data?.upi_id ?? null;
+    }
+    // View guarantees active = true; keep the field for existing callers/UI.
+    return { ...profile, upi_id: upiId, active: true };
+  };
   try {
     const { data: profile, error } = await sb
-      .from("profiles")
+      .from("public_profiles")
       .select(PROFILE_COLS)
       .eq("username", username)
       .maybeSingle();
 
     if (!error) {
-      return { profile, error: null };
+      return { profile: await withUpi(profile), error: null };
     }
 
     if (isMissingColumnError(error)) {
       const { data: baseProfile, error: baseError } = await sb
-        .from("profiles")
+        .from("public_profiles")
         .select(BASE_PROFILE_COLS)
         .eq("username", username)
         .maybeSingle();
@@ -210,12 +229,12 @@ async function fetchPublicProfile(sb: ReturnType<typeof publicClient>, username:
 
       return {
         profile: baseProfile
-          ? {
+          ? await withUpi({
               ...baseProfile,
               verified_badge: "none",
               verified_at: null,
               verified_category: null,
-            }
+            })
           : null,
         error: null,
       };
@@ -446,11 +465,11 @@ export const recordEvent = createServerFn({ method: "POST" })
   })
   .handler(async ({ data }) => {
     const { data: visible } = await publicClient()
-      .from("profiles")
-      .select("id, active")
+      .from("public_profiles")
+      .select("id")
       .eq("id", data.profileId)
       .maybeSingle();
-    if (!visible?.active) return { ok: false };
+    if (!visible) return { ok: false };
     if (data.blockId) {
       const { data: b } = await publicClient()
         .from("blocks")
@@ -465,7 +484,8 @@ export const recordEvent = createServerFn({ method: "POST" })
     const admin = await getAdminClientIfConfigured();
     const key = await ipKey(`ev:${data.profileId}`);
     const allowed = await checkRateLimit(admin, key, 60);
-    if (!allowed) return { ok: false };
+    const globalAllowed = await checkRateLimit(admin, await ipKey("ev:all"), 180);
+    if (!allowed || !globalAllowed) return { ok: false };
 
     let insertedToDb = false;
     if (admin) {
@@ -507,15 +527,22 @@ export const getCreatorAnalyticsCounts = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: owned } = await supabaseAdmin
       .from("profiles")
-      .select("id")
+      .select("id, plan")
       .eq("id", data.profileId)
       .eq("user_id", context.userId)
       .maybeSingle();
     if (!owned) throw new Error("Unauthorized");
 
+    const { allowedAnalyticsDays } = await import("./plan-gate.server");
+    const days = await allowedAnalyticsDays(
+      supabaseAdmin,
+      context.userId,
+      (owned as { plan?: string }).plan,
+      data.days,
+    );
     let views = 0;
     let clicks = 0;
-    const since = new Date(Date.now() - (data.days - 1) * 864e5);
+    const since = new Date(Date.now() - (days - 1) * 864e5);
     since.setUTCHours(0, 0, 0, 0);
     const sinceIso = since.toISOString();
 
@@ -557,13 +584,20 @@ export const getCreatorEvents = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: owned } = await supabaseAdmin
       .from("profiles")
-      .select("id")
+      .select("id, plan")
       .eq("id", data.profileId)
       .eq("user_id", context.userId)
       .maybeSingle();
     if (!owned) throw new Error("Unauthorized");
 
-    const since = new Date(Date.now() - (data.days - 1) * 864e5);
+    const { allowedAnalyticsDays } = await import("./plan-gate.server");
+    const days = await allowedAnalyticsDays(
+      supabaseAdmin,
+      context.userId,
+      (owned as { plan?: string }).plan,
+      data.days,
+    );
+    const since = new Date(Date.now() - (days - 1) * 864e5);
     since.setUTCHours(0, 0, 0, 0);
     const sinceIso = since.toISOString();
     const out: Array<{ type: "view" | "click"; block_id: string | null; created_at: string }> = [];
@@ -609,16 +643,18 @@ export const submitLead = createServerFn({ method: "POST" })
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(data.email))
       return { ok: false, message: "Enter a valid email." };
     const { data: profile } = await publicClient()
-      .from("profiles")
-      .select("plan, active")
+      .from("public_profiles")
+      .select("plan")
       .eq("id", data.profileId)
       .maybeSingle();
-    if (!profile?.active || !isPaid(profile.plan))
+    if (!profile || !isPaid(profile.plan))
       return { ok: false, message: "Email capture is unavailable." };
     const admin = await getAdminClientIfConfigured();
     const key = await ipKey(`lead:${data.profileId}`);
     const allowed = await checkRateLimit(admin, key, 5);
-    if (!allowed) return { ok: false, message: "Too many tries. Wait a minute." };
+    // Global per-IP cap so rotating profileIds cannot bypass the per-profile limit.
+    const globalAllowed = await checkRateLimit(admin, await ipKey("lead:all"), 20);
+    if (!allowed || !globalAllowed) return { ok: false, message: "Too many tries. Wait a minute." };
     const saveLeadToMemory = () => {
       memoryLeads.unshift({
         profile_id: data.profileId,
@@ -708,7 +744,8 @@ export const submitProfileReportFn = createServerFn({ method: "POST" })
     const admin = await getAdminClientIfConfigured();
     const rlKey = await ipKey(`report:${data.profileId}`);
     const allowed = await checkRateLimit(admin, rlKey, 5);
-    if (!allowed) {
+    const globalAllowed = await checkRateLimit(admin, await ipKey("report:all"), 10);
+    if (!allowed || !globalAllowed) {
       throw new Error("Too many reports submitted. Please wait a minute and try again.");
     }
 
@@ -896,7 +933,7 @@ export const submitPollVoteFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const sb = publicClient();
     const [{ data: profile }, { data: block }] = await Promise.all([
-      sb.from("profiles").select("id, active").eq("id", data.profileId).maybeSingle(),
+      sb.from("public_profiles").select("id").eq("id", data.profileId).maybeSingle(),
       sb
         .from("blocks")
         .select("id, profile_id, type, active, data")
@@ -906,7 +943,7 @@ export const submitPollVoteFn = createServerFn({ method: "POST" })
         .maybeSingle(),
     ]);
 
-    if (!profile?.active || !block || block.type !== "poll") {
+    if (!profile || !block || block.type !== "poll") {
       throw new Error("This poll is no longer available.");
     }
 
@@ -954,7 +991,8 @@ export const submitPollVoteFn = createServerFn({ method: "POST" })
     const admin = await getAdminClientIfConfigured();
     const rlKey = await ipKey(`poll:${data.blockId}`);
     const allowed = await checkRateLimit(admin, rlKey, 20);
-    if (!allowed) {
+    const globalAllowed = await checkRateLimit(admin, await ipKey("poll:all"), 60);
+    if (!allowed || !globalAllowed) {
       throw new Error("Too many poll requests. Please wait a minute.");
     }
 

@@ -1,6 +1,6 @@
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
-import { Suspense } from "react";
+import { Component, Suspense, useEffect, useRef, type ErrorInfo, type ReactNode } from "react";
 import {
   LayoutDashboard,
   Users,
@@ -11,9 +11,14 @@ import {
   ArrowLeft,
   ExternalLink,
   ShieldAlert,
+  ShieldCheck,
   LifeBuoy,
   Megaphone,
-  ShoppingBag,
+  AlertTriangle,
+  RefreshCw,
+  ChevronRight,
+  QrCode,
+  Plug,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -22,30 +27,173 @@ import { supabase } from "@/integrations/supabase/client";
 import { myProfileQuery } from "@/lib/dashboard";
 
 const items = [
-  { to: "/admin", label: "Overview", icon: LayoutDashboard },
-  { to: "/admin/users", label: "Users", icon: Users },
-  { to: "/admin/profiles", label: "Profiles", icon: Globe },
-  { to: "/admin/store", label: "Store & Payouts", icon: ShoppingBag },
-  { to: "/admin/moderation", label: "Moderation", icon: ShieldAlert },
-  { to: "/admin/support", label: "Support", icon: LifeBuoy },
-  { to: "/admin/plans", label: "Plans", icon: CreditCard },
-  { to: "/admin/announcements", label: "Communications", icon: Megaphone },
-  { to: "/admin/settings", label: "System Diagnostics", icon: Settings },
+  { to: "/admin", label: "Overview", desc: "Revenue, users and traffic", icon: LayoutDashboard },
+  { to: "/admin/users", label: "Users", desc: "Accounts and subscriptions", icon: Users },
+  { to: "/admin/profiles", label: "Profiles", desc: "Creator pages on the platform", icon: Globe },
+  {
+    to: "/admin/qr-inventory",
+    label: "QR inventory",
+    desc: "Printed standees, cards and stickers",
+    icon: QrCode,
+  },
+  {
+    to: "/admin/moderation",
+    label: "Moderation",
+    desc: "Reports and flagged handles",
+    icon: ShieldAlert,
+  },
+  { to: "/admin/support", label: "Support", desc: "Tickets from users", icon: LifeBuoy },
+  { to: "/admin/plans", label: "Plans", desc: "Pricing and plan rules", icon: CreditCard },
+  {
+    to: "/admin/announcements",
+    label: "Announcements",
+    desc: "Dashboard banners",
+    icon: Megaphone,
+  },
+  {
+    to: "/admin/integrations",
+    label: "Integrations & Site",
+    desc: "Analytics, ads, content, settings",
+    icon: Plug,
+  },
+  { to: "/admin/settings", label: "System", desc: "Platform settings and health", icon: Settings },
 ] as const;
+
+/* ------------------------------------------------------------------ */
+/* Error boundary: a failing admin query must show an error with a    */
+/* Retry action instead of an infinite skeleton or a blank section.   */
+/* ------------------------------------------------------------------ */
+
+function AdminErrorFallback({
+  error,
+  onRetry,
+  retrying = false,
+}: {
+  error: Error;
+  onRetry: () => void;
+  retrying?: boolean;
+}) {
+  return (
+    <div
+      role="alert"
+      className="mx-auto flex max-w-xl flex-col items-center rounded-2xl border border-rose-200/70 bg-white px-6 py-12 text-center shadow-sm"
+    >
+      <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-700 text-white shadow-sm">
+        <AlertTriangle className="h-9 w-9" aria-hidden />
+      </span>
+      <h2 className="mt-5 text-xl font-bold tracking-tight text-foreground">
+        This section failed to load
+      </h2>
+      <p className="mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
+        Retry, or go back to the overview.
+      </p>
+      {error.message ? (
+        <p className="mt-4 max-w-md break-words rounded-xl bg-rose-50 px-3 py-2 font-mono text-xs text-rose-700">
+          {error.message}
+        </p>
+      ) : null}
+      <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+        <Button
+          onClick={onRetry}
+          disabled={retrying}
+          className="rounded-full bg-[#5738F5] px-5 font-semibold text-white shadow-sm transition disabled:opacity-60"
+        >
+          <RefreshCw className={`h-4 w-4 ${retrying ? "animate-spin" : ""}`} aria-hidden />
+          {retrying ? "Retrying…" : "Retry"}
+        </Button>
+        <Button size="default" variant="outline" asChild className="rounded-full px-5">
+          <Link to="/admin">
+            <LayoutDashboard className="h-4 w-4" aria-hidden />
+            Overview
+          </Link>
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+type AdminErrorBoundaryProps = {
+  children: ReactNode;
+  /** Called on Retry before the boundary resets, e.g. to refetch queries. */
+  onRetry?: () => void | Promise<void>;
+};
+
+type AdminErrorBoundaryState = {
+  error: Error | null;
+  retrying: boolean;
+};
+
+export class AdminErrorBoundary extends Component<
+  AdminErrorBoundaryProps,
+  AdminErrorBoundaryState
+> {
+  override state: AdminErrorBoundaryState = { error: null, retrying: false };
+
+  static getDerivedStateFromError(error: Error): Partial<AdminErrorBoundaryState> {
+    return { error };
+  }
+
+  override componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error("[Admin] section failed to render", error, info.componentStack);
+  }
+
+  handleRetry = async () => {
+    this.setState({ retrying: true });
+    try {
+      await this.props.onRetry?.();
+    } catch {
+      // Refetch failures surface again through the boundary on remount.
+    } finally {
+      // Resetting remounts the section, so suspense queries run again.
+      this.setState({ error: null, retrying: false });
+    }
+  };
+
+  override render() {
+    const { error, retrying } = this.state;
+    if (error) {
+      return (
+        <AdminErrorFallback
+          error={error}
+          retrying={retrying}
+          onRetry={() => void this.handleRetry()}
+        />
+      );
+    }
+    return this.props.children;
+  }
+}
+
+/** Route-level error UI for the admin gate (used as errorComponent). */
+export function AdminRouteError({ error, reset }: { error: Error; reset: () => void }) {
+  return (
+    <div className="min-h-screen bg-[#F4F1FF] px-4 py-16">
+      <AdminErrorFallback error={error} onRetry={reset} />
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Loading states                                                      */
+/* ------------------------------------------------------------------ */
 
 export function AdminSkeleton() {
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" aria-hidden>
       <div className="flex items-center justify-between">
-        <Skeleton className="h-9 w-48 rounded-xl" />
-        <Skeleton className="h-9 w-32 rounded-xl" />
+        <Skeleton className="h-11 w-48 rounded-xl" />
+        <Skeleton className="h-11 w-32 rounded-full" />
       </div>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Skeleton className="h-32 rounded-2xl" />
         <Skeleton className="h-32 rounded-2xl" />
         <Skeleton className="h-32 rounded-2xl" />
         <Skeleton className="h-32 rounded-2xl" />
       </div>
-      <Skeleton className="h-72 rounded-2xl" />
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <Skeleton className="h-72 rounded-2xl" />
+        <Skeleton className="h-72 rounded-2xl" />
+      </div>
     </div>
   );
 }
@@ -53,26 +201,30 @@ export function AdminSkeleton() {
 export function AdminPending() {
   return (
     <div role="status" aria-label="Loading admin console" className="min-h-screen bg-pale/40">
-      <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col border-r border-border bg-card px-4 py-6 lg:flex">
-        <Skeleton className="h-8 w-32 rounded-lg" />
-        <div className="mt-8 space-y-2">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <Skeleton key={i} className="h-9 w-full rounded-xl" />
+      <aside className="fixed inset-y-0 left-0 hidden w-[17.5rem] flex-col bg-[#17142B] px-5 py-6 lg:flex">
+        <Skeleton className="h-11 w-32 rounded-lg bg-white/15" />
+        <Skeleton className="mt-4 h-6 w-28 rounded-full bg-white/10" />
+        <div className="mt-10 space-y-2">
+          {Array.from({ length: 9 }).map((_, i) => (
+            <Skeleton key={i} className="h-11 w-full rounded-2xl bg-white/10" />
           ))}
         </div>
+        <Skeleton className="mt-auto h-16 w-full rounded-2xl bg-white/10" />
       </aside>
-      <div className="min-w-0 lg:pl-60">
-        <header className="border-b border-border bg-card px-4 py-4 md:px-8 flex items-center justify-between">
-          <Skeleton className="h-7 w-36 rounded-lg" />
-          <div className="flex gap-2">
-            <Skeleton className="h-8 w-28 rounded-lg" />
-            <Skeleton className="h-8 w-28 rounded-lg" />
+      <div className="min-w-0 lg:pl-[17.5rem]">
+        <header className="border-b border-violet-100 bg-white/85 px-4 py-3.5 backdrop-blur sm:px-6 lg:px-10">
+          <div className="flex items-center justify-between gap-3">
+            <Skeleton className="h-11 w-32 rounded-lg sm:w-40" />
+            <div className="flex gap-2">
+              <Skeleton className="h-11 w-28 rounded-full sm:w-32" />
+              <Skeleton className="hidden h-9 w-32 rounded-full sm:block" />
+            </div>
           </div>
         </header>
         <main
           id="main-content"
           tabIndex={-1}
-          className="mx-auto max-w-7xl space-y-6 px-4 py-6 md:p-8"
+          className="w-full space-y-6 px-4 py-5 sm:px-6 sm:py-6 lg:px-10"
         >
           <AdminSkeleton />
         </main>
@@ -80,6 +232,10 @@ export function AdminPending() {
     </div>
   );
 }
+
+/* ------------------------------------------------------------------ */
+/* Shell                                                               */
+/* ------------------------------------------------------------------ */
 
 export function AdminShell() {
   const qc = useQueryClient();
@@ -89,6 +245,26 @@ export function AdminShell() {
   });
   const profileQuery = useQuery(myProfileQuery);
   const username = profileQuery.data?.username;
+  const current =
+    items.find(
+      (item) => path === item.to || (item.to !== "/admin" && path.startsWith(`${item.to}/`)),
+    ) ?? items[0];
+
+  const mobileNavRef = useRef<HTMLElement | null>(null);
+
+  // Set the tab title as soon as the section changes so it never lags
+  // behind the previous section while the next one loads.
+  useEffect(() => {
+    document.title = `${current.label} · QRslice Admin`;
+  }, [current.label]);
+
+  // Keep the active section visible in the horizontally scrolling
+  // mobile nav instead of leaving it off-screen after navigation.
+  useEffect(() => {
+    mobileNavRef.current
+      ?.querySelector('[aria-current="page"]')
+      ?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [path]);
 
   const signOut = async () => {
     await qc.cancelQueries();
@@ -98,55 +274,136 @@ export function AdminShell() {
   };
 
   return (
-    <div className="min-h-screen bg-pale">
-      <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col border-r border-border bg-card p-5 lg:flex">
-        <Logo />
-        <p className="label-tiny mb-3 mt-10 text-muted-foreground">Admin Console</p>
-        <nav className="space-y-2">
-          {items.map(({ to, label, icon: Icon }) => (
+    <div className="qs-admin min-h-screen bg-[#F4F1FF]">
+      {/* Sidebar */}
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[17.5rem] flex-col overflow-y-auto overflow-x-hidden bg-[#17142B] px-5 py-6 text-white lg:flex">
+        <div className="relative">
+          {/* Logo */}
+          <div className="w-fit [filter:brightness(0)_invert(1)]">
+            <Logo />
+          </div>
+          <span className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-violet-200">
+            <ShieldCheck className="h-3.5 w-3.5 text-violet-200" aria-hidden />
+            Admin
+          </span>
+        </div>
+
+        <p className="label-tiny relative mb-3 mt-10 text-violet-200">Sections</p>
+        <nav aria-label="Admin" className="relative space-y-1.5">
+          {items.map(({ to, label, desc, icon: Icon }) => (
             <Link
               key={to}
               to={to}
               activeOptions={{ exact: true }}
-              className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-muted-foreground hover:bg-pale"
-              activeProps={{ className: "bg-lavender text-violet-ink" }}
+              className="group flex items-center gap-3 rounded-2xl px-3 py-2.5 text-sm font-semibold text-violet-100 transition-all duration-200 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+              activeProps={{
+                className:
+                  "bg-white text-violet-950 shadow-sm hover:bg-white hover:text-violet-950",
+              }}
             >
-              <Icon className="h-4 w-4" />
-              {label}
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/10 transition group-hover:bg-white/15">
+                <Icon className="h-4 w-4" aria-hidden />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate">{label}</span>
+                <span className="block truncate text-[11px] font-medium opacity-70">{desc}</span>
+              </span>
+              <ChevronRight
+                className="h-4 w-4 shrink-0 opacity-0 transition group-hover:opacity-60"
+                aria-hidden
+              />
             </Link>
           ))}
         </nav>
-        <Button className="mt-auto justify-start" variant="ghost" onClick={signOut}>
-          <LogOut className="h-4 w-4" />
-          Sign out
-        </Button>
+
+        {/* Signed-in admin card + sign out */}
+        <div className="relative mt-auto rounded-2xl border border-white/15 bg-white/[0.08] p-4 backdrop-blur">
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#5738F5] text-sm font-bold text-white shadow-sm">
+              {(username?.charAt(0) ?? "A").toUpperCase()}
+            </span>
+            <div className="min-w-0">
+              <p
+                className="truncate text-sm font-bold text-white"
+                title={username ? `@${username}` : "QRslice"}
+              >
+                {username ? `@${username}` : "QRslice"}
+              </p>
+              <p className="text-xs font-medium text-violet-200">Admin</p>
+            </div>
+          </div>
+          <Button
+            className="mt-4 min-h-11 w-full justify-center rounded-full border border-white/15 bg-white/10 font-semibold text-white transition hover:bg-white/20 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+            variant="ghost"
+            onClick={signOut}
+          >
+            <LogOut className="h-4 w-4" aria-hidden />
+            Sign out
+          </Button>
+        </div>
       </aside>
-      <div className="min-w-0 lg:pl-60">
-        <header className="border-b border-border bg-card px-4 py-4 md:px-8">
+
+      <div className="min-w-0 lg:pl-[17.5rem]">
+        {/* Header */}
+        {/* Header scrolls away on phones (it is tall); only the nav rail
+            below sticks, so content is never covered by a tall bar. */}
+        <header className="border-b border-violet-100/80 bg-white px-4 py-3.5 sm:px-6 lg:sticky lg:top-0 lg:z-20 lg:px-10">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h1 className="text-xl font-bold text-foreground">QRslice Admin</h1>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button size="sm" variant="outline" asChild>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2.5">
+                <h1 className="truncate text-xl font-bold tracking-tight text-foreground">
+                  QRslice
+                </h1>
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#5738F5] px-2.5 py-0.5 text-xs font-bold uppercase tracking-wider text-white shadow-sm">
+                  <ShieldCheck className="h-3 w-3" aria-hidden />
+                  Admin
+                </span>
+              </div>
+              <p
+                className="mt-0.5 truncate text-sm text-muted-foreground"
+                title={username ? `${current.label} · signed in as @${username}` : current.label}
+              >
+                {current.label}
+                {username ? ` · signed in as @${username}` : ""}
+              </p>
+            </div>
+            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+              <Button
+                size="sm"
+                variant="outline"
+                asChild
+                className="min-h-11 flex-1 justify-center rounded-full border-violet-200 bg-white font-semibold shadow-sm transition hover:border-violet-300 hover:bg-[#EEEAFE] sm:flex-none"
+              >
                 <Link to="/moderator" className="gap-2">
-                  <ShieldAlert className="h-4 w-4 text-amber-600" />
-                  Moderator Console
+                  <ShieldAlert className="h-4 w-4" aria-hidden />
+                  Moderator
                 </Link>
               </Button>
-              <Button size="sm" variant="outline" asChild>
+              <Button
+                size="sm"
+                variant="outline"
+                asChild
+                className="min-h-11 flex-1 justify-center rounded-full border-violet-200 bg-white font-semibold shadow-sm transition hover:border-violet-300 hover:bg-[#EEEAFE] sm:flex-none"
+              >
                 <Link to="/dashboard" className="gap-2">
-                  <ArrowLeft className="h-4 w-4" />
-                  Creator Dashboard
+                  <ArrowLeft className="h-4 w-4" aria-hidden />
+                  Dashboard
                 </Link>
               </Button>
               {username && (
-                <Button size="sm" variant="ghost" asChild>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  asChild
+                  className="hidden min-h-11 rounded-full font-semibold md:inline-flex"
+                >
                   <a
                     href={`/${username}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+                    className="gap-1.5 text-xs text-muted-foreground hover:text-[#4328D9]"
                   >
-                    <ExternalLink className="h-3.5 w-3.5" />
+                    <ExternalLink className="h-3.5 w-3.5" aria-hidden />
                     View public page
                   </a>
                 </Button>
@@ -155,39 +412,56 @@ export function AdminShell() {
                 size="icon"
                 variant="ghost"
                 aria-label="Sign out"
-                className="lg:hidden"
+                className="h-11 w-11 shrink-0 rounded-full lg:hidden"
                 onClick={signOut}
               >
-                <LogOut className="h-4 w-4" />
+                <LogOut className="h-4 w-4" aria-hidden />
               </Button>
             </div>
           </div>
-          <nav className="mt-4 flex gap-1 overflow-x-auto lg:hidden">
-            {items.map(({ to, label }) => (
-              <Link
-                key={to}
-                to={to}
-                activeOptions={{ exact: true }}
-                className="whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold text-muted-foreground"
-                activeProps={{ className: "bg-lavender text-violet-ink" }}
-              >
-                {label}
-              </Link>
-            ))}
-          </nav>
         </header>
+
+        {/* Mobile / tablet nav: sticky rail under the scrolling header */}
+        <nav
+          ref={mobileNavRef}
+          aria-label="Admin"
+          className="sticky top-0 z-20 flex gap-1.5 overflow-x-auto overscroll-x-contain border-b border-violet-100/80 bg-[#F4F1FF]/95 px-4 py-2.5 backdrop-blur [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:px-6 lg:hidden"
+        >
+          {items.map(({ to, label, icon: Icon }) => (
+            <Link
+              key={to}
+              to={to}
+              activeOptions={{ exact: true }}
+              className="flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-violet-100 bg-white px-4 py-2 text-sm font-semibold text-[#17142B]/70 shadow-sm transition hover:border-violet-300 hover:text-[#4328D9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5738F5] focus-visible:ring-offset-2"
+              activeProps={{
+                className: "border-transparent bg-[#5738F5] text-white shadow-sm hover:text-white",
+              }}
+            >
+              <Icon className="h-4 w-4" aria-hidden />
+              {label}
+            </Link>
+          ))}
+        </nav>
+
         <main
           id="main-content"
           tabIndex={-1}
           key={path}
-          className="mx-auto max-w-7xl space-y-6 px-4 py-6 md:p-8"
+          className="w-full space-y-6 px-4 py-5 sm:px-6 sm:py-6 lg:px-10"
         >
           {isLoading ? (
             <AdminSkeleton />
           ) : (
-            <Suspense fallback={<AdminSkeleton />}>
-              <Outlet />
-            </Suspense>
+            <AdminErrorBoundary
+              key={path}
+              onRetry={async () => {
+                await qc.invalidateQueries();
+              }}
+            >
+              <Suspense fallback={<AdminSkeleton />}>
+                <Outlet />
+              </Suspense>
+            </AdminErrorBoundary>
           )}
         </main>
       </div>

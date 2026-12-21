@@ -14,8 +14,9 @@ describe("Backend Architecture Hardening Suite", () => {
   const originalEnv = { ...process.env };
 
   beforeEach(() => {
-    process.env["RAZORPAY_KEY_ID"] = "rzp_test_U432l5NER9XQcH";
-    process.env["RAZORPAY_KEY_SECRET"] = "LI37Bc30RMn3QERr6aSqoKHK";
+    // Fake fixtures only. Never paste real Razorpay test or live credentials here.
+    process.env["RAZORPAY_KEY_ID"] = "rzp_test_fake_key_id_000";
+    process.env["RAZORPAY_KEY_SECRET"] = "fake_test_key_secret_do_not_use";
     process.env["RAZORPAY_WEBHOOK_SECRET"] = "whsec_arch_test_secret";
   });
 
@@ -71,7 +72,7 @@ describe("Backend Architecture Hardening Suite", () => {
   });
 
   describe("3. API Gateway Readiness, Payload Bounds & Secret Hygiene", () => {
-    it("serves /api/health readiness JSON with boolean config flags and zero secrets", async () => {
+    it("serves /api/health readiness JSON with no config detail and zero secrets", async () => {
       process.env["SUPABASE_URL"] = "https://example.supabase.co";
       process.env["SUPABASE_PUBLISHABLE_KEY"] = "sb_publishable_test";
 
@@ -86,9 +87,12 @@ describe("Backend Architecture Hardening Suite", () => {
 
       const body = JSON.parse(text);
       expect(body.status).toBe("ok");
-      expect(body.services.supabaseConfigured).toBe(true);
-      expect(body.services.razorpayConfigured).toBe(true);
-      expect(body.services.webhookConfigured).toBe(true);
+      // Health is intentionally minimal: unauthenticated callers get no
+      // config fingerprint (which services are configured) at all.
+      expect(Object.keys(body)).toEqual(["status"]);
+      expect(body.services).toBeUndefined();
+      expect(text).not.toContain("sb_publishable_test");
+      expect(text).not.toContain("example.supabase.co");
     });
 
     it("rejects oversized /api/create-order bodies (>256KB) with HTTP 413", async () => {
@@ -179,16 +183,26 @@ describe("Backend Architecture Hardening Suite", () => {
       }
     });
 
-    it("contains database unique constraints and performance indexes in migration 0008", () => {
-      const sql = fs.readFileSync(
-        path.resolve(process.cwd(), "drizzle/migrations/0008_backend_hardening_and_indexes.sql"),
+    it("guards order fulfilment exactly-once in code (migrations live in Supabase, not this repo)", () => {
+      // There is no drizzle/migrations directory in this repo: schema
+      // migrations are applied in Supabase. What this repo must guarantee
+      // is the code-level exactly-once guard that relies on the unique
+      // constraint on razorpay_payment_id.
+      const storeSrc = fs.readFileSync(
+        path.resolve(process.cwd(), "src/lib/store.functions.ts"),
         "utf8",
       );
 
-      expect(sql).toContain("uq_orders_razorpay_order_id");
-      expect(sql).toContain("uq_orders_razorpay_payment_id");
-      expect(sql).toContain("idx_orders_pending_created");
-      expect(sql).toContain("idx_block_events_profile_type_created");
+      // Lookup is keyed on the Razorpay order id.
+      expect(storeSrc).toContain('.eq("razorpay_order_id", params.razorpayOrderId)');
+      // Already-paid orders short-circuit instead of fulfilling twice.
+      expect(storeSrc).toContain('order.status === "paid" || order.status === "fulfilled"');
+      expect(storeSrc).toContain("alreadyFulfilled: true");
+      // Atomic pending -> paid transition: only one worker can win.
+      expect(storeSrc).toContain('.eq("status", "pending")');
+      // A concurrent unique-violation (23505) is treated as idempotent,
+      // not as a second fulfilment or a hard failure for the buyer.
+      expect(storeSrc).toContain('updateErr.code === "23505"');
     });
   });
 });

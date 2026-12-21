@@ -11,7 +11,16 @@
 *.key
 *.p12
 credentials.json
+credentials*.json
 service-account*.json
+.envrc
+.npmrc
+.netrc
+*.p8
+*.tfvars
+*.tfvars.json
+id_rsa*
+id_ed25519*
 
 # --- Dependencies ---
 node_modules/
@@ -56,3 +65,16 @@ playwright-report/
 .cache/
 tmp/
 temp/
+*.sqlite*
+supabase/.temp/
+*.bak
+*.zip
+
+# --- Internal docs: never publish ---
+docs/internal/
+
+# --- Original images kept locally, optimized copies live in public/ ---
+image-originals/
+
+.agents/
+.tanstack/

@@ -102,12 +102,14 @@ describe("Dynamic QR & Creator Studio Foundations Suite", () => {
         frameLabel: "SCAN ME",
         frameStyle: "banner-top",
         darkColor: "#5738F5",
+        watermark: true,
       });
 
       expect(svg).toContain("<svg");
       expect(svg).toContain("</svg>");
       expect(svg).toContain("SCAN ME");
-      expect(svg).toContain("POWERED BY QRSLICE");
+      // Free-plan attribution is opt-in via `watermark`.
+      expect(svg).toContain("Made with QRslice");
       expect(svg).toContain('fill="#5738F5"');
     });
 
@@ -123,7 +125,8 @@ describe("Dynamic QR & Creator Studio Foundations Suite", () => {
       expect(svg).toContain("<svg");
       expect(svg).toContain("</svg>");
       expect(svg).toContain("VISIT WEBSITE");
-      expect(svg).toContain("POWERED BY QRSLICE");
+      // No watermark requested, so no attribution caption is rendered.
+      expect(svg).not.toContain("Made with QRslice");
       expect(svg).toContain('fill="#065F46"');
     });
 
@@ -296,7 +299,7 @@ describe("Dynamic QR & Creator Studio Foundations Suite", () => {
           code: "valid-slug",
           destinationUrl: "not-a-valid-url",
         }),
-      ).toThrow(/valid destination url/i);
+      ).toThrow(/valid public destination url/i);
     });
 
     it("validateUpdateDynamicQrInput validates destination URL format when updated", () => {
@@ -318,7 +321,7 @@ describe("Dynamic QR & Creator Studio Foundations Suite", () => {
           profileId: "p-1",
           destinationUrl: "ftp://invalid-protocol",
         }),
-      ).toThrow(/valid destination url/i);
+      ).toThrow(/valid public destination url/i);
     });
   });
 });

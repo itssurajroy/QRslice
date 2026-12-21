@@ -3,17 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import {
-  Copy,
-  ExternalLink,
-  Eye,
-  MousePointerClick,
-  TrendingUp,
-  DollarSign,
-  Tag,
-  Briefcase,
-  Sparkles,
-} from "lucide-react";
+import { Copy, ExternalLink, Eye, MousePointerClick, TrendingUp, QrCode } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useDash, useProfile, SAVE_ERROR } from "@/lib/dashboard";
 import { getCreatorAnalyticsCounts } from "@/lib/public.functions";
@@ -76,9 +66,9 @@ function MediaKitEditor() {
     <PaidMediaKitEditor />
   ) : (
     <PlanLock
-      title="Creator Media Kit"
+      title="Media kit"
       feature="media-kit"
-      description="Showcase verified profile analytics, audience demographics, and an interactive rate card to pitch brand sponsorships."
+      description="Showcase your recorded profile analytics, self-reported follower counts, and a rate card to pitch brand sponsorships."
       requiredPlan="pro"
     />
   );
@@ -100,10 +90,13 @@ function PaidMediaKitEditor() {
     queryFn: () => getQrAnalytics({ data: { profileId: profile.id, days: 30 } }),
   });
 
-  const views30 = analyticsCounts.data?.views ?? 0;
-  const clicks30 = analyticsCounts.data?.clicks ?? 0;
-  const ctr30 = views30 > 0 ? ((clicks30 / views30) * 100).toFixed(1) : "0.0";
-  const qrScans30 = qrStats.data?.totalScans ?? 0;
+  const views30 = analyticsCounts.data?.views;
+  const clicks30 = analyticsCounts.data?.clicks;
+  const ctr30 =
+    views30 != null && clicks30 != null && views30 > 0
+      ? ((clicks30 / views30) * 100).toFixed(1)
+      : null;
+  const qrScans30 = qrStats.data?.totalScans;
 
   const kit = useQuery({
     queryKey: ["kit", profile.id],
@@ -171,37 +164,45 @@ function PaidMediaKitEditor() {
 
     await qc.invalidateQueries({ queryKey: ["kit", profile.id] });
     flashSaved();
-    toast.success("Media kit saved!");
+    toast.success("Media kit saved.");
   }
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-black text-foreground">Media Kit</h1>
-        <p className="text-xs text-muted-foreground mt-0.5">
-          Share verified 30-day analytics and sponsorship rates with brands and agencies.
+        <h1 className="text-2xl font-bold tracking-tight text-[#17142B] sm:text-3xl">Media kit</h1>
+        <p className="mt-1 text-sm font-medium text-[#6B6584]">
+          Your last 30 days of analytics and your sponsorship rates.
         </p>
       </div>
 
-      {/* Top Banner Card */}
+      {/* Public link */}
       <Card
-        title="Live Media Kit"
-        desc="A public pitch deck that brands, sponsors, and PR agencies can view. Views and clicks are automatically verified from your real 30-day analytics."
+        title="Live Media kit"
+        desc="A public page with your last 30 days of views, clicks and QR scans, plus your rates."
       >
         <div className="flex flex-wrap gap-2.5 pt-1">
           <Button
             size="sm"
             variant="outline"
-            className="gap-1.5 font-semibold text-xs"
-            onClick={() => {
-              navigator.clipboard.writeText(url);
-              toast.success("Media kit link copied to clipboard");
+            className="min-h-11 gap-1.5 rounded-full border-[#C9BFFB] bg-white px-4 text-xs font-bold text-[#4328D9] hover:bg-[#EEEAFE]"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(url);
+                toast.success("Media kit link copied to clipboard");
+              } catch {
+                toast.error("Could not copy the media kit link.");
+              }
             }}
           >
             <Copy className="h-3.5 w-3.5" />
             <span>Copy media kit link</span>
           </Button>
-          <Button size="sm" asChild className="gap-1.5 font-bold text-xs">
+          <Button
+            size="sm"
+            asChild
+            className="min-h-11 gap-1.5 rounded-full bg-[#5738F5] px-4 text-xs font-bold text-white hover:bg-[#4328D9]"
+          >
             <a href={`/${profile.username}/media-kit`} target="_blank" rel="noopener noreferrer">
               <ExternalLink className="h-3.5 w-3.5" />
               <span>View live media kit</span>
@@ -212,49 +213,73 @@ function PaidMediaKitEditor() {
 
       {/* Verified Real Analytics Stats (F5) */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+        <div className="rounded-2xl border border-white bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between text-muted-foreground text-xs font-bold uppercase tracking-wider">
-            <span>Verified 30d Views</span>
+            <span>Page Views · 30 days</span>
             <Eye className="h-4 w-4 text-primary" />
           </div>
-          <p className="mt-2 text-2xl font-black text-foreground">
-            {views30.toLocaleString("en-IN")}
+          <p className="mt-2 text-2xl font-bold text-foreground">
+            {views30 == null ? "—" : views30.toLocaleString("en-IN")}
           </p>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">Unique page impressions</p>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">
+            Recorded page views, last 30 days
+          </p>
         </div>
 
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+        <div className="rounded-2xl border border-white bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between text-muted-foreground text-xs font-bold uppercase tracking-wider">
-            <span>Verified 30d Clicks</span>
+            <span>Link Clicks · 30 days</span>
             <MousePointerClick className="h-4 w-4 text-primary" />
           </div>
-          <p className="mt-2 text-2xl font-black text-foreground">
-            {clicks30.toLocaleString("en-IN")}
+          <p className="mt-2 text-2xl font-bold text-foreground">
+            {clicks30 == null ? "—" : clicks30.toLocaleString("en-IN")}
           </p>
           <p className="mt-0.5 text-[11px] text-muted-foreground">Direct link interactions</p>
         </div>
 
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+        <div className="rounded-2xl border border-white bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between text-muted-foreground text-xs font-bold uppercase tracking-wider">
             <span>Click-Through Rate</span>
-            <TrendingUp className="h-4 w-4 text-emerald-600" />
+            <TrendingUp className="h-4 w-4 text-[#4328D9]" />
           </div>
-          <p className="mt-2 text-2xl font-black text-foreground">{ctr30}%</p>
+          <p className="mt-2 text-2xl font-bold text-foreground">
+            {ctr30 == null ? "—" : `${ctr30}%`}
+          </p>
           <p className="mt-0.5 text-[11px] text-muted-foreground">Audience engagement ratio</p>
         </div>
 
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+        <div className="rounded-2xl border border-white bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between text-muted-foreground text-xs font-bold uppercase tracking-wider">
-            <span>Camera QR Scans</span>
-            <Sparkles className="h-4 w-4 text-violet-600" />
+            <span>QR Scans · 30 days</span>
+            <QrCode className="h-4 w-4 text-[#5738F5]" />
           </div>
-          <p className="mt-2 text-2xl font-black text-foreground">
-            {qrScans30.toLocaleString("en-IN")}
+          <p className="mt-2 text-2xl font-bold text-foreground">
+            {qrScans30 == null ? "—" : qrScans30.toLocaleString("en-IN")}
           </p>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">Offline scan conversions</p>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">
+            Recorded dynamic QR scans, last 30 days
+          </p>
         </div>
       </div>
 
+      {(analyticsCounts.isError || qrStats.isError) && (
+        <p
+          role="alert"
+          className="rounded-2xl border border-[#DDD6FE] bg-[#EEEAFE]/60 p-3 text-sm font-bold text-[#17142B]"
+        >
+          Some 30-day stats couldn&rsquo;t load, so they show as — instead of a misleading zero.{" "}
+          <button
+            type="button"
+            className="inline-flex min-h-11 items-center px-2 font-bold text-[#4328D9] underline"
+            onClick={() => {
+              analyticsCounts.refetch();
+              qrStats.refetch();
+            }}
+          >
+            Try again
+          </button>
+        </p>
+      )}
       {kit.isLoading && <Skeleton className="h-64 rounded-2xl" />}
       {kit.isError && (
         <Card>
@@ -274,7 +299,7 @@ function PaidMediaKitEditor() {
             title="Audience Reach & Demographics"
             desc="Self-reported follower counts and audience focus displayed on your media kit card."
           >
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {SOCIAL_NUM.map(([k, l]) => (
                 <Field key={k} label={l} htmlFor={`kit-${k}`}>
                   <Input
@@ -308,7 +333,21 @@ function PaidMediaKitEditor() {
             </div>
           </Card>
 
-          {/* Section 2: Sponsorship Rate Card (F5) */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="text-xs font-medium text-[#6B6584]">
+              Follower counts are self-reported; views, clicks and scans above are recorded by
+              QRslice.
+            </span>
+            <Button
+              disabled={saving}
+              onClick={save}
+              className="h-11 rounded-full bg-[#5738F5] px-6 font-bold text-white hover:bg-[#4328D9]"
+            >
+              {saving ? "Saving..." : "Save Media kit"}
+            </Button>
+          </div>
+
+          {/* Section 2: Sponsorship Rate Card */}
           <Card
             title="Sponsorship Rate Card"
             desc="Standard starting rates for brand deliverables. Displayed transparently to potential sponsors."
@@ -337,7 +376,11 @@ function PaidMediaKitEditor() {
               <span className="text-xs text-muted-foreground">
                 Leave rates empty if you prefer custom quotes upon inquiry.
               </span>
-              <Button disabled={saving} onClick={save} className="font-bold">
+              <Button
+                disabled={saving}
+                onClick={save}
+                className="h-11 rounded-full bg-[#5738F5] px-6 font-bold text-white hover:bg-[#4328D9]"
+              >
                 {saving ? "Saving..." : "Save Rate Card & Kit"}
               </Button>
             </div>
@@ -347,5 +390,3 @@ function PaidMediaKitEditor() {
     </div>
   );
 }
-
-export default MediaKitEditor;

@@ -13,7 +13,12 @@ type MockMutation = {
 
 const harnessState = vi.hoisted(() => ({
   authHeader: null as string | null,
-  claims: null as { sub: string; email?: string; user_metadata?: Record<string, unknown> } | null,
+  claims: null as {
+    sub: string;
+    email?: string;
+    aal?: string;
+    user_metadata?: Record<string, unknown>;
+  } | null,
   tables: new Map<string, any[]>(),
   rpcUsers: [] as Array<{ id: string; email: string; joined: string }>,
   mutations: [] as MockMutation[],
@@ -389,9 +394,9 @@ const PROF1_ID = "55555555-5555-4555-8555-555555555555";
 const PROF2_ID = "66666666-6666-4666-8666-666666666666";
 const PROD1_ID = "77777777-7777-4777-8777-777777777777";
 
-function setAuthUser(userId: string, email: string) {
+function setAuthUser(userId: string, email: string, aal: string = "aal2") {
   harnessState.authHeader = "Bearer header.payload.signature";
-  harnessState.claims = { sub: userId, email };
+  harnessState.claims = { sub: userId, email, aal };
 }
 
 function seedStandardRoles() {
@@ -412,6 +417,10 @@ describe("QRslice Admin Panel 'More Powerful' Round (P1–P10) Integration Suite
     resetHarness();
     process.env["SUPABASE_URL"] = "https://example.supabase.co";
     process.env["SUPABASE_PUBLISHABLE_KEY"] = "sb_publishable_test";
+    // In-memory harness: explicit dev/test opt-in for memState fallback.
+    // Production (and any env without this flag) fails closed instead.
+    process.env["NODE_ENV"] = "test";
+    process.env["ALLOW_MEM_STATE_FALLBACK"] = "true";
     seedStandardRoles();
   });
 
@@ -452,7 +461,8 @@ describe("QRslice Admin Panel 'More Powerful' Round (P1–P10) Integration Suite
 
     it("locks out suspended staff (admin & moderator) from all privileged functions", async () => {
       setAuthUser(SUSP_ADMIN_ID, "suspended-admin@qrslice.com");
-      expect(await getAccess()).toEqual({ admin: false, moderator: false, suspended: true });
+      // Suspension is enforced in auth middleware, before any handler runs.
+      await expect(getAccess()).rejects.toThrow(/Forbidden: Account is suspended/i);
       await expect(getAdminData()).rejects.toThrow(/Forbidden/i);
       await expect(
         adminAction({ data: { action: "reset_analytics", confirmation: "RESET" } }),
@@ -460,13 +470,29 @@ describe("QRslice Admin Panel 'More Powerful' Round (P1–P10) Integration Suite
       await expect(getModeratorData()).rejects.toThrow(/Forbidden/i);
 
       setAuthUser(SUSP_MOD_ID, "suspended-mod@qrslice.com");
-      expect(await getAccess()).toEqual({ admin: false, moderator: false, suspended: true });
+      await expect(getAccess()).rejects.toThrow(/Forbidden: Account is suspended/i);
       await expect(getModeratorData()).rejects.toThrow(/Forbidden/i);
       await expect(
         moderatorAction({
           data: { action: "toggle_profile_active", profileId: PROF1_ID, active: false },
         }),
       ).rejects.toThrow(/Forbidden/i);
+    });
+
+    it("blocks admin and moderator functions at aal1 (TOTP required)", async () => {
+      setAuthUser(ADMIN_ID, "admin@qrslice.com", "aal1");
+      await expect(getAdminData()).rejects.toThrow(/Two-factor verification required/i);
+      await expect(
+        adminAction({ data: { action: "plan", userId: USER1_ID, plan: "pro" } }),
+      ).rejects.toThrow(/Two-factor verification required/i);
+
+      setAuthUser(MOD_ID, "mod@qrslice.com", "aal1");
+      await expect(getModeratorData()).rejects.toThrow(/Two-factor verification required/i);
+      await expect(
+        moderatorAction({
+          data: { action: "toggle_profile_active", profileId: PROF1_ID, active: false },
+        }),
+      ).rejects.toThrow(/Two-factor verification required/i);
     });
 
     it("blocks moderators from admin-only actions (role_change, reset_analytics, plan) while allowing moderation actions", async () => {
@@ -800,6 +826,12 @@ describe("QRslice Admin Panel 'More Powerful' Round (P1–P10) Integration Suite
       harnessState.persistentTableErrors.set("profile_reports", pgrst205);
 
       setAuthUser(ADMIN_ID, "admin@qrslice.com");
+
+      // Without the explicit dev opt-in, PGRST205 fails closed (no silent
+      // in-memory fallback in production-like environments).
+      delete process.env["ALLOW_MEM_STATE_FALLBACK"];
+      await expect(getAdminData()).rejects.toThrow(/could not be saved/i);
+      process.env["ALLOW_MEM_STATE_FALLBACK"] = "true";
 
       await expect(
         adminAction({

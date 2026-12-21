@@ -5,13 +5,13 @@ const now = new Date().toISOString();
 export function sampleProfile(theme = "violet"): Omit<Profile, "user_id"> {
   return {
     id: "sample",
-    username: "demo_creator",
-    display_name: "Demo Creator",
-    bio: "Sample QRslice profile preview. Share links, digital downloads, and direct UPI support from one page.",
+    username: "aaravcreates",
+    display_name: "Aarav Creates",
+    bio: "Creator sharing studio tours, setup guides and weekly ideas. Links, newsletter and UPI support in one place.",
     avatar_url: null,
     theme,
     background: null,
-    upi_id: "demo@upi",
+    upi_id: "aarav@okhdfcbank",
     instagram: "https://instagram.com",
     youtube: "https://youtube.com",
     x_url: "https://x.com",
@@ -62,47 +62,10 @@ export const sampleBlocks: Block[] = [
   b("5", "email", "Brand Pitch Deck", {
     data: { button_text: "Get Free Access" },
   }),
-  b("6", "upi", "Support the Creator (UPI)"),
+  b("6", "upi", "Support my work (UPI)"),
   b("7", "qr", "Scan to Share Profile"),
 ];
 
-export const sampleProducts: PublicProduct[] = [
-  {
-    id: "prod-1",
-    profile_id: "sample",
-    creator_id: "sample-user",
-    title: "Sample Preset Pack (Demo)",
-    slug: "sample-preset-pack-demo",
-    summary: "Example digital download with instant file delivery after payment.",
-    description: "Example digital download with instant file delivery after payment.",
-    price_inr: 499,
-    pay_what_you_want: false,
-    min_price_inr: null,
-    suggested_price_inr: null,
-    status: "published",
-    payment_url: "https://example.com",
-    cover_url: null,
-    image_url: null,
-    created_at: now,
-    updated_at: now,
-  },
-  {
-    id: "prod-2",
-    profile_id: "sample",
-    creator_id: "sample-user",
-    title: "Sample PDF Guide (Demo)",
-    slug: "sample-pdf-guide-demo",
-    summary: "Example creator guide demonstrating digital storefront cards.",
-    description: "Example creator guide demonstrating digital storefront cards.",
-    price_inr: 299,
-    pay_what_you_want: false,
-    min_price_inr: null,
-    suggested_price_inr: null,
-    status: "published",
-    payment_url: "https://example.com",
-    cover_url: null,
-    image_url: null,
-    created_at: now,
-    updated_at: now,
-  },
-];
+// Store products are not part of the launch product; kept empty for
+// caller compatibility until the future store rebuild.
+export const sampleProducts: PublicProduct[] = [];

@@ -1,19 +1,22 @@
 import { useState, useEffect } from "react";
-import { Download, Copy, Check, AlertTriangle, ArrowRight, Sparkles } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { Download, Copy, Check, AlertTriangle, ArrowRight, QrCode } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
-  generateQrPng,
-  generateQrSvg,
   renderCompositeQrPng,
-  renderCompositeQrSvg,
   downloadQrPng,
   downloadQrSvg,
-  downloadFile,
+  downloadQrPdf,
   copyQrImageToClipboard,
   checkColorContrast,
+  type QrBackgroundShape,
   type QrErrorCorrectionLevel,
+  type QrEyeStyle,
+  type QrModuleStyle,
 } from "@/lib/qr-engine";
+import { QrScannabilityCheck } from "@/components/tools/QrToolKit";
+import { trackToolEvent, type ToolSlug } from "@/lib/tool-analytics";
 
 export interface SharedQrPreviewProps {
   payload: string;
@@ -27,11 +30,26 @@ export interface SharedQrPreviewProps {
   frameColor?: string;
   logoHaloShape?: "circle" | "square";
   showContrastWarning?: boolean;
+  moduleStyle?: QrModuleStyle;
+  eyeStyle?: QrEyeStyle;
+  gradientTo?: string | null;
+  backgroundShape?: QrBackgroundShape;
+  shapeTint?: string;
+  margin?: number;
+  /** Free-plan exports carry a "Made with QRslice" caption below the QR. */
+  watermark?: boolean;
+  /** PNG export width in px. Free tools pass 512, Pro passes a high-resolution size. */
+  exportWidth?: number;
+  /** When set, downloads/copy are paused and this reason is shown. */
+  disabledReason?: string | null;
+  /** When set, successful download/copy counts in Free Tools analytics (signed-in only, counts only). */
+  toolSlug?: ToolSlug;
+  emptyHint?: string;
 }
 
 export function SharedQrPreview({
   payload,
-  darkColor = "#2E1065",
+  darkColor = "#4328D9",
   lightColor = "#FFFFFF",
   errorCorrectionLevel = "M",
   fileNamePrefix = "qrslice-code",
@@ -41,264 +59,353 @@ export function SharedQrPreview({
   frameColor,
   logoHaloShape = "circle",
   showContrastWarning = true,
+  moduleStyle = "rounded",
+  eyeStyle = "rounded",
+  gradientTo = null,
+  backgroundShape = "rounded-card",
+  shapeTint = "#EEEAFE",
+  margin = 4,
+  // Default deny: callers must pass watermark={false} only for a verified paid plan.
+  watermark = true,
+  exportWidth = 1024,
+  disabledReason = null,
+  toolSlug,
+  emptyHint = "Enter details to generate your QR code.",
 }: SharedQrPreviewProps) {
   const [pngUrl, setPngUrl] = useState<string | null>(null);
-  const [svgStr, setSvgStr] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [busyAction, setBusyAction] = useState<"png" | "svg" | "pdf" | "copy" | null>(null);
+  const [generationError, setGenerationError] = useState<string | null>(null);
 
   const contrast = checkColorContrast(darkColor, lightColor);
+  const gradientContrast = gradientTo ? checkColorContrast(gradientTo, lightColor) : null;
+  const contrastSafe = contrast.isSafe && (gradientContrast?.isSafe ?? true);
+  const blocked = Boolean(disabledReason) || !contrastSafe;
+  const transparent = lightColor === "#00000000" || lightColor.toLowerCase() === "transparent";
+  const trimmedPayload = payload.trim();
+  // A centre logo covers part of the matrix, so it always uses level H.
+  const effectiveEc: QrErrorCorrectionLevel = customLogoUrl ? "H" : errorCorrectionLevel;
+
+  const compositeOptions = {
+    payload: trimmedPayload,
+    margin: Math.max(4, margin),
+    darkColor,
+    lightColor,
+    errorCorrectionLevel: effectiveEc,
+    frameLabel: frameLabel || undefined,
+    frameStyle,
+    frameColor,
+    customLogoUrl,
+    logoHaloShape,
+    moduleStyle,
+    eyeStyle,
+    gradientTo,
+    backgroundShape,
+    shapeTint,
+    watermark,
+  };
 
   useEffect(() => {
     let alive = true;
-    if (!payload.trim()) {
+    if (blocked) {
+      // Invalid input or unsafe contrast clears the preview, so a stale QR
+      // from earlier valid input is never shown or downloaded.
       setPngUrl(null);
-      setSvgStr(null);
+      setLoading(false);
       return;
     }
-
+    if (!trimmedPayload) {
+      setPngUrl(null);
+      setGenerationError(null);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
-    Promise.all([
-      generateQrPng(payload, {
-        width: 1024,
-        margin: 2,
-        color: { dark: darkColor, light: lightColor },
-        errorCorrectionLevel,
-      }),
-      generateQrSvg(payload, {
-        width: 512,
-        margin: 2,
-        color: { dark: darkColor, light: lightColor },
-        errorCorrectionLevel,
-      }),
-    ])
-      .then(([png, svg]) => {
+    // Preview renders the exact composite that downloads use (frame, logo,
+    // module style and watermark caption included), just at preview size.
+    renderCompositeQrPng({ ...compositeOptions, width: 768 })
+      .then((png) => {
         if (!alive) return;
         setPngUrl(png);
-        setSvgStr(svg);
+        setGenerationError(null);
         setLoading(false);
       })
       .catch(() => {
         if (!alive) return;
         setLoading(false);
         setPngUrl(null);
-        setSvgStr(null);
+        setGenerationError(
+          "This content could not be encoded as a QR code. It may be too long for the selected error correction level — shorten it or lower the level.",
+        );
       });
-
     return () => {
       alive = false;
     };
-  }, [payload, darkColor, lightColor, errorCorrectionLevel]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    trimmedPayload,
+    darkColor,
+    lightColor,
+    effectiveEc,
+    customLogoUrl,
+    frameLabel,
+    frameStyle,
+    frameColor,
+    logoHaloShape,
+    moduleStyle,
+    eyeStyle,
+    gradientTo,
+    backgroundShape,
+    shapeTint,
+    margin,
+    watermark,
+    blocked,
+  ]);
 
   const handleDownloadPng = async () => {
-    if (!payload.trim()) return;
+    if (!trimmedPayload || blocked || busyAction) return;
+    setBusyAction("png");
     try {
       await downloadQrPng({
-        payload,
-        darkColor,
-        lightColor,
-        errorCorrectionLevel,
-        frameLabel,
-        frameStyle,
-        frameColor,
-        customLogoUrl,
-        logoHaloShape,
+        ...compositeOptions,
         fileName: `${fileNamePrefix}.png`,
-        width: 1024,
+        width: exportWidth,
       });
-      toast.success("Downloaded high-resolution PNG (1024px)");
+      if (toolSlug) trackToolEvent(toolSlug, "download_png");
+      toast.success(`Downloaded PNG (${exportWidth}px wide QR)`);
     } catch {
-      if (pngUrl) {
-        downloadFile(`${fileNamePrefix}.png`, pngUrl, "image/png");
-        toast.success("Downloaded high-resolution PNG (1024px)");
-      }
+      toast.error("PNG download failed. Shorten the content and try again.");
+    } finally {
+      setBusyAction(null);
     }
   };
 
   const handleDownloadSvg = async () => {
-    if (!payload.trim()) return;
+    if (!trimmedPayload || blocked || busyAction) return;
+    setBusyAction("svg");
     try {
       await downloadQrSvg({
-        payload,
-        darkColor,
-        lightColor,
-        errorCorrectionLevel,
-        frameLabel,
-        frameStyle,
-        frameColor,
-        customLogoUrl,
-        logoHaloShape,
+        ...compositeOptions,
         fileName: `${fileNamePrefix}.svg`,
         width: 512,
       });
-      toast.success("Downloaded genuine vector SVG");
+      if (toolSlug) trackToolEvent(toolSlug, "download_svg");
+      toast.success("Downloaded vector SVG");
     } catch {
-      if (svgStr) {
-        downloadFile(`${fileNamePrefix}.svg`, svgStr, "image/svg+xml");
-        toast.success("Downloaded genuine vector SVG");
-      }
+      toast.error("SVG download failed. Shorten the content and try again.");
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleDownloadPdf = async () => {
+    if (!trimmedPayload || blocked || busyAction) return;
+    setBusyAction("pdf");
+    try {
+      await downloadQrPdf({
+        ...compositeOptions,
+        fileName: `${fileNamePrefix}.pdf`,
+        width: exportWidth,
+      });
+      if (toolSlug) trackToolEvent(toolSlug, "download");
+      toast.success("Print-ready PDF downloaded (A5)");
+    } catch {
+      toast.error("PDF download failed. Please try again.");
+    } finally {
+      setBusyAction(null);
     }
   };
 
   const handleCopy = async () => {
-    if (!payload.trim()) return;
+    if (!trimmedPayload || blocked || busyAction) return;
+    setBusyAction("copy");
     try {
       const compositeUrl = await renderCompositeQrPng({
-        payload,
-        darkColor,
-        lightColor,
-        errorCorrectionLevel,
-        frameLabel,
-        frameStyle,
-        frameColor,
-        customLogoUrl,
-        logoHaloShape,
-        width: 1024,
+        ...compositeOptions,
+        width: exportWidth,
       });
-      const targetUrl = compositeUrl || pngUrl;
-      if (!targetUrl) return;
-      const ok = await copyQrImageToClipboard(targetUrl);
+      const ok = await copyQrImageToClipboard(compositeUrl);
       if (ok) {
         setCopied(true);
-        toast.success("QR code copied to clipboard!");
+        if (toolSlug) trackToolEvent(toolSlug, "copy");
+        toast.success("QR image copied to clipboard");
         setTimeout(() => setCopied(false), 2000);
       } else {
-        toast.error("Unable to copy image directly. Please download the PNG.");
+        toast.error("This browser could not copy the image. Download the PNG instead.");
       }
     } catch {
-      toast.error("Unable to copy image directly. Please download the PNG.");
+      toast.error("This browser could not copy the image. Download the PNG instead.");
+    } finally {
+      setBusyAction(null);
     }
   };
 
   return (
-    <div className="flex flex-col items-center rounded-3xl border border-border bg-card p-6 shadow-sm">
-      <div className="text-center mb-4">
-        <span className="text-xs font-bold uppercase tracking-wider text-primary">
-          Live Preview
+    <div className="flex flex-col items-center rounded-[2rem] border border-white bg-white p-6 shadow-[0_24px_55px_rgba(67,40,217,0.16)] sm:p-7">
+      <div className="mb-4 text-center">
+        <span className="text-xs font-black uppercase tracking-widest text-[#5738F5]">
+          Live preview
         </span>
-        <h3 className="text-lg font-bold text-foreground">Scannable QR Code</h3>
+        <h3 className="text-lg font-extrabold tracking-tight text-[#17142B]">
+          Exactly what you download
+        </h3>
       </div>
 
-      {showContrastWarning && !contrast.isSafe && (
-        <div className="mb-4 flex items-start gap-2 rounded-xl bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-300">
-          <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
-          <span>{contrast.warning}</span>
+      {showContrastWarning && contrast.warning && (
+        <div
+          role={contrast.isSafe ? undefined : "alert"}
+          className={`mb-4 flex w-full items-start gap-2 rounded-2xl p-3.5 text-xs font-medium leading-relaxed ${
+            contrast.isSafe ? "bg-amber-50 text-amber-900" : "bg-red-50 text-red-800"
+          }`}
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>
+            {contrast.warning}
+            {contrast.ratio !== null && ` Contrast ratio: ${contrast.ratio.toFixed(1)}:1.`}
+          </span>
         </div>
       )}
 
-      {/* Frame wrapper if frameLabel exists */}
-      <div
-        className={`relative flex flex-col items-center justify-center p-4 rounded-2xl border transition-all ${
-          frameLabel
-            ? "border-primary/40 bg-gradient-to-b from-card to-lavender/30 shadow-md"
-            : "border-border/80 bg-background"
-        }`}
-      >
-        {frameLabel && frameStyle !== "banner-bottom" && (
-          <div
-            className="mb-3 rounded-full px-3 py-1 text-xs font-extrabold text-white tracking-wide shadow-sm uppercase"
-            style={{ backgroundColor: frameColor || darkColor || "#5738F5" }}
-          >
-            {frameLabel}
-          </div>
-        )}
-
-        <div className="relative flex w-full max-w-[16rem] aspect-square items-center justify-center overflow-hidden rounded-xl bg-white shadow-inner">
-          {loading ? (
-            <div className="flex flex-col items-center gap-2 text-xs text-muted-foreground animate-pulse">
-              <Sparkles className="h-6 w-6 text-primary animate-spin" />
-              <span>Generating vector QR...</span>
-            </div>
-          ) : pngUrl ? (
-            <div className="relative h-full w-full">
-              <img
-                src={pngUrl}
-                alt="Generated QR Code"
-                loading="lazy"
-                decoding="async"
-                className="h-full w-full p-2 object-contain transition-transform"
-              />
-              {customLogoUrl && (
-                <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                  <div
-                    className={`flex h-12 w-12 items-center justify-center bg-white p-1.5 shadow-md border border-border ${
-                      logoHaloShape === "square" ? "rounded-xl" : "rounded-full"
-                    }`}
-                  >
-                    <img
-                      src={customLogoUrl}
-                      alt="Logo"
-                      loading="lazy"
-                      decoding="async"
-                      className="h-full w-full object-contain"
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
-          ) : (
-            <p className="p-4 text-center text-xs text-muted-foreground">
-              Enter details on the left to generate your QR code.
-            </p>
-          )}
+      {disabledReason && (
+        <div
+          role="alert"
+          className="mb-4 flex w-full items-start gap-2 rounded-2xl bg-red-50 p-3.5 text-xs font-bold leading-relaxed text-red-800"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{disabledReason}</span>
         </div>
+      )}
 
-        {frameLabel && frameStyle === "banner-bottom" && (
-          <div
-            className="mt-3 rounded-full px-3 py-1 text-xs font-extrabold text-white tracking-wide shadow-sm uppercase"
-            style={{ backgroundColor: frameColor || darkColor || "#5738F5" }}
-          >
-            {frameLabel}
+      <div
+        aria-live="polite"
+        className="flex min-h-[19rem] w-full max-w-[19rem] items-center justify-center overflow-hidden rounded-3xl border border-[#EEEAFE] bg-white p-3 shadow-inner"
+        style={
+          transparent
+            ? {
+                backgroundImage: "repeating-conic-gradient(#E4DEFF 0% 25%, #FFFFFF 0% 50%)",
+                backgroundSize: "24px 24px",
+              }
+            : undefined
+        }
+      >
+        {loading && !pngUrl ? (
+          <div className="flex aspect-square w-full flex-col items-center justify-center gap-2 text-xs font-bold text-[#4B4566]">
+            <QrCode className="h-6 w-6 animate-pulse text-[#5738F5]" />
+            <span>Generating QR…</span>
           </div>
-        )}
-
-        {frameLabel && (
-          <p className="mt-2.5 text-[11px] font-bold text-muted-foreground tracking-wider uppercase">
-            Powered by QRslice
+        ) : pngUrl ? (
+          <img
+            src={pngUrl}
+            alt="Generated QR code preview"
+            className="h-auto w-full object-contain"
+          />
+        ) : (
+          <p className="flex aspect-square w-full items-center justify-center p-4 text-center text-xs font-medium leading-relaxed text-[#4B4566]">
+            {disabledReason
+              ? "Fix the highlighted details and your QR code will appear here."
+              : (generationError ?? emptyHint)}
           </p>
         )}
       </div>
 
-      {/* Download & Copy Buttons */}
+      {generationError && pngUrl && (
+        <p role="alert" className="mt-3 text-center text-xs font-bold text-red-700">
+          {generationError}
+        </p>
+      )}
+
+      <p className="mt-4 text-center text-xs font-medium leading-relaxed text-[#4B4566]">
+        {watermark ? (
+          <>
+            Free download: {exportWidth}px PNG with a small “Made with QRslice” caption below the
+            QR.{" "}
+            <Link
+              to="/pricing"
+              className="rounded-sm font-extrabold text-[#4328D9] underline underline-offset-2 outline-none focus-visible:ring-2 focus-visible:ring-[#5738F5]"
+            >
+              Pro removes it
+            </Link>
+            .
+          </>
+        ) : (
+          <>Watermark-free download: {exportWidth}px PNG plus print-ready vector SVG.</>
+        )}
+      </p>
+      <p className="mt-1 text-center text-[11px] font-medium leading-relaxed text-[#6B6584]">
+        Keep the white quiet zone around the QR and test-scan the final print size.
+      </p>
+
       <div className="mt-6 flex w-full flex-col gap-2.5">
         <Button
           type="button"
           onClick={handleDownloadPng}
-          disabled={!pngUrl || loading}
-          className="w-full gap-2 rounded-2xl py-6 font-bold shadow-md shadow-primary/20"
+          disabled={!pngUrl || blocked || busyAction !== null}
+          aria-busy={busyAction === "png"}
+          className="w-full gap-2 rounded-full bg-[#5738F5] py-6 text-base font-extrabold text-white shadow-lg shadow-[#5738F5]/30 outline-none transition hover:bg-[#4328D9] focus-visible:ring-4 focus-visible:ring-[#5738F5]/35 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          <Download className="h-4 w-4" />
-          Download High-Res PNG
+          <Download className="h-5 w-5" />
+          {busyAction === "png" ? "Preparing PNG…" : `Download PNG (${exportWidth}px)`}
         </Button>
 
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-3 gap-2.5">
           <Button
             type="button"
             variant="outline"
             onClick={handleDownloadSvg}
-            disabled={!svgStr || loading}
-            className="gap-1.5 rounded-xl text-xs font-semibold"
+            disabled={!pngUrl || blocked || busyAction !== null}
+            aria-busy={busyAction === "svg"}
+            className="gap-1.5 rounded-full border-[#DDD6FE] py-5 text-sm font-extrabold text-[#4328D9] outline-none hover:bg-[#EEEAFE] focus-visible:ring-4 focus-visible:ring-[#5738F5]/30 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <Download className="h-3.5 w-3.5" />
-            Vector SVG
+            <Download className="h-4 w-4" />
+            {busyAction === "svg" ? "Preparing…" : "Vector SVG"}
           </Button>
 
           <Button
             type="button"
             variant="outline"
             onClick={handleCopy}
-            disabled={!pngUrl || loading}
-            className="gap-1.5 rounded-xl text-xs font-semibold"
+            disabled={!pngUrl || blocked || busyAction !== null}
+            aria-busy={busyAction === "copy"}
+            className="gap-1.5 rounded-full border-[#DDD6FE] py-5 text-sm font-extrabold text-[#4328D9] outline-none hover:bg-[#EEEAFE] focus-visible:ring-4 focus-visible:ring-[#5738F5]/30 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {copied ? (
-              <Check className="h-3.5 w-3.5 text-emerald-600" />
-            ) : (
-              <Copy className="h-3.5 w-3.5" />
-            )}
-            {copied ? "Copied" : "Copy Image"}
+            {copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
+            {busyAction === "copy" ? "Copying…" : copied ? "Copied" : "Copy image"}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleDownloadPdf}
+            disabled={!pngUrl || blocked || busyAction !== null}
+            aria-busy={busyAction === "pdf"}
+            className="gap-1.5 rounded-full border-[#DDD6FE] py-5 text-sm font-extrabold text-[#4328D9] outline-none hover:bg-[#EEEAFE] focus-visible:ring-4 focus-visible:ring-[#5738F5]/30 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Download className="h-4 w-4" />
+            {busyAction === "pdf" ? "Preparing…" : "Print PDF"}
           </Button>
         </div>
       </div>
+      {pngUrl && !blocked && (
+        <div className="w-full">
+          <QrScannabilityCheck
+            design={{
+              darkColor,
+              lightColor,
+              gradientTo,
+              moduleStyle,
+              eyeStyle,
+              backgroundShape,
+              shapeTint,
+              frameStyle,
+              frameLabel: frameLabel ?? "",
+              logoUrl: customLogoUrl,
+              margin,
+            }}
+            previewUrl={pngUrl}
+            payload={trimmedPayload}
+          />
+        </div>
+      )}
     </div>
   );
 }
@@ -310,35 +417,41 @@ export function QrSliceConversionCard({
   strongCta?: boolean;
 }) {
   return (
-    <section className="mt-16 rounded-3xl border border-primary/30 bg-gradient-to-br from-card via-lavender/30 to-card p-8 md:p-10 shadow-lg shadow-primary/5">
+    <section className="mt-16 rounded-[2rem] bg-[#17142B] p-6 shadow-[0_24px_55px_rgba(23,20,43,0.35)] sm:p-8 md:p-10">
       <div className="mx-auto max-w-3xl text-center">
-        <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-4 py-1 text-xs font-bold text-primary mb-4">
-          <Sparkles className="h-3.5 w-3.5" />
-          {strongCta ? "Level Up Your Creator Brand" : "Want more than a single QR code?"}
+        <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-1.5 text-xs font-black uppercase tracking-widest text-white">
+          <QrCode className="h-3.5 w-3.5 text-[#EEEAFE]" />
+          {strongCta ? "Your page, one QR" : "Want more than a single QR code?"}
         </div>
-        <h2 className="text-2xl font-black text-violet-ink sm:text-3xl">
+        <h2 className="text-balance text-2xl font-black tracking-tight text-white sm:text-3xl">
           {strongCta
-            ? "Connect this QR to a dynamic, high-converting QRslice page"
-            : "Turn this QR into an all-in-one creator storefront"}
+            ? "Point this QR at a QRslice page you can update anytime"
+            : "Turn this QR into an all-in-one creator page"}
         </h2>
-        <p className="mt-3 text-sm text-muted-foreground leading-relaxed md:text-base">
-          Create your own QRslice page with links, videos, digital downloads, and 0% fee UPI
-          payments — all accessible through one dynamic QR code that never expires.
+        <p className="mt-3 text-sm font-medium leading-relaxed text-white/75 md:text-base">
+          Create a QRslice page with your links, videos and digital downloads, then print one QR for
+          it. Update the page in your dashboard whenever your links change — the printed QR stays
+          the same. 0% platform fees on every plan; only your payment gateway’s charges apply.
         </p>
 
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-4">
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           <Button
             asChild
             size="lg"
-            className="rounded-full px-8 font-bold shadow-lg shadow-primary/20"
+            className="w-full rounded-full bg-[#5738F5] px-6 py-6 text-center font-extrabold text-white shadow-lg shadow-[#5738F5]/40 outline-none hover:bg-[#4328D9] focus-visible:ring-4 focus-visible:ring-white/40 sm:w-auto sm:px-8"
           >
             <a href="/sign-up">
-              Create Your Free QRslice Page
+              Create your free QRslice page
               <ArrowRight className="ml-2 h-4 w-4" />
             </a>
           </Button>
-          <Button asChild size="lg" variant="outline" className="rounded-full px-8 font-semibold">
-            <a href="/features">Explore Features</a>
+          <Button
+            asChild
+            size="lg"
+            variant="outline"
+            className="w-full rounded-full border-white/30 bg-transparent px-6 py-6 text-center font-extrabold text-white outline-none hover:bg-white/10 hover:text-white focus-visible:ring-4 focus-visible:ring-white/40 sm:w-auto sm:px-8"
+          >
+            <a href="/features">Explore features</a>
           </Button>
         </div>
       </div>

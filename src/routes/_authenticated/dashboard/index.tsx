@@ -17,29 +17,34 @@ import {
   ArrowUpRight,
   ArrowDownRight,
   Clock,
-  Sparkles,
+  ListChecks,
   Link2,
   IndianRupee,
   Palette,
-  Award,
   Layers,
   ArrowRight,
   History,
   Megaphone,
   AlertTriangle,
+  User,
+  BarChart3,
+  Users,
+  FileText,
 } from "lucide-react";
 import { useProfile, blocksQuery, myProfilesQuery } from "@/lib/dashboard";
 import { getCreatorAnalyticsCounts, getCreatorEvents } from "@/lib/public.functions";
 import { getQrAnalytics } from "@/lib/qr.functions";
-import { getStoreOrdersAndBalance } from "@/lib/store.functions";
 import { getPlatformPublicStatus } from "@/lib/admin.functions";
 import { publicUrl } from "@/lib/validation";
 import { Card } from "@/components/dashboard/ProBadge";
+import { planDisplayName } from "@/lib/plans";
+import { pageLimit } from "@/lib/access";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/states/StateViews";
 
 export const Route = createFileRoute("/_authenticated/dashboard/")({
-  head: () => panelHead("Dashboard Home", "Overview of your QRslice creator page."),
+  head: () => panelHead("Dashboard", "Your QRslice page at a glance."),
   pendingComponent: () => (
     <div className="space-y-6">
       <Skeleton className="h-10 w-48" />
@@ -68,10 +73,11 @@ function formatRelativeTime(dateIso: string): string {
   return new Date(dateIso).toLocaleDateString("en-IN", { month: "short", day: "numeric" });
 }
 
-export function DashboardHome() {
+function DashboardHome() {
   const profile = useProfile();
   const qc = useQueryClient();
-  const { data: blocks = [] } = useQuery(blocksQuery(profile.id));
+  const blocksState = useQuery(blocksQuery(profile.id));
+  const blocks = blocksState.data ?? [];
   const allProfilesQuery = useQuery(myProfilesQuery);
   const profilesList = allProfilesQuery.data ?? [profile];
 
@@ -103,22 +109,10 @@ export function DashboardHome() {
     queryFn: () => getQrAnalytics({ data: { profileId: profile.id, days: 7 } }),
   });
 
-  // Recent events telemetry
+  // Recent events
   const eventsQuery = useQuery({
     queryKey: ["creator-events-home", profile.id],
     queryFn: () => getCreatorEvents({ data: { profileId: profile.id, days: 7 } }),
-  });
-
-  // Real store orders & revenue
-  const ordersBalanceQuery = useQuery({
-    queryKey: ["orders_balance", profile.id],
-    queryFn: async () => {
-      try {
-        return await getStoreOrdersAndBalance({ data: { profileId: profile.id } });
-      } catch {
-        return null;
-      }
-    },
   });
 
   // Active platform announcement banner
@@ -133,29 +127,6 @@ export function DashboardHome() {
     },
     staleTime: 60_000,
   });
-
-  const { revenue7d, totalStoreRevenue, totalPaidOrders } = useMemo(() => {
-    const orders = ordersBalanceQuery.data?.orders ?? [];
-    const sevenDaysAgo = Date.now() - 7 * 864e5;
-    let rev7 = 0;
-    let paidCount = 0;
-    let totalRev = 0;
-    for (const o of orders) {
-      if (o.status === "paid" || o.status === "fulfilled") {
-        const amt = Number(o.amount_inr || 0);
-        paidCount++;
-        totalRev += amt;
-        if (o.created_at && new Date(o.created_at).getTime() >= sevenDaysAgo) {
-          rev7 += amt;
-        }
-      }
-    }
-    return {
-      revenue7d: rev7,
-      totalStoreRevenue: ordersBalanceQuery.data?.totalRevenueInr ?? totalRev,
-      totalPaidOrders: ordersBalanceQuery.data?.totalSalesCount ?? paidCount,
-    };
-  }, [ordersBalanceQuery.data]);
 
   const activeAnnouncement = platformStatusQuery.data?.announcementBanner?.active
     ? platformStatusQuery.data.announcementBanner
@@ -202,7 +173,7 @@ export function DashboardHome() {
     const blockMap = new Map(blocks.map((b) => [b.id, b.title || "Link"]));
     const items: Array<{ id: string; text: string; date: string; icon: string }> = [];
 
-    // Telemetry events
+    // Events
     (eventsQuery.data ?? []).forEach((ev, i) => {
       if (ev.type === "view") {
         items.push({
@@ -279,7 +250,7 @@ export function DashboardHome() {
       label: "Profile photo uploaded",
       passed: hasAvatar,
       pts: 20,
-      nextTip: "Upload a high-res profile photo (+20 pts)",
+      nextTip: "Add a profile photo",
       link: "/dashboard/profile",
     });
 
@@ -289,7 +260,7 @@ export function DashboardHome() {
       label: "Display name added",
       passed: hasDisplayName,
       pts: 15,
-      nextTip: "Add a clear display name for search ranking (+15 pts)",
+      nextTip: "Add a display name",
       link: "/dashboard/profile",
     });
 
@@ -299,7 +270,7 @@ export function DashboardHome() {
       label: "Bio added (min 20 chars)",
       passed: hasBio,
       pts: 15,
-      nextTip: "Write a bio describing your work (+15 pts)",
+      nextTip: "Add a bio",
       link: "/dashboard/profile",
     });
 
@@ -348,18 +319,37 @@ export function DashboardHome() {
 
   return (
     <div className="space-y-8 pb-10">
+      {(blocksState.isError || eventsQuery.isError) && (
+        <p
+          role="alert"
+          className="rounded-2xl border border-destructive/30 bg-destructive/5 p-3 text-xs font-bold text-destructive"
+        >
+          Some dashboard data couldn&apos;t load, so checklists and activity below may be
+          incomplete.{" "}
+          <button
+            type="button"
+            className="underline"
+            onClick={() => {
+              blocksState.refetch();
+              eventsQuery.refetch();
+            }}
+          >
+            Try again
+          </button>
+        </p>
+      )}
       {/* Platform Announcement Banner */}
       {activeAnnouncement && activeAnnouncement.message?.trim() && (
         <div
           role="status"
           className={`flex items-start gap-3 rounded-2xl border p-4 text-xs sm:text-sm ${
             activeAnnouncement.type === "warning"
-              ? "border-amber-500/30 bg-amber-500/10 text-amber-900"
-              : "border-primary/20 bg-lavender/60 text-violet-ink"
+              ? "border-primary/30 bg-lavender text-[#17142B]"
+              : "border-primary/20 bg-lavender/60 text-[#17142B]"
           }`}
         >
           {activeAnnouncement.type === "warning" ? (
-            <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#4328D9]" />
           ) : (
             <Megaphone className="h-4 w-4 text-primary shrink-0 mt-0.5" />
           )}
@@ -372,51 +362,52 @@ export function DashboardHome() {
         </div>
       )}
 
-      {/* Welcome Banner & Overview Headline */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border pb-5">
-        <div className="min-w-0">
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-violet-ink truncate">
-            Welcome back, {profile.display_name || `@${profile.username}`}
-          </h1>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            Here is your live page performance and activity over the last 7 days.
-          </p>
+      {/* Page summary */}
+      <section className="relative overflow-hidden rounded-2xl bg-[#17142B] p-6 text-white shadow-sm sm:p-8">
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+          <div className="min-w-0">
+            <span className="text-xs font-semibold text-white/80">
+              {planDisplayName(profile.plan)} plan · @{profile.username}
+            </span>
+            <h1 className="mt-4 break-words text-2xl font-bold tracking-tight text-white sm:text-3xl">
+              Welcome back, {profile.display_name || `@${profile.username}`}
+            </h1>
+            <p className="mt-1.5 text-sm text-white/85">Page activity for the last 7 days.</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={copyPublicLink}
+              className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-xs font-bold text-[#4328D9] transition sm:text-sm"
+            >
+              <Copy className="h-4 w-4" />
+              Copy page link
+            </button>
+            <a
+              href={pageUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-bold text-white ring-1 ring-white/40 transition hover:bg-white/10 sm:text-sm"
+            >
+              <ExternalLink className="h-4 w-4" />
+              View live page
+            </a>
+          </div>
         </div>
-        {/* Exactly one Copy page link and one View live page action here (R3) */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={copyPublicLink}
-            className="gap-2 border-border text-xs sm:text-sm"
-          >
-            <Copy className="h-4 w-4 text-primary" />
-            Copy page link
-          </Button>
-          <a
-            href={pageUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 rounded-lg bg-primary px-3.5 py-2 text-xs sm:text-sm font-semibold text-white shadow-sm hover:bg-violet-700 transition"
-          >
-            <ExternalLink className="h-4 w-4" />
-            View live page
-          </a>
-        </div>
-      </div>
+      </section>
 
-      {/* New-User Checklist (Visible until all 4 steps are completed) */}
+      {/* Setup checklist */}
       {!checklistDone && (
-        <Card className="border border-violet-200 bg-lavender/30 p-5 sm:p-6 shadow-sm">
+        <Card className="p-5 sm:p-6">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-white">
-                <Sparkles className="h-4 w-4" />
+              <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[#5738F5] text-white">
+                <ListChecks className="h-4 w-4" />
               </div>
               <div>
-                <h2 className="font-bold text-violet-ink text-base">Getting Started Checklist</h2>
+                <h2 className="font-bold text-[#17142B] text-base">Setup checklist</h2>
                 <p className="text-xs text-muted-foreground">
-                  Complete these steps to optimize your page and drive your first scans.
+                  Complete these steps to finish setting up your page.
                 </p>
               </div>
             </div>
@@ -428,10 +419,10 @@ export function DashboardHome() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
             {/* Step 1: Claim username */}
-            <div className="flex items-start gap-3 p-3 rounded-xl bg-white border border-border shadow-2xs">
-              <CheckCircle2 className="h-5 w-5 text-emerald-600 flex-none mt-0.5" />
+            <div className="flex items-start gap-3 rounded-2xl border border-primary/10 bg-white p-3.5">
+              <CheckCircle2 className="h-5 w-5 text-primary flex-none mt-0.5" />
               <div className="text-xs">
-                <p className="font-bold text-violet-ink">1. Claim your handle</p>
+                <p className="font-bold text-[#17142B]">1. Claim your handle</p>
                 <p className="text-muted-foreground mt-0.5">@{profile.username} claimed</p>
               </div>
             </div>
@@ -439,15 +430,15 @@ export function DashboardHome() {
             {/* Step 2: Add 3 links */}
             <Link
               to="/dashboard/blocks"
-              className="flex items-start gap-3 p-3 rounded-xl bg-white border border-border hover:border-primary transition shadow-2xs group"
+              className="flex items-start gap-3 rounded-2xl border border-primary/10 bg-white p-3.5 transition hover:border-primary/40 group"
             >
               {hasThreeLinks ? (
-                <CheckCircle2 className="h-5 w-5 text-emerald-600 flex-none mt-0.5" />
+                <CheckCircle2 className="h-5 w-5 text-primary flex-none mt-0.5" />
               ) : (
                 <Circle className="h-5 w-5 text-muted-foreground flex-none mt-0.5 group-hover:text-primary" />
               )}
               <div className="text-xs">
-                <p className="font-bold text-violet-ink group-hover:text-primary">
+                <p className="font-bold text-[#17142B] group-hover:text-primary">
                   2. Add 3 links ({linkCount}/3)
                 </p>
                 <p className="text-muted-foreground mt-0.5">
@@ -459,19 +450,19 @@ export function DashboardHome() {
             {/* Step 3: Add UPI ID */}
             <Link
               to="/dashboard/settings"
-              className="flex items-start gap-3 p-3 rounded-xl bg-white border border-border hover:border-primary transition shadow-2xs group"
+              className="flex items-start gap-3 rounded-2xl border border-primary/10 bg-white p-3.5 transition hover:border-primary/40 group"
             >
               {hasUpiId ? (
-                <CheckCircle2 className="h-5 w-5 text-emerald-600 flex-none mt-0.5" />
+                <CheckCircle2 className="h-5 w-5 text-primary flex-none mt-0.5" />
               ) : (
                 <Circle className="h-5 w-5 text-muted-foreground flex-none mt-0.5 group-hover:text-primary" />
               )}
               <div className="text-xs">
-                <p className="font-bold text-violet-ink group-hover:text-primary">
+                <p className="font-bold text-[#17142B] group-hover:text-primary">
                   3. Set up direct UPI
                 </p>
                 <p className="text-muted-foreground mt-0.5">
-                  {hasUpiId ? profile.upi_id : "Enable 0% fee tip jar"}
+                  {hasUpiId ? profile.upi_id : "Add a UPI ID"}
                 </p>
               </div>
             </Link>
@@ -480,19 +471,19 @@ export function DashboardHome() {
             <Link
               to="/dashboard/qr"
               onClick={markQrShared}
-              className="flex items-start gap-3 p-3 rounded-xl bg-white border border-border hover:border-primary transition shadow-2xs group"
+              className="flex items-start gap-3 rounded-2xl border border-primary/10 bg-white p-3.5 transition hover:border-primary/40 group"
             >
               {qrShared ? (
-                <CheckCircle2 className="h-5 w-5 text-emerald-600 flex-none mt-0.5" />
+                <CheckCircle2 className="h-5 w-5 text-primary flex-none mt-0.5" />
               ) : (
                 <Circle className="h-5 w-5 text-muted-foreground flex-none mt-0.5 group-hover:text-primary" />
               )}
               <div className="text-xs">
-                <p className="font-bold text-violet-ink group-hover:text-primary">
+                <p className="font-bold text-[#17142B] group-hover:text-primary">
                   4. Share your QR
                 </p>
                 <p className="text-muted-foreground mt-0.5">
-                  {qrShared ? "Ready to print" : "Download QR code"}
+                  {qrShared ? "QR downloaded" : "Download QR code"}
                 </p>
               </div>
             </Link>
@@ -500,147 +491,173 @@ export function DashboardHome() {
         </Card>
       )}
 
-      {/* Primary 7-Day Performance Metric Cards */}
+      {/* Last 7 days */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
         {/* Page Views */}
-        <Card className="p-5 border border-border bg-card shadow-2xs">
+        <Card className="p-5">
           <div className="flex items-center justify-between text-muted-foreground text-xs font-semibold">
             <span>Page Views (7d)</span>
-            <div className="p-2 rounded-lg bg-lavender/50 text-primary">
+            <div className="rounded-2xl bg-lavender p-2.5 text-[#4328D9]">
               <Eye className="h-4 w-4" />
             </div>
           </div>
           <div className="mt-3 flex items-baseline gap-2">
-            <span className="text-2xl sm:text-3xl font-extrabold text-violet-ink">
-              {views7.toLocaleString("en-IN")}
+            <span className="text-2xl font-bold tracking-tight text-[#17142B] sm:text-3xl">
+              {counts7.isLoading ? "…" : counts7.isError ? "—" : views7.toLocaleString("en-IN")}
             </span>
-            {viewDelta !== 0 && (
-              <span
-                className={`inline-flex items-center text-xs font-semibold ${viewDelta > 0 ? "text-emerald-600" : "text-amber-600"}`}
-              >
-                {viewDelta > 0 ? (
-                  <ArrowUpRight className="h-3.5 w-3.5 mr-0.5" />
-                ) : (
-                  <ArrowDownRight className="h-3.5 w-3.5 mr-0.5" />
-                )}
-                {viewDelta > 0 ? `+${viewDelta}` : viewDelta} vs prev
-              </span>
-            )}
+            {!counts7.isLoading &&
+              !counts7.isError &&
+              !counts14.isLoading &&
+              !counts14.isError &&
+              viewDelta !== 0 && (
+                <span
+                  className={`inline-flex items-center text-xs font-semibold ${viewDelta > 0 ? "text-success" : "text-muted-foreground"}`}
+                >
+                  {viewDelta > 0 ? (
+                    <ArrowUpRight className="h-3.5 w-3.5 mr-0.5" />
+                  ) : (
+                    <ArrowDownRight className="h-3.5 w-3.5 mr-0.5" />
+                  )}
+                  {viewDelta > 0 ? `+${viewDelta}` : viewDelta} vs prev
+                </span>
+              )}
           </div>
-          {views7 === 0 && (
-            <p className="text-xs text-muted-foreground mt-2 border-t border-border/60 pt-2">
-              No views yet — share your page to get your first scan.
+          {counts7.isError ? (
+            <p className="mt-2 border-t border-primary/10 pt-2 text-xs text-muted-foreground">
+              Views are unavailable right now. Refresh to try again.
             </p>
+          ) : (
+            !counts7.isLoading &&
+            views7 === 0 && (
+              <p className="mt-2 border-t border-primary/10 pt-2 text-xs text-muted-foreground">
+                No views recorded yet.
+              </p>
+            )
           )}
         </Card>
 
         {/* Link Clicks */}
-        <Card className="p-5 border border-border bg-card shadow-2xs">
+        <Card className="p-5">
           <div className="flex items-center justify-between text-muted-foreground text-xs font-semibold">
             <span>Link Clicks (7d)</span>
-            <div className="p-2 rounded-lg bg-lavender/50 text-primary">
+            <div className="rounded-2xl bg-lavender p-2.5 text-[#4328D9]">
               <MousePointerClick className="h-4 w-4" />
             </div>
           </div>
           <div className="mt-3 flex items-baseline gap-2">
-            <span className="text-2xl sm:text-3xl font-extrabold text-violet-ink">
-              {clicks7.toLocaleString("en-IN")}
+            <span className="text-2xl font-bold tracking-tight text-[#17142B] sm:text-3xl">
+              {counts7.isLoading ? "…" : counts7.isError ? "—" : clicks7.toLocaleString("en-IN")}
             </span>
-            {clickDelta !== 0 && (
-              <span
-                className={`inline-flex items-center text-xs font-semibold ${clickDelta > 0 ? "text-emerald-600" : "text-amber-600"}`}
-              >
-                {clickDelta > 0 ? (
-                  <ArrowUpRight className="h-3.5 w-3.5 mr-0.5" />
-                ) : (
-                  <ArrowDownRight className="h-3.5 w-3.5 mr-0.5" />
-                )}
-                {clickDelta > 0 ? `+${clickDelta}` : clickDelta} vs prev
-              </span>
-            )}
+            {!counts7.isLoading &&
+              !counts7.isError &&
+              !counts14.isLoading &&
+              !counts14.isError &&
+              clickDelta !== 0 && (
+                <span
+                  className={`inline-flex items-center text-xs font-semibold ${clickDelta > 0 ? "text-success" : "text-muted-foreground"}`}
+                >
+                  {clickDelta > 0 ? (
+                    <ArrowUpRight className="h-3.5 w-3.5 mr-0.5" />
+                  ) : (
+                    <ArrowDownRight className="h-3.5 w-3.5 mr-0.5" />
+                  )}
+                  {clickDelta > 0 ? `+${clickDelta}` : clickDelta} vs prev
+                </span>
+              )}
           </div>
-          {clicks7 === 0 && (
-            <p className="text-xs text-muted-foreground mt-2 border-t border-border/60 pt-2">
+          {!counts7.isLoading && !counts7.isError && clicks7 === 0 && (
+            <p className="mt-2 border-t border-primary/10 pt-2 text-xs text-muted-foreground">
               No clicks recorded yet this week.
             </p>
           )}
         </Card>
 
         {/* Click-Through Rate (CTR) */}
-        <Card className="p-5 border border-border bg-card shadow-2xs">
+        <Card className="p-5">
           <div className="flex items-center justify-between text-muted-foreground text-xs font-semibold">
             <span>Click-Through Rate</span>
-            <div className="p-2 rounded-lg bg-lavender/50 text-primary">
+            <div className="rounded-2xl bg-lavender p-2.5 text-[#4328D9]">
               <TrendingUp className="h-4 w-4" />
             </div>
           </div>
           <div className="mt-3 flex items-baseline gap-2">
-            <span className="text-2xl sm:text-3xl font-extrabold text-violet-ink">{ctr7}%</span>
+            <span className="text-2xl font-bold tracking-tight text-[#17142B] sm:text-3xl">
+              {counts7.isLoading ? "…" : counts7.isError ? "—" : `${ctr7}%`}
+            </span>
             <span className="text-xs text-muted-foreground">clicks / views</span>
           </div>
           <p className="text-xs text-muted-foreground mt-2 border-t border-border/60 pt-2">
-            {views7 > 0
-              ? `${clicks7} clicks from ${views7} total page visits.`
-              : "Calculated automatically once visitors view your page."}
+            {counts7.isLoading
+              ? "Loading click-through rate…"
+              : counts7.isError
+                ? "Click-through rate is unavailable right now."
+                : views7 > 0
+                  ? `${clicks7} clicks from ${views7} total page visits.`
+                  : "Shown once views are recorded."}
           </p>
         </Card>
 
         {/* QR Code Scans */}
-        <Card className="p-5 border border-border bg-card shadow-2xs">
+        <Card className="p-5">
           <div className="flex items-center justify-between text-muted-foreground text-xs font-semibold">
             <span>QR Scans (7d)</span>
-            <div className="p-2 rounded-lg bg-lavender/50 text-primary">
+            <div className="rounded-2xl bg-lavender p-2.5 text-[#4328D9]">
               <QrCode className="h-4 w-4" />
             </div>
           </div>
           <div className="mt-3 flex items-baseline gap-2">
-            <span className="text-2xl sm:text-3xl font-extrabold text-violet-ink">
-              {qrScans7.toLocaleString("en-IN")}
+            <span className="text-2xl font-bold tracking-tight text-[#17142B] sm:text-3xl">
+              {qrStats.isLoading ? "…" : qrStats.isError ? "—" : qrScans7.toLocaleString("en-IN")}
             </span>
             <span className="text-xs text-muted-foreground">scans</span>
           </div>
           <p className="text-xs text-muted-foreground mt-2 border-t border-border/60 pt-2">
-            {qrScans7 > 0
-              ? "Tracked via your branded QR codes."
-              : "Print or share your QR to begin recording scans."}
+            {qrStats.isLoading
+              ? "Loading scan counts…"
+              : qrStats.isError
+                ? "Scan counts are unavailable right now."
+                : qrScans7 > 0
+                  ? "From your QR codes."
+                  : "Share your QR code to record scans."}
           </p>
         </Card>
 
-        {/* Tips & Revenue */}
-        <Card className="p-5 border border-border bg-card shadow-2xs">
+        {/* UPI Support Status */}
+        <Card className="p-5">
           <div className="flex items-center justify-between text-muted-foreground text-xs font-semibold">
-            <span>Tips & Revenue (7d)</span>
-            <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-600">
+            <span>UPI Support</span>
+            <div className="rounded-2xl bg-lavender p-2.5 text-[#4328D9]">
               <IndianRupee className="h-4 w-4" />
             </div>
           </div>
           <div className="mt-3 flex items-baseline gap-2">
-            <span className="text-2xl sm:text-3xl font-extrabold text-violet-ink">
-              ₹{revenue7d.toLocaleString("en-IN")}
+            <span className="text-2xl font-bold tracking-tight text-[#17142B] sm:text-3xl">
+              {profile.upi_id ? "Active" : "Not set"}
             </span>
             <span className="text-xs text-muted-foreground">0% fee</span>
           </div>
           <p className="text-xs text-muted-foreground mt-2 border-t border-border/60 pt-2">
-            {totalStoreRevenue > 0
-              ? `₹${totalStoreRevenue.toLocaleString("en-IN")} total store revenue across ${totalPaidOrders} ${totalPaidOrders === 1 ? "order" : "orders"}.`
-              : profile.upi_id
-                ? "0% platform fee direct to your UPI."
-                : "Set up your UPI ID in Settings to start receiving direct support from fans."}
+            {profile.upi_id
+              ? "Payments go directly to your UPI ID."
+              : "Add a UPI ID in Settings to accept payments."}
           </p>
         </Card>
       </div>
 
-      {/* Quick Actions Row (Deduplicated - R3) */}
-      <div className="rounded-2xl border border-border bg-white p-5 shadow-2xs">
-        <h2 className="text-sm font-bold text-violet-ink mb-3 uppercase tracking-wider">
-          Quick Actions
-        </h2>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      {/* Shortcuts Row (Deduplicated - R3) */}
+      <div className="rounded-2xl border border-primary/10 bg-white p-5 shadow-sm sm:p-6">
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-sm font-bold text-[#17142B] uppercase tracking-wider">Shortcuts</h2>
+          <p className="text-xs text-muted-foreground">
+            Every section of your dashboard, one tap away.
+          </p>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-3">
           <Link
             to="/dashboard/blocks"
-            className="flex items-center gap-2.5 p-3 rounded-xl border border-border hover:border-primary hover:bg-pale/40 transition text-xs font-semibold text-violet-ink"
+            className="flex items-center gap-2.5 rounded-2xl border border-primary/10 bg-white p-3.5 text-xs font-bold text-[#17142B] transition hover:border-primary/40 hover:shadow-sm"
           >
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-lavender text-primary">
+            <div className="flex h-8 w-8 items-center justify-center rounded-2xl bg-[#5738F5] text-white">
               <Plus className="h-4 w-4" />
             </div>
             <span>Add a link</span>
@@ -648,9 +665,9 @@ export function DashboardHome() {
 
           <Link
             to="/dashboard/qr"
-            className="flex items-center gap-2.5 p-3 rounded-xl border border-border hover:border-primary hover:bg-pale/40 transition text-xs font-semibold text-violet-ink"
+            className="flex items-center gap-2.5 rounded-2xl border border-primary/10 bg-white p-3.5 text-xs font-bold text-[#17142B] transition hover:border-primary/40 hover:shadow-sm"
           >
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-lavender text-primary">
+            <div className="flex h-8 w-8 items-center justify-center rounded-2xl bg-[#5738F5] text-white">
               <QrCode className="h-4 w-4" />
             </div>
             <span>Download QR code</span>
@@ -658,96 +675,132 @@ export function DashboardHome() {
 
           <Link
             to="/dashboard/templates"
-            className="flex items-center gap-2.5 p-3 rounded-xl border border-border hover:border-primary hover:bg-pale/40 transition text-xs font-semibold text-violet-ink"
+            className="flex items-center gap-2.5 rounded-2xl border border-primary/10 bg-white p-3.5 text-xs font-bold text-[#17142B] transition hover:border-primary/40 hover:shadow-sm"
           >
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-lavender text-primary">
+            <div className="flex h-8 w-8 items-center justify-center rounded-2xl bg-[#5738F5] text-white">
               <Palette className="h-4 w-4" />
             </div>
-            <span>Explore themes</span>
+            <span>Themes</span>
           </Link>
 
           <Link
             to="/dashboard/settings"
-            className="flex items-center gap-2.5 p-3 rounded-xl border border-border hover:border-primary hover:bg-pale/40 transition text-xs font-semibold text-violet-ink"
+            className="flex items-center gap-2.5 rounded-2xl border border-primary/10 bg-white p-3.5 text-xs font-bold text-[#17142B] transition hover:border-primary/40 hover:shadow-sm"
           >
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-lavender text-primary">
+            <div className="flex h-8 w-8 items-center justify-center rounded-2xl bg-[#5738F5] text-white">
               <CreditCard className="h-4 w-4" />
             </div>
             <span>Payments & UPI</span>
           </Link>
+
+          <Link
+            to="/dashboard/profile"
+            className="flex items-center gap-2.5 rounded-2xl border border-primary/10 bg-white p-3.5 text-xs font-bold text-[#17142B] transition hover:border-primary/40 hover:shadow-sm"
+          >
+            <div className="flex h-8 w-8 items-center justify-center rounded-2xl bg-[#5738F5] text-white">
+              <User className="h-4 w-4" />
+            </div>
+            <span>Profile</span>
+          </Link>
+
+          <Link
+            to="/dashboard/analytics"
+            className="flex items-center gap-2.5 rounded-2xl border border-primary/10 bg-white p-3.5 text-xs font-bold text-[#17142B] transition hover:border-primary/40 hover:shadow-sm"
+          >
+            <div className="flex h-8 w-8 items-center justify-center rounded-2xl bg-[#5738F5] text-white">
+              <BarChart3 className="h-4 w-4" />
+            </div>
+            <span>Analytics</span>
+          </Link>
+
+          <Link
+            to="/dashboard/leads"
+            className="flex items-center gap-2.5 rounded-2xl border border-primary/10 bg-white p-3.5 text-xs font-bold text-[#17142B] transition hover:border-primary/40 hover:shadow-sm"
+          >
+            <div className="flex h-8 w-8 items-center justify-center rounded-2xl bg-[#5738F5] text-white">
+              <Users className="h-4 w-4" />
+            </div>
+            <span>Leads</span>
+          </Link>
+
+          <Link
+            to="/dashboard/media-kit"
+            className="flex items-center gap-2.5 rounded-2xl border border-primary/10 bg-white p-3.5 text-xs font-bold text-[#17142B] transition hover:border-primary/40 hover:shadow-sm"
+          >
+            <div className="flex h-8 w-8 items-center justify-center rounded-2xl bg-[#5738F5] text-white">
+              <FileText className="h-4 w-4" />
+            </div>
+            <span>Media kit</span>
+          </Link>
         </div>
       </div>
 
-      {/* Feature F8: Profile SEO Score Card */}
-      <div className="rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-2xs">
+      {/* Profile completeness */}
+      <div className="rounded-2xl border border-primary/10 bg-white p-5 shadow-sm sm:p-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border pb-4">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
-              <Award className="h-5 w-5" />
+              <ListChecks className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="font-extrabold text-violet-ink text-base">
-                Profile SEO & Discoverability Score
-              </h2>
+              <h2 className="font-bold text-[#17142B] text-base">Profile completeness</h2>
               <p className="text-xs text-muted-foreground">
-                Optimizing your profile boosts search rankings and increases click-through rates.
+                Based on your photo, name, bio, links and UPI details.
               </p>
             </div>
           </div>
           <div className="flex items-center gap-3 self-start sm:self-auto">
             <div className="text-right">
-              <span className="text-2xl font-black text-violet-ink">{seoDetails.score}</span>
+              <span className="text-2xl font-bold text-[#17142B]">
+                {blocksState.isLoading ? "…" : blocksState.isError ? "—" : seoDetails.score}
+              </span>
               <span className="text-xs text-muted-foreground font-bold">/100</span>
             </div>
             <div className="h-3 w-28 sm:w-36 rounded-full bg-muted overflow-hidden">
               <div
-                className={`h-full transition-all duration-500 rounded-full ${
-                  seoDetails.score >= 80
-                    ? "bg-emerald-600"
-                    : seoDetails.score >= 50
-                      ? "bg-amber-500"
-                      : "bg-primary"
-                }`}
-                style={{ width: `${seoDetails.score}%` }}
+                className="h-full rounded-full bg-[#5738F5] transition-all duration-500"
+                style={{
+                  width: `${blocksState.isLoading || blocksState.isError ? 0 : seoDetails.score}%`,
+                }}
               />
             </div>
           </div>
         </div>
 
-        {/* Single actionable next step recommendation (F8) */}
+        {/* Next step */}
         {seoDetails.nextAction ? (
           <div className="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-primary/20 bg-primary/5 p-3.5">
             <div className="flex items-center gap-2.5">
-              <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-black uppercase text-primary tracking-wider">
-                Recommended Action
+              <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold uppercase text-primary tracking-wider">
+                Next step
               </span>
-              <p className="text-xs font-bold text-violet-ink">{seoDetails.nextAction.nextTip}</p>
+              <p className="text-xs font-bold text-[#17142B]">{seoDetails.nextAction.nextTip}</p>
             </div>
-            <Button size="sm" asChild className="text-xs font-bold shrink-0">
+            <Button size="sm" asChild className="shrink-0 rounded-full px-4 text-xs font-bold">
               <Link to={seoDetails.nextAction.link}>
-                <span>Take Action</span>
+                <span>Open</span>
                 <ArrowRight className="h-3.5 w-3.5 ml-1" />
               </Link>
             </Button>
           </div>
         ) : (
-          <div className="mt-4 flex items-center gap-2 text-xs font-bold text-emerald-600 bg-emerald-500/10 p-3 rounded-xl">
+          <div className="mt-4 flex items-center gap-2 rounded-2xl bg-lavender p-3.5 text-xs font-bold text-[#4328D9]">
             <CheckCircle2 className="h-4 w-4" />
-            <span>Awesome work! Your profile is 100% optimized for SEO and conversion.</span>
+            <span>All profile checks are complete.</span>
           </div>
         )}
       </div>
 
-      {/* Feature F7: Multi-Profile Overview Table (If user has multiple profiles) */}
+      {/* Profiles */}
       {profilesList.length > 1 && (
-        <div className="rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-2xs space-y-4">
+        <div className="space-y-4 rounded-2xl border border-primary/10 bg-white p-5 shadow-sm sm:p-6">
           <div className="flex items-center justify-between border-b border-border pb-3">
             <div className="flex items-center gap-2">
               <Layers className="h-4 w-4 text-primary" />
-              <h2 className="font-extrabold text-violet-ink text-base">Your Creator Profiles</h2>
+              <h2 className="font-bold text-[#17142B] text-base">Your profiles</h2>
             </div>
             <span className="text-xs font-medium text-muted-foreground">
-              {profilesList.length}/3 profiles active
+              {profilesList.length}/{pageLimit(profile.plan)} profiles active
             </span>
           </div>
 
@@ -760,22 +813,22 @@ export function DashboardHome() {
                   className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 first:pt-0 last:pb-0"
                 >
                   <div className="flex items-center gap-3">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-lavender text-xs font-black text-primary">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-lavender text-xs font-bold text-primary">
                       {(p.display_name || p.username).charAt(0).toUpperCase()}
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <p className="text-sm font-bold text-violet-ink">
+                        <p className="text-sm font-bold text-[#17142B]">
                           {p.display_name || `@${p.username}`}
                         </p>
                         {isActive && (
-                          <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-600">
+                          <span className="rounded-full bg-lavender px-2 py-0.5 text-[10px] font-bold text-[#4328D9]">
                             Current
                           </span>
                         )}
                       </div>
                       <p className="text-xs text-muted-foreground">
-                        @{p.username} · Plan: {p.plan}
+                        @{p.username} · {planDisplayName(p.plan)} plan
                       </p>
                     </div>
                   </div>
@@ -794,7 +847,7 @@ export function DashboardHome() {
                       href={publicUrl(p.username)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 rounded-xl border border-border px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:text-violet-ink transition"
+                      className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-border px-3.5 py-2 text-xs font-semibold text-muted-foreground hover:text-[#17142B] transition"
                     >
                       <ExternalLink className="h-3 w-3" />
                       <span>View</span>
@@ -811,8 +864,13 @@ export function DashboardHome() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Top 3 Links by Clicks */}
         <div className="lg:col-span-6 space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="font-extrabold text-violet-ink text-base">Top Links by Clicks</h2>
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="font-bold text-[#17142B] text-base">Top Links by Clicks</h2>
+              <p className="text-xs text-muted-foreground">
+                Your most-clicked links in the last 7 days.
+              </p>
+            </div>
             <Link
               to="/dashboard/analytics"
               className="text-xs font-semibold text-primary hover:underline"
@@ -821,22 +879,41 @@ export function DashboardHome() {
             </Link>
           </div>
 
-          <div className="rounded-2xl border border-border bg-card p-4 shadow-2xs divide-y divide-border">
-            {topLinks.length === 0 ? (
-              <div className="py-8 text-center">
-                <Link2 className="h-8 w-8 text-muted-foreground/60 mx-auto mb-2" />
-                <p className="text-sm font-semibold text-violet-ink">No link clicks yet</p>
-                <p className="text-xs text-muted-foreground mt-1 max-w-xs mx-auto">
-                  Add links and share your page with your audience to start recording visitor
-                  clicks.
-                </p>
-                <Link
-                  to="/dashboard/blocks"
-                  className="inline-flex items-center gap-1.5 mt-3 text-xs font-bold text-primary hover:underline"
-                >
-                  <Plus className="h-3.5 w-3.5" /> Add your first link
-                </Link>
+          <div className="divide-y divide-primary/10 rounded-2xl border border-primary/10 bg-white p-5 shadow-sm">
+            {blocksState.isLoading || eventsQuery.isLoading ? (
+              <div className="space-y-3 py-2" role="status" aria-label="Loading top links">
+                <Skeleton className="h-10 rounded-2xl" />
+                <Skeleton className="h-10 rounded-2xl" />
+                <Skeleton className="h-10 rounded-2xl" />
               </div>
+            ) : blocksState.isError || eventsQuery.isError ? (
+              <p role="alert" className="py-8 text-center text-sm font-semibold text-[#6B6584]">
+                Couldn&rsquo;t load link clicks.{" "}
+                <button
+                  type="button"
+                  className="inline-flex min-h-11 items-center px-2 font-bold text-[#4328D9] underline"
+                  onClick={() => {
+                    blocksState.refetch();
+                    eventsQuery.refetch();
+                  }}
+                >
+                  Try again
+                </button>
+              </p>
+            ) : topLinks.length === 0 ? (
+              <EmptyState
+                icon={<Link2 className="h-6 w-6" aria-hidden="true" />}
+                title="No link clicks yet"
+                description="Add links and share your page with your audience to start recording visitor clicks."
+                action={
+                  <Link
+                    to="/dashboard/blocks"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[#5738F5] px-5 text-sm font-extrabold text-white transition hover:bg-[#4328D9] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#5738F5]/30 motion-reduce:transition-none"
+                  >
+                    <Plus className="h-4 w-4" aria-hidden="true" /> Add your first link
+                  </Link>
+                }
+              />
             ) : (
               topLinks.map((link, idx) => (
                 <div
@@ -848,12 +925,19 @@ export function DashboardHome() {
                       <span className="flex h-5 w-5 items-center justify-center rounded-full bg-lavender text-[11px] font-bold text-primary">
                         {idx + 1}
                       </span>
-                      <p className="font-bold text-sm text-violet-ink truncate">{link.title}</p>
+                      <p className="font-bold text-sm text-[#17142B] truncate" title={link.title}>
+                        {link.title}
+                      </p>
                     </div>
-                    <p className="text-xs text-muted-foreground truncate mt-0.5 pl-7">{link.url}</p>
+                    <p
+                      className="text-xs text-muted-foreground truncate mt-0.5 pl-7"
+                      title={link.url}
+                    >
+                      {link.url}
+                    </p>
                   </div>
                   <div className="text-right flex-none">
-                    <span className="font-extrabold text-sm text-violet-ink">
+                    <span className="font-bold text-sm text-[#17142B]">
                       {link.clicks.toLocaleString("en-IN")}
                     </span>
                     <span className="text-[11px] text-muted-foreground block">clicks</span>
@@ -866,21 +950,49 @@ export function DashboardHome() {
 
         {/* Recent Activity Feed */}
         <div className="lg:col-span-6 space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="font-extrabold text-violet-ink text-base">Recent Activity</h2>
-            <span className="text-xs text-muted-foreground">Last 5 actions</span>
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="font-bold text-[#17142B] text-base">Recent Activity</h2>
+              <p className="text-xs text-muted-foreground">Latest views and clicks on your page.</p>
+            </div>
+            <span className="shrink-0 text-xs text-muted-foreground">Last 5 actions</span>
           </div>
 
-          <div className="rounded-2xl border border-border bg-card p-4 shadow-2xs">
-            {recentActivity.length === 0 ? (
-              <div className="py-8 text-center">
-                <Clock className="h-8 w-8 text-muted-foreground/60 mx-auto mb-2" />
-                <p className="text-sm font-semibold text-violet-ink">No recent activity yet</p>
-                <p className="text-xs text-muted-foreground mt-1 max-w-xs mx-auto">
-                  As visitors scan your QR code and interact with links on your public page,
-                  real-time activity will show up here.
-                </p>
+          <div className="rounded-2xl border border-primary/10 bg-white p-5 shadow-sm">
+            {blocksState.isLoading || eventsQuery.isLoading ? (
+              <div className="space-y-3 py-2" role="status" aria-label="Loading recent activity">
+                <Skeleton className="h-10 rounded-2xl" />
+                <Skeleton className="h-10 rounded-2xl" />
+                <Skeleton className="h-10 rounded-2xl" />
               </div>
+            ) : blocksState.isError || eventsQuery.isError ? (
+              <p role="alert" className="py-8 text-center text-sm font-semibold text-[#6B6584]">
+                Couldn&rsquo;t load recent activity.{" "}
+                <button
+                  type="button"
+                  className="inline-flex min-h-11 items-center px-2 font-bold text-[#4328D9] underline"
+                  onClick={() => {
+                    blocksState.refetch();
+                    eventsQuery.refetch();
+                  }}
+                >
+                  Try again
+                </button>
+              </p>
+            ) : recentActivity.length === 0 ? (
+              <EmptyState
+                icon={<Clock className="h-6 w-6" aria-hidden="true" />}
+                title="No recent activity yet"
+                description="As visitors scan your QR code and interact with links on your public page, activity will show up here."
+                action={
+                  <Link
+                    to="/dashboard/qr"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[#5738F5] px-5 text-sm font-extrabold text-white transition hover:bg-[#4328D9] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#5738F5]/30 motion-reduce:transition-none"
+                  >
+                    <QrCode className="h-4 w-4" aria-hidden="true" /> Share your QR code
+                  </Link>
+                }
+              />
             ) : (
               <div className="divide-y divide-border">
                 {recentActivity.map((act) => (
@@ -898,7 +1010,7 @@ export function DashboardHome() {
                           <Plus className="h-4 w-4" />
                         )}
                       </div>
-                      <p className="text-xs sm:text-sm font-semibold text-violet-ink">{act.text}</p>
+                      <p className="text-xs sm:text-sm font-semibold text-[#17142B]">{act.text}</p>
                     </div>
                     <span className="text-[11px] text-muted-foreground whitespace-nowrap pl-2">
                       {formatRelativeTime(act.date)}
@@ -912,34 +1024,32 @@ export function DashboardHome() {
       </div>
 
       {/* Feature F5: Direct UPI Tips History Card (₹0 honest empty state) */}
-      <div className="rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-2xs space-y-4">
+      <div className="space-y-4 rounded-2xl border border-primary/10 bg-white p-5 shadow-sm sm:p-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-3">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-lavender text-primary">
               <History className="h-4 w-4" />
             </div>
             <div>
-              <h2 className="font-extrabold text-violet-ink text-base">Direct UPI Tips History</h2>
+              <h2 className="font-bold text-[#17142B] text-base">Direct UPI Tips</h2>
               <p className="text-xs text-muted-foreground">
-                All fan payments and tips transferred directly to your bank account with 0% platform
-                deductions.
+                Tips go straight to your bank account with 0% platform deductions. Because QRslice
+                never touches that money, individual tips are not tracked or listed here — check
+                your UPI app or bank statement for tip history.
               </p>
             </div>
           </div>
-          <span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-bold text-emerald-600 self-start sm:self-auto">
+          <span className="rounded-full bg-lavender px-2.5 py-1 text-xs font-bold text-primary self-start sm:self-auto">
             0% Platform Fee
           </span>
         </div>
 
-        <div className="py-6 text-center rounded-xl bg-pale/30 border border-border/60 px-4">
+        <div className="rounded-2xl border border-primary/10 bg-lavender/40 px-4 py-6 text-center">
           <IndianRupee className="h-8 w-8 text-muted-foreground/50 mx-auto mb-2" />
-          <p className="text-sm font-bold text-violet-ink">
-            ₹{totalStoreRevenue.toLocaleString("en-IN")} Total Store Revenue
+          <p className="text-sm font-bold text-[#17142B]">
+            {profile.upi_id ? "UPI tip jar is live" : "UPI tip jar is not set up yet"}
           </p>
           <p className="text-xs text-muted-foreground mt-1 max-w-md mx-auto">
-            {totalPaidOrders > 0
-              ? `${totalPaidOrders} completed digital store ${totalPaidOrders === 1 ? "order" : "orders"} recorded. `
-              : ""}
             {profile.upi_id
               ? `Your UPI tip jar is active for ${profile.upi_id}. Direct fan contributions go straight to your bank account without any intermediary escrow.`
               : "Set up your direct UPI handle in Settings to enable the 0% platform fee tip jar on your public page."}
@@ -951,19 +1061,9 @@ export function DashboardHome() {
                 <span>Configure Payments & UPI</span>
               </Link>
             </Button>
-            {totalPaidOrders > 0 && (
-              <Button variant="outline" size="sm" asChild className="text-xs font-bold">
-                <Link to="/dashboard/store">
-                  <span>View Store Orders</span>
-                  <ArrowRight className="h-3.5 w-3.5 ml-1" />
-                </Link>
-              </Button>
-            )}
           </div>
         </div>
       </div>
     </div>
   );
 }
-
-export default DashboardHome;

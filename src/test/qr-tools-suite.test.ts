@@ -48,7 +48,7 @@ describe("QR Engine Suite", () => {
         password: "secretpassword",
         security: "WPA",
       });
-      expect(payload).toBe("WIFI:S:MyNetwork;T:WPA;P:secretpassword;;");
+      expect(payload).toBe("WIFI:T:WPA;S:MyNetwork;P:secretpassword;;");
     });
 
     it("escapes special characters in SSID and password", () => {
@@ -66,7 +66,7 @@ describe("QR Engine Suite", () => {
         ssid: "OpenWifi",
         security: "nopass",
       });
-      expect(payload).toBe("WIFI:S:OpenWifi;T:nopass;;");
+      expect(payload).toBe("WIFI:T:nopass;S:OpenWifi;;");
     });
 
     it("supports hidden network flags", () => {
@@ -86,7 +86,7 @@ describe("QR Engine Suite", () => {
         upiId: "creator@upi",
         name: "Creator Studio",
       });
-      expect(payload).toBe("upi://pay?pa=creator%40upi&pn=Creator+Studio&cu=INR");
+      expect(payload).toBe("upi://pay?pa=creator@upi&pn=Creator%20Studio&cu=INR");
     });
 
     it("encodes amount and note when provided", () => {
@@ -97,7 +97,7 @@ describe("QR Engine Suite", () => {
         note: "Sticker Pack",
       });
       expect(payload).toContain("am=499.00");
-      expect(payload).toContain("tn=Sticker+Pack");
+      expect(payload).toContain("tn=Sticker%20Pack");
     });
   });
 

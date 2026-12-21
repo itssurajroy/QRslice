@@ -1,0 +1,5 @@
+# QRslice ads.txt
+# TODO(owner): No advertising seller is authorized yet. After Google AdSense
+# approval, replace this comment block with the exact publisher line AdSense
+# provides for this domain, using your real publisher ID, then redeploy and verify
+# https://qrslice.com/ads.txt loads the line. Do not invent a publisher ID.

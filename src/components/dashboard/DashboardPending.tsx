@@ -1,10 +1,11 @@
 import { Skeleton } from "@/components/ui/skeleton";
 
-export function DashboardPending() {
+export function DashboardPending({ label = "Loading your dashboard" }: { label?: string }) {
   return (
-    <div role="status" aria-label="Loading your dashboard" className="min-h-screen bg-pale/40 flex">
+    <div role="status" aria-label={label} className="min-h-screen bg-pale/40 flex">
+      <span className="sr-only">{label}</span>
       {/* Desktop Sidebar Skeleton */}
-      <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col border-r border-border bg-card px-4 py-5 lg:flex shadow-sm z-20">
+      <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 flex-col bg-[#17142B] px-4 py-5 lg:flex">
         {/* Logo and Studio badge */}
         <div className="flex items-center justify-between px-2">
           <Skeleton className="h-7 w-28 rounded-lg" />
@@ -24,7 +25,7 @@ export function DashboardPending() {
         <div className="mt-6 px-3">
           <Skeleton className="h-3 w-24 rounded-md mb-3" />
           <div className="space-y-1.5">
-            {Array.from({ length: 9 }).map((_, i) => (
+            {Array.from({ length: 10 }).map((_, i) => (
               <div key={i} className="flex items-center gap-3 px-3 py-2">
                 <Skeleton className="h-4 w-4 rounded-md flex-shrink-0" />
                 <Skeleton className="h-4 w-28 rounded-md" />
@@ -57,7 +58,7 @@ export function DashboardPending() {
         <main
           id="main-content"
           tabIndex={-1}
-          className="flex-1 p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl"
+          className="mx-auto w-full max-w-[1240px] flex-1 space-y-6 px-4 py-6 md:py-8 lg:px-8"
         >
           {/* Quick Stats Grid */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -82,8 +83,8 @@ export function DashboardPending() {
             </div>
 
             {/* Mobile Phone Mockup Frame Skeleton (Desktop) */}
-            <div className="hidden lg:block lg:col-span-5 xl:col-span-4">
-              <div className="mx-auto w-[280px] h-[540px] rounded-[2.5rem] border-4 border-slate-300/80 p-3 bg-white/70 shadow-lg flex flex-col items-center justify-between">
+            <div className="hidden xl:block lg:col-span-5 xl:col-span-4">
+              <div className="mx-auto flex h-[620px] w-[min(310px,100%)] flex-col items-center justify-between rounded-[3.2rem] bg-[#0F0F12] p-3 shadow-sm">
                 {/* Dynamic island notch */}
                 <Skeleton className="h-4 w-20 rounded-full mx-auto mt-1" />
 

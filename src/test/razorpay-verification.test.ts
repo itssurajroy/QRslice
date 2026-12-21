@@ -8,7 +8,8 @@ import {
 } from "@/lib/razorpay.server";
 
 describe("QRslice Automatic Payment Verification & Webhook Suite", () => {
-  const TEST_KEY_SECRET = "LI37Bc30RMn3QERr6aSqoKHK";
+  // Fake fixture only. Never paste real Razorpay test or live credentials here.
+  const TEST_KEY_SECRET = "fake_test_key_secret_do_not_use";
   const TEST_WEBHOOK_SECRET = "whsec_test_secret_998877";
 
   beforeEach(() => {

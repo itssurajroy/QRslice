@@ -1,7 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, useMemo } from "react";
 import {
-  Sparkles,
   Copy,
   Check,
   RefreshCw,
@@ -9,11 +8,7 @@ import {
   ArrowRight,
   ShieldCheck,
   Hash,
-  Flame,
-  CheckCircle2,
-  Heart,
   Globe,
-  Share2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { MarketingNav, MarketingFooter } from "@/components/landing/MarketingNav";
@@ -23,7 +18,9 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { PanelPending } from "@/components/PanelPending";
 import { buildToolHead } from "@/lib/tools-catalog";
+import { trackToolEvent, useToolOpen } from "@/lib/tool-analytics";
 import { RelatedTools, ToolJsonLd } from "@/components/tools/RelatedTools";
+import { ToolGuide } from "@/components/tools/ToolGuide";
 
 export const Route = createFileRoute("/tools/bio-generator")({
   head: () => buildToolHead("bio-generator"),
@@ -49,31 +46,31 @@ const PLATFORMS: Record<Platform, PlatformConfig> = {
     name: "Instagram",
     charLimit: 150,
     handlePrefix: "@",
-    linkCallout: "qrslice.com/creator",
+    linkCallout: "qrslice.com/yourname",
   },
   tiktok: {
     name: "TikTok",
     charLimit: 80,
     handlePrefix: "@",
-    linkCallout: "qrslice.com/creator",
+    linkCallout: "qrslice.com/yourname",
   },
   youtube: {
     name: "YouTube",
     charLimit: 200,
     handlePrefix: "@",
-    linkCallout: "qrslice.com/creator",
+    linkCallout: "qrslice.com/yourname",
   },
   twitter: {
     name: "X (Twitter)",
     charLimit: 160,
     handlePrefix: "@",
-    linkCallout: "qrslice.com/creator",
+    linkCallout: "qrslice.com/yourname",
   },
   linkedin: {
     name: "LinkedIn",
     charLimit: 220,
     handlePrefix: "in/",
-    linkCallout: "qrslice.com/creator",
+    linkCallout: "qrslice.com/yourname",
   },
 };
 
@@ -82,55 +79,55 @@ const NICHES: { id: Niche; label: string; sampleWork: string; sampleProof: strin
     id: "tech",
     label: "Tech & AI",
     sampleWork: "Building software & explaining AI agents",
-    sampleProof: "Ex-Google • 100k+ builders",
+    sampleProof: "Posting weekly tech tutorials",
   },
   {
     id: "finance",
     label: "Finance & Wealth",
-    sampleWork: "Helping creators build wealth & index investing",
-    sampleProof: "₹2 Cr+ portfolio • CFA",
+    sampleWork: "Explaining saving and index investing basics",
+    sampleProof: "Sharing my own investing journal",
   },
   {
     id: "fitness",
     label: "Fitness & Health",
     sampleWork: "Science-based fat loss & hypertrophy programs",
-    sampleProof: "500+ clients transformed",
+    sampleProof: "Sharing weekly workout plans",
   },
   {
     id: "lifestyle",
     label: "Lifestyle & Travel",
-    sampleWork: "Documenting intentional living & global travel",
-    sampleProof: "32 countries • 80k fam",
+    sampleWork: "Documenting slow travel and everyday life",
+    sampleProof: "New travel notes every week",
   },
   {
     id: "gaming",
     label: "Gaming & Esports",
     sampleWork: "High-tier gameplay & tactical breakdowns",
-    sampleProof: "Top 500 Radiant • Daily streams",
+    sampleProof: "Streaming on weekends",
   },
   {
     id: "beauty",
     label: "Beauty & Skincare",
-    sampleWork: "Honest dermatologist-approved beauty routines",
-    sampleProof: "Licensed aesthetician",
+    sampleWork: "Testing skincare routines and sharing results",
+    sampleProof: "Honest reviews, no filters",
   },
   {
     id: "education",
     label: "Education & Career",
-    sampleWork: "Breaking into product & landing 6-figure offers",
-    sampleProof: "Mentored 1,200+ students",
+    sampleWork: "Career lessons and study resources",
+    sampleProof: "Sharing what I learn each week",
   },
   {
     id: "food",
     label: "Food & Recipes",
     sampleWork: "Easy 20-minute gourmet high-protein recipes",
-    sampleProof: "Cookbook author",
+    sampleProof: "New recipes every week",
   },
   {
     id: "art",
     label: "Art & Design",
     sampleWork: "UI/UX design systems & 3D motion graphics",
-    sampleProof: "Figma Community leader",
+    sampleProof: "Sharing design process and templates",
   },
 ];
 
@@ -196,14 +193,39 @@ function pickEmoji(
   }
 }
 
+async function copyTextToClipboard(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+    throw new Error("Clipboard API unavailable");
+  } catch {
+    try {
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      const ok = document.execCommand("copy");
+      document.body.removeChild(area);
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+}
+
 export function BioGeneratorTool() {
+  useToolOpen("bio-generator");
   const [platform, setPlatform] = useState<Platform>("instagram");
   const [niche, setNiche] = useState<Niche>("tech");
   const [tone, setTone] = useState<Tone>("casual");
-  const [creatorName, setCreatorName] = useState("Alex Rivera");
+  const [creatorName, setCreatorName] = useState("Alex Creator");
   const [whatYouDo, setWhatYouDo] = useState("Building software & explaining AI agents");
-  const [proofPoint, setProofPoint] = useState("Ex-Google • 100k+ builders");
-  const [callToAction, setCallToAction] = useState("Grab my free Notion launch guide");
+  const [proofPoint, setProofPoint] = useState("Posting weekly tech tutorials");
+  const [callToAction, setCallToAction] = useState("See my latest guide");
   const [emojiStyle, setEmojiStyle] = useState<EmojiStyle>("rich");
   const [includeHashtags, setIncludeHashtags] = useState(false);
   const [seed, setSeed] = useState(0);
@@ -231,7 +253,7 @@ export function BioGeneratorTool() {
     // Shuffling hooks based on seed
     const hookVariations: [string[], string[], string[]] = [
       ["Helping you master", "Daily drops on", "Building & sharing", "The candid guide to"],
-      ["Zero fluff.", "No gatekeeping.", "Just real results.", "Real systems."],
+      ["Zero fluff.", "No gatekeeping.", "Just practical ideas.", "Real systems."],
       ["Join the squad below:", "Tap in below:", "Everything you need:", "Start here:"],
     ];
     const hookA = hookVariations[0][seed % hookVariations[0].length] ?? "Helping you master";
@@ -259,19 +281,24 @@ export function BioGeneratorTool() {
       v2 = `${what}. ${proof ? `${proof}. ` : ""}Systems for creators & founders. ${cta}`.trim();
       v3 =
         `${what} ${tr} Helping ambitious teams scale faster. ${proof ? `(${proof}). ` : ""}${cta}`.trim();
-      v4 = `Building ${what}. ${proof ? `${proof}. ` : ""}Join 10k+ builders. ${cta}`.trim();
+      v4 =
+        `Building ${what}. ${proof ? `${proof}. ` : ""}Follow along for weekly posts. ${cta}`.trim();
       v5 =
         `Documenting the reality of ${what}. ${proof ? `${proof}. ` : ""}Connect with me below.`.trim();
     } else {
       // Instagram, YouTube, X (150-200 chars)
       const toneFlair =
         tone === "witty"
-          ? "Unapologetically building. "
+          ? "Serious work, not-so-serious posts. "
           : tone === "inspiring"
-            ? "Your daily reminder to build. "
+            ? "Small steps, shared weekly. "
             : tone === "bold"
-              ? "Zero excuses. "
-              : "";
+              ? "No fluff. Just the work. "
+              : tone === "professional"
+                ? "Practical insights, shared clearly. "
+                : tone === "minimalist"
+                  ? ""
+                  : "Hi, I share what I am learning. ";
       v1 = `${ePrefix}${what}${rk}\n${proof ? `${tr}${proof}\n` : ""}${lk}${cta}`;
       v2 = `${what}. ${hookB}\n${proof ? `${proof} • ` : ""}${cta}${lk}`;
       v3 = `${proof ? `${tr}${proof}\n` : ""}${ePrefix}${what}\n${hookC}${lk}${cta}`;
@@ -289,10 +316,10 @@ export function BioGeneratorTool() {
     }
 
     return [
-      { id: 1, title: "High-Converting Bio", text: v1, badge: "Best for conversions" },
+      { id: 1, title: "Clear and Direct", text: v1, badge: "Value first" },
       { id: 2, title: "Punchy One-Liner", text: v2, badge: "Minimalist" },
-      { id: 3, title: "Authority & Proof", text: v3, badge: "Social proof first" },
-      { id: 4, title: "Community Builder", text: v4, badge: "High engagement" },
+      { id: 3, title: "Proof First", text: v3, badge: "Your proof first" },
+      { id: 4, title: "Community Builder", text: v4, badge: "Invitation style" },
       { id: 5, title: "Witty & Authentic", text: v5, badge: "Memorable" },
     ];
   }, [
@@ -310,35 +337,34 @@ export function BioGeneratorTool() {
   const activeBio = bioVariants[selectedBioIndex] ??
     bioVariants[0] ?? {
       id: 1,
-      title: "High-Converting Bio",
+      title: "Clear and Direct",
       text: "",
-      badge: "Best for conversions",
+      badge: "Value first",
     };
-  const charCount = activeBio.text.length;
+  const charCount = [...activeBio.text].length;
   const isOverLimit = charCount > activePlatform.charLimit;
   const isNearLimit = charCount >= activePlatform.charLimit * 0.85 && !isOverLimit;
 
   const copyBioText = async (text: string, index: number) => {
-    try {
-      await navigator.clipboard.writeText(text);
+    if (await copyTextToClipboard(text)) {
       setCopiedIndex(index);
+      trackToolEvent("bio-generator", "copy");
       toast.success("Bio copied to clipboard!");
       setTimeout(() => setCopiedIndex(null), 2000);
-    } catch {
-      toast.error("Failed to copy bio.");
+    } else {
+      toast.error("Copy failed. Select the bio text and copy it manually.");
     }
   };
 
   const copyHashtag = async (tag: string) => {
-    try {
-      await navigator.clipboard.writeText(tag);
+    if (await copyTextToClipboard(tag)) {
+      trackToolEvent("bio-generator", "copy");
       toast.success(`Copied ${tag}!`);
-    } catch {
-      toast.error("Failed to copy hashtag.");
-    }
+    } else toast.error("Copy failed. Copy the hashtag manually.");
   };
 
   const handleShuffle = () => {
+    trackToolEvent("bio-generator", "generate");
     setSeed((prev) => prev + 1);
     toast.info("Regenerated copy hooks!");
   };
@@ -346,56 +372,65 @@ export function BioGeneratorTool() {
   const handleNicheChange = (newNiche: Niche) => {
     setNiche(newNiche);
     const selected = NICHES.find((n) => n.id === newNiche);
-    if (selected) {
+    if (!selected) return;
+    // Only replace untouched sample text; never overwrite words the user typed.
+    const sampleWorks = NICHES.map((n) => n.sampleWork);
+    const sampleProofs = NICHES.map((n) => n.sampleProof);
+    if (!whatYouDo.trim() || sampleWorks.includes(whatYouDo.trim())) {
       setWhatYouDo(selected.sampleWork);
+    }
+    if (!proofPoint.trim() || sampleProofs.includes(proofPoint.trim())) {
       setProofPoint(selected.sampleProof);
     }
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground antialiased selection:bg-lavender selection:text-violet-ink">
+    <div className="min-h-screen bg-[#F4F1FF] text-[#17142B] antialiased selection:bg-[#EEEAFE] [font-family:'Plus_Jakarta_Sans',ui-sans-serif,system-ui,sans-serif]">
       <ToolJsonLd toolId="bio-generator" />
       <MarketingNav />
 
       <main id="main-content" tabIndex={-1}>
         {/* Header */}
-        <section className="relative overflow-hidden pt-16 pb-12 md:pt-20 md:pb-16 text-center">
-          <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-lavender/50 via-background to-background" />
-          <div className="container-app max-w-3xl">
-            <div className="inline-flex items-center gap-2 rounded-full bg-lavender/80 px-4 py-1.5 text-xs font-bold text-violet-ink mb-6">
-              <Sparkles className="h-3.5 w-3.5 text-primary" />
-              100% Free Creator Tool • No Sign-up Required
-            </div>
-            <h1 className="text-3xl font-extrabold tracking-tight text-violet-ink sm:text-5xl">
+        <section className="pt-10 pb-8 text-center md:pt-14 md:pb-10">
+          <div className="mx-auto w-full max-w-[1400px] px-6 lg:px-10">
+            <h1 className="text-balance text-[2rem] font-black leading-[1.08] tracking-tight text-[#17142B] sm:text-4xl md:text-5xl">
               Creator Bio & Caption Generator
             </h1>
-            <p className="mt-4 text-base text-muted-foreground md:text-lg">
-              Generate punchy, high-converting social bios and captions with real-time character
-              limit warnings and a live mobile preview card.
+            <p className="mx-auto mt-3 max-w-2xl text-pretty text-base font-medium leading-relaxed text-[#4B4566]">
+              Draft clear social bios with character-limit warnings and a live mobile preview. Edit
+              every line so it only claims what is true for you.
             </p>
           </div>
         </section>
 
         {/* Main Workspace */}
-        <section className="pb-16 md:pb-24">
-          <div className="container-app max-w-6xl">
+        <section className="relative z-10 pt-2 pb-16 md:pb-24">
+          <div className="mx-auto w-full max-w-[1400px] px-6 lg:px-10">
             <div className="grid gap-8 lg:grid-cols-12 items-start">
               {/* Left Controls Card (7 cols) */}
-              <div className="lg:col-span-7 min-w-0 rounded-3xl border border-border bg-card p-5 sm:p-6 md:p-8 shadow-sm space-y-7">
+              <div className="lg:col-span-7 min-w-0 rounded-2xl border border-[#E4DEFF] bg-white p-5 text-[#17142B] shadow-sm sm:p-6 md:p-8 space-y-7">
                 {/* Platform Selector */}
                 <div>
-                  <span className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  <span
+                    id="bio-platform-label"
+                    className="block text-sm font-extrabold text-[#17142B]"
+                  >
                     Target Social Platform
                   </span>
-                  <div className="mt-2.5 flex flex-wrap gap-2">
+                  <div
+                    role="group"
+                    aria-labelledby="bio-platform-label"
+                    className="mt-2.5 flex flex-wrap gap-2"
+                  >
                     {(Object.keys(PLATFORMS) as Platform[]).map((p) => (
                       <button
                         key={p}
                         type="button"
+                        aria-pressed={platform === p}
                         onClick={() => setPlatform(p)}
-                        className={`rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+                        className={`min-h-11 rounded-xl border px-4 py-2.5 text-xs font-semibold outline-none transition focus-visible:ring-4 focus-visible:ring-[#5738F5]/30 ${
                           platform === p
-                            ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                            ? "border-[#5738F5] bg-[#5738F5] text-white shadow-sm"
                             : "border-border bg-pale/40 text-foreground hover:bg-pale"
                         }`}
                       >
@@ -410,18 +445,17 @@ export function BioGeneratorTool() {
 
                 {/* Creator Niche Selector */}
                 <div className="border-t border-border pt-6">
-                  <span className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                    Creator Niche
-                  </span>
+                  <span className="block text-sm font-extrabold text-[#17142B]">Creator Niche</span>
                   <div className="mt-2.5 flex flex-wrap gap-2">
                     {NICHES.map((n) => (
                       <button
                         key={n.id}
                         type="button"
+                        aria-pressed={niche === n.id}
                         onClick={() => handleNicheChange(n.id)}
-                        className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
+                        className={`min-h-11 rounded-xl border px-4 py-2.5 text-xs font-medium outline-none transition focus-visible:ring-4 focus-visible:ring-[#5738F5]/30 ${
                           niche === n.id
-                            ? "border-violet-ink bg-violet-ink text-white"
+                            ? "border-[#5738F5] bg-[#5738F5] text-white shadow-sm"
                             : "border-border/80 bg-pale/30 text-foreground hover:bg-pale"
                         }`}
                       >
@@ -433,16 +467,15 @@ export function BioGeneratorTool() {
 
                 {/* Tone Selector */}
                 <div className="border-t border-border pt-6">
-                  <span className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                    Tone of Voice
-                  </span>
+                  <span className="block text-sm font-extrabold text-[#17142B]">Tone of Voice</span>
                   <div className="mt-2.5 flex flex-wrap gap-2">
                     {TONES.map((t) => (
                       <button
                         key={t.id}
                         type="button"
+                        aria-pressed={tone === t.id}
                         onClick={() => setTone(t.id)}
-                        className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
+                        className={`min-h-11 rounded-xl border px-4 py-2.5 text-xs font-medium outline-none transition focus-visible:ring-4 focus-visible:ring-[#5738F5]/30 ${
                           tone === t.id
                             ? "border-primary bg-primary/10 text-primary font-semibold"
                             : "border-border/80 bg-pale/30 text-muted-foreground hover:text-foreground"
@@ -457,15 +490,13 @@ export function BioGeneratorTool() {
                 {/* Customizer Inputs */}
                 <div className="border-t border-border pt-6 space-y-4">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                      Customize Details
-                    </span>
+                    <span className="text-sm font-extrabold text-[#17142B]">Customize Details</span>
                     <Button
                       type="button"
                       variant="ghost"
                       size="sm"
                       onClick={handleShuffle}
-                      className="h-8 rounded-lg text-xs text-primary hover:text-primary"
+                      className="min-h-11 rounded-xl px-4 text-xs font-extrabold text-[#4328D9] outline-none hover:bg-[#EEEAFE] hover:text-[#4328D9] focus-visible:ring-4 focus-visible:ring-[#5738F5]/30"
                     >
                       <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
                       Shuffle Hooks
@@ -479,10 +510,11 @@ export function BioGeneratorTool() {
                       </Label>
                       <Input
                         id="creator-name"
+                        maxLength={60}
                         value={creatorName}
                         onChange={(e) => setCreatorName(e.target.value)}
-                        placeholder="Alex Rivera or @alexrivera"
-                        className="rounded-xl text-xs h-10"
+                        placeholder="Your name or @yourhandle"
+                        className="h-11 rounded-xl border-[#DDD6FE] bg-white px-4 text-sm text-[#17142B] shadow-sm focus-visible:ring-2 focus-visible:ring-[#5738F5]"
                       />
                     </div>
 
@@ -492,10 +524,11 @@ export function BioGeneratorTool() {
                       </Label>
                       <Input
                         id="proof-point"
+                        maxLength={120}
                         value={proofPoint}
                         onChange={(e) => setProofPoint(e.target.value)}
-                        placeholder="Ex-Google • 100k+ builders"
-                        className="rounded-xl text-xs h-10"
+                        placeholder="Only add proof that is true for you"
+                        className="h-11 rounded-xl border-[#DDD6FE] bg-white px-4 text-sm text-[#17142B] shadow-sm focus-visible:ring-2 focus-visible:ring-[#5738F5]"
                       />
                     </div>
                   </div>
@@ -506,10 +539,11 @@ export function BioGeneratorTool() {
                     </Label>
                     <Input
                       id="what-you-do"
+                      maxLength={160}
                       value={whatYouDo}
                       onChange={(e) => setWhatYouDo(e.target.value)}
                       placeholder="Building software & explaining AI agents"
-                      className="rounded-xl text-xs h-10"
+                      className="h-11 rounded-xl border-[#DDD6FE] bg-white px-4 text-sm text-[#17142B] shadow-sm focus-visible:ring-2 focus-visible:ring-[#5738F5]"
                     />
                   </div>
 
@@ -519,10 +553,11 @@ export function BioGeneratorTool() {
                     </Label>
                     <Input
                       id="cta"
+                      maxLength={80}
                       value={callToAction}
                       onChange={(e) => setCallToAction(e.target.value)}
-                      placeholder="Grab my free launch guide"
-                      className="rounded-xl text-xs h-10"
+                      placeholder="See my latest guide"
+                      className="h-11 rounded-xl border-[#DDD6FE] bg-white px-4 text-sm text-[#17142B] shadow-sm focus-visible:ring-2 focus-visible:ring-[#5738F5]"
                     />
                   </div>
 
@@ -536,8 +571,9 @@ export function BioGeneratorTool() {
                         <button
                           key={st}
                           type="button"
+                          aria-pressed={emojiStyle === st}
                           onClick={() => setEmojiStyle(st)}
-                          className={`rounded-lg px-2.5 py-1 text-xs capitalize transition ${
+                          className={`min-h-11 rounded-xl px-3.5 py-2 text-xs font-bold capitalize outline-none transition focus-visible:ring-4 focus-visible:ring-[#5738F5]/30 ${
                             emojiStyle === st
                               ? "bg-lavender text-violet-ink font-bold"
                               : "text-muted-foreground hover:text-foreground"
@@ -550,8 +586,9 @@ export function BioGeneratorTool() {
 
                     <button
                       type="button"
+                      aria-pressed={includeHashtags}
                       onClick={() => setIncludeHashtags(!includeHashtags)}
-                      className={`flex items-center gap-1.5 rounded-lg border px-3 py-1 text-xs font-semibold transition ${
+                      className={`flex min-h-11 items-center gap-1.5 rounded-xl border px-4 py-2 text-xs font-semibold outline-none transition focus-visible:ring-4 focus-visible:ring-[#5738F5]/30 ${
                         includeHashtags
                           ? "border-primary bg-primary/10 text-primary"
                           : "border-border text-muted-foreground"
@@ -562,70 +599,9 @@ export function BioGeneratorTool() {
                     </button>
                   </div>
                 </div>
-              </div>
-
-              {/* Right Column: Generated Variants & Phone Mockup (5 cols) */}
-              <div className="lg:col-span-5 min-w-0 space-y-6">
-                {/* Smartphone Mockup Preview */}
-                <div className="rounded-3xl border border-border bg-card p-6 shadow-sm space-y-4">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                      <Smartphone className="h-3.5 w-3.5 text-primary" />
-                      Live Phone Preview
-                    </span>
-                    <Badge
-                      variant="outline"
-                      className={`rounded-full text-[10px] font-bold ${
-                        isOverLimit
-                          ? "border-destructive text-destructive bg-destructive/10"
-                          : isNearLimit
-                            ? "border-amber-500 text-amber-600 bg-amber-50"
-                            : "border-success text-success bg-success/10"
-                      }`}
-                    >
-                      {charCount} / {activePlatform.charLimit} chars
-                    </Badge>
-                  </div>
-
-                  {/* Simulated Phone Header Card */}
-                  <div className="rounded-2xl border border-border/80 bg-white p-5 shadow-sm space-y-3 text-foreground">
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-12 w-12 flex-none items-center justify-center rounded-full bg-violet-ink text-white font-extrabold text-sm shadow">
-                        {creatorName.slice(0, 2).toUpperCase() || "QR"}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-1">
-                          <span className="text-xs font-bold truncate">{creatorName}</span>
-                          <CheckCircle2 className="h-3.5 w-3.5 text-primary flex-none" />
-                        </div>
-                        <p className="text-[11px] text-muted-foreground font-mono">
-                          {activePlatform.handlePrefix}
-                          {creatorName.toLowerCase().replace(/\s+/g, "") || "creator"}
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Active Bio Preview Text */}
-                    <p className="text-xs leading-relaxed whitespace-pre-line text-foreground/90 font-sans">
-                      {activeBio.text}
-                    </p>
-
-                    {/* Mockup Link Button */}
-                    <div className="pt-2">
-                      <div className="flex items-center justify-between rounded-xl bg-lavender/60 border border-lavender px-3 py-2 text-xs font-semibold text-violet-ink transition hover:bg-lavender">
-                        <div className="flex items-center gap-1.5 truncate">
-                          <Globe className="h-3.5 w-3.5 text-primary flex-none" />
-                          <span className="truncate">{activePlatform.linkCallout}</span>
-                        </div>
-                        <ArrowRight className="h-3.5 w-3.5 flex-none opacity-60" />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
                 {/* 5 Distinct Bio Variants List */}
                 <div className="space-y-3">
-                  <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">
+                  <span className="text-sm font-extrabold text-[#17142B] block">
                     Generated Variations (Click to Preview)
                   </span>
 
@@ -634,7 +610,7 @@ export function BioGeneratorTool() {
                       key={v.id}
                       className={`rounded-2xl border p-4 transition-all ${
                         selectedBioIndex === idx
-                          ? "border-primary bg-primary/[0.03] shadow-md shadow-primary/5"
+                          ? "border-primary bg-primary/[0.03] shadow-sm shadow-primary/5"
                           : "border-border bg-card hover:border-primary/40"
                       }`}
                     >
@@ -654,9 +630,15 @@ export function BioGeneratorTool() {
                           type="button"
                           size="sm"
                           variant="ghost"
+                          disabled={[...v.text].length > activePlatform.charLimit}
+                          title={
+                            [...v.text].length > activePlatform.charLimit
+                              ? "Over the character limit — shorten before copying"
+                              : undefined
+                          }
                           onClick={() => copyBioText(v.text, idx)}
                           aria-label={`Copy ${v.title} bio`}
-                          className="h-7 px-2.5 text-xs text-primary hover:text-primary shrink-0"
+                          className="min-h-11 shrink-0 rounded-xl px-4 text-xs font-extrabold text-[#4328D9] outline-none hover:bg-[#EEEAFE] hover:text-[#4328D9] focus-visible:ring-4 focus-visible:ring-[#5738F5]/30 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           {copiedIndex === idx ? (
                             <>
@@ -678,12 +660,23 @@ export function BioGeneratorTool() {
                         aria-pressed={selectedBioIndex === idx}
                         className="block w-full text-left rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                       >
-                        <p className="text-xs text-muted-foreground leading-relaxed whitespace-pre-line line-clamp-3">
+                        <p className="whitespace-pre-line break-words text-sm leading-relaxed text-[#4B4566]">
                           {v.text}
                         </p>
 
                         <div className="mt-2.5 flex items-center justify-between text-[11px] text-muted-foreground">
-                          <span>{v.text.length} characters</span>
+                          <span
+                            className={
+                              [...v.text].length > activePlatform.charLimit
+                                ? "font-bold text-red-700"
+                                : ""
+                            }
+                          >
+                            {[...v.text].length} / {activePlatform.charLimit} characters
+                            {[...v.text].length > activePlatform.charLimit
+                              ? " — over limit, shorten before posting"
+                              : ""}
+                          </span>
                           <span className="text-primary font-medium">
                             {selectedBioIndex === idx ? "Previewing in phone" : "Select to preview"}
                           </span>
@@ -695,9 +688,9 @@ export function BioGeneratorTool() {
 
                 {/* Hashtag Drawer */}
                 <div className="rounded-2xl border border-border bg-card p-4 space-y-2">
-                  <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                  <span className="text-sm font-extrabold text-[#17142B] flex items-center gap-1.5">
                     <Hash className="h-3.5 w-3.5 text-primary" />
-                    Trending {NICHES.find((n) => n.id === niche)?.label} Hashtags
+                    Suggested {NICHES.find((n) => n.id === niche)?.label} Hashtags
                   </span>
                   <div className="flex flex-wrap gap-1.5">
                     {HASHTAG_BANK[niche].map((tag) => (
@@ -705,7 +698,7 @@ export function BioGeneratorTool() {
                         key={tag}
                         type="button"
                         onClick={() => copyHashtag(tag)}
-                        className="rounded-lg bg-pale/70 px-2.5 py-1 text-xs text-foreground/80 hover:bg-lavender hover:text-violet-ink transition"
+                        className="min-h-11 rounded-xl bg-[#EEEAFE] px-3.5 py-2 text-xs font-bold text-[#4328D9] outline-none transition hover:bg-[#DDD6FE] focus-visible:ring-4 focus-visible:ring-[#5738F5]/30"
                       >
                         {tag}
                       </button>
@@ -714,18 +707,18 @@ export function BioGeneratorTool() {
                 </div>
 
                 {/* Conversion CTA Card */}
-                <div className="rounded-3xl border border-lavender bg-pale/70 p-6 text-left space-y-3">
+                <div className="rounded-2xl border border-lavender bg-pale/70 p-6 text-left space-y-3">
                   <div className="flex items-center gap-2 text-xs font-bold text-violet-ink">
                     <ShieldCheck className="h-4 w-4 text-primary" />
-                    Turn your social bio into revenue
+                    Put all your links in one bio page
                   </div>
                   <p className="text-xs text-muted-foreground leading-relaxed">
-                    Drop your dynamic QRslice link in your bio. Sell digital products, receive
-                    instant UPI tips, and keep 100% of your revenue.
+                    Put your QRslice link in your bio to share your links, products, and UPI tip
+                    option from one page.
                   </p>
                   <Button
                     asChild
-                    className="w-full rounded-2xl py-5 font-semibold shadow-md shadow-primary/20"
+                    className="w-full rounded-xl bg-[#5738F5] py-6 text-sm font-extrabold text-white shadow-sm hover:bg-[#4328D9]"
                   >
                     <Link to="/sign-up">
                       Create Your Bio Page Free
@@ -734,13 +727,78 @@ export function BioGeneratorTool() {
                   </Button>
                 </div>
               </div>
+
+              {/* Right Column: sticky phone preview (5 cols) */}
+              <div className="lg:col-span-5 min-w-0 space-y-6 lg:sticky lg:top-24">
+                {/* Smartphone Mockup Preview */}
+                <div className="rounded-2xl border border-[#E4DEFF] bg-white p-6 text-[#17142B] shadow-sm space-y-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-extrabold text-[#17142B] flex items-center gap-1.5">
+                      <Smartphone className="h-3.5 w-3.5 text-primary" />
+                      Live Phone Preview
+                    </span>
+                    <Badge
+                      variant="outline"
+                      className={`rounded-xl text-[10px] font-bold ${
+                        isOverLimit
+                          ? "border-destructive text-destructive bg-destructive/10"
+                          : isNearLimit
+                            ? "border-amber-500 text-amber-600 bg-amber-50"
+                            : "border-success text-success bg-success/10"
+                      }`}
+                    >
+                      {charCount} / {activePlatform.charLimit} chars
+                    </Badge>
+                  </div>
+
+                  {/* Simulated Phone Header Card */}
+                  <div className="rounded-2xl border border-border/80 bg-white p-5 shadow-sm space-y-3 text-foreground">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-12 w-12 flex-none items-center justify-center rounded-full bg-[#5738F5] text-white font-extrabold text-sm shadow">
+                        {creatorName.replace(/^@/, "").trim().slice(0, 2).toUpperCase() || "QR"}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-1">
+                          <span className="text-xs font-bold truncate">
+                            {creatorName.trim() || "Your name"}
+                          </span>
+                        </div>
+                        <p className="truncate text-[11px] font-mono text-[#6B6584]">
+                          {activePlatform.handlePrefix}
+                          {creatorName
+                            .toLowerCase()
+                            .replace(/^@/, "")
+                            .replace(/[^a-z0-9._]/g, "") || "creator"}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Active Bio Preview Text */}
+                    <p className="whitespace-pre-line break-words text-sm leading-relaxed text-[#17142B]">
+                      {activeBio.text}
+                    </p>
+
+                    {/* Mockup Link Button */}
+                    <div className="pt-2">
+                      <div className="flex items-center justify-between rounded-xl bg-lavender/60 border border-lavender px-3 py-2 text-xs font-semibold text-violet-ink transition hover:bg-lavender">
+                        <div className="flex items-center gap-1.5 truncate">
+                          <Globe className="h-3.5 w-3.5 text-primary flex-none" />
+                          <span className="truncate">{activePlatform.linkCallout}</span>
+                        </div>
+                        <ArrowRight className="h-3.5 w-3.5 flex-none opacity-60" />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </section>
 
         {/* Related Free Tools */}
         <section className="pb-16">
-          <div className="container-app max-w-6xl">
+          <div className="mx-auto w-full max-w-[1400px] px-6 lg:px-10">
+            <ToolGuide toolId="bio-generator" />
             <RelatedTools currentToolId="bio-generator" />
           </div>
         </section>

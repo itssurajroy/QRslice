@@ -35,8 +35,14 @@ export type DynamicQr = Database["public"]["Tables"]["dynamic_qrs"]["Row"] & {
 };
 export type DynamicQrScan = Database["public"]["Tables"]["dynamic_qr_scans"]["Row"];
 export interface DynamicQrStyle {
+  presetId?: string;
   darkColor?: string;
   lightColor?: string;
+  gradientTo?: string;
+  moduleStyle?: "square" | "rounded" | "dots";
+  eyeStyle?: "rounded" | "square" | "dot";
+  backgroundShape?: "rounded-card" | "square" | "circle" | "heart";
+  shapeTint?: string;
   frameStyle?: "banner-top" | "banner-bottom" | "card" | "none";
   frameLabel?: string;
   frameColor?: string;

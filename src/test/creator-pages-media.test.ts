@@ -1,6 +1,17 @@
 import React from "react";
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+
+// PublicPageView branding renders Logo, which reads site settings via
+// React Query, so every render (and rerender) needs a QueryClientProvider.
+const renderWithClient = (ui: React.ReactElement) => {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrap = (el: React.ReactElement) =>
+    React.createElement(QueryClientProvider, { client: qc }, el);
+  const result = render(wrap(ui));
+  return { ...result, rerender: (el: React.ReactElement) => result.rerender(wrap(el)) };
+};
 import {
   parseVideoUrl,
   parseAudioUrl,
@@ -334,7 +345,7 @@ describe("Phase 3: Creator Media, Blocks & Customization Suite", () => {
         created_at: new Date().toISOString(),
       };
 
-      render(
+      renderWithClient(
         React.createElement(PublicPageView, {
           profile: { ...mockProfile, plan: "free" },
           blocks: [videoBlock],
@@ -366,7 +377,7 @@ describe("Phase 3: Creator Media, Blocks & Customization Suite", () => {
         created_at: new Date().toISOString(),
       };
 
-      render(
+      renderWithClient(
         React.createElement(PublicPageView, {
           profile: { ...mockProfile, plan: "pro" },
           blocks: [audioBlock],
@@ -416,7 +427,7 @@ describe("Phase 3: Creator Media, Blocks & Customization Suite", () => {
         created_at: new Date().toISOString(),
       };
 
-      render(
+      renderWithClient(
         React.createElement(PublicPageView, {
           profile: { ...mockProfile, plan: "pro" },
           blocks: [priceListBlock],
@@ -460,7 +471,7 @@ describe("Phase 3: Creator Media, Blocks & Customization Suite", () => {
         created_at: new Date().toISOString(),
       };
 
-      const { rerender } = render(
+      const { rerender } = renderWithClient(
         React.createElement(PublicPageView, {
           profile: { ...mockProfile, plan: "business" },
           blocks: [countdownBlock],
@@ -532,7 +543,7 @@ describe("Phase 3: Creator Media, Blocks & Customization Suite", () => {
       };
 
       // Pro / Business plan: custom HTML renders
-      const { rerender } = render(
+      const { rerender } = renderWithClient(
         React.createElement(PublicPageView, {
           profile: { ...mockProfile, plan: "pro" },
           blocks: [{ ...customHtmlBlock, title: "Special Broadcast" }],
@@ -540,7 +551,9 @@ describe("Phase 3: Creator Media, Blocks & Customization Suite", () => {
         }),
       );
 
-      expect(screen.getByTestId("custom-banner")).toBeDefined();
+      expect(screen.getByTestId("custom-html-block")).toBeDefined();
+      // The sanitizer strips non-allowlisted attributes such as data-testid.
+      expect(screen.queryByTestId("custom-banner")).toBeNull();
       expect(screen.getByText("Special Broadcast")).toBeDefined();
       expect(screen.getByText(/Anime Watch Party Live!/i)).toBeDefined();
 
@@ -553,7 +566,8 @@ describe("Phase 3: Creator Media, Blocks & Customization Suite", () => {
         }),
       );
 
-      expect(screen.queryByTestId("custom-banner")).toBeNull();
+      expect(screen.queryByTestId("custom-html-block")).toBeNull();
+      expect(screen.queryByText(/Anime Watch Party Live!/i)).toBeNull();
     });
 
     it("renders social grid block with channels in card layout", () => {
@@ -588,7 +602,7 @@ describe("Phase 3: Creator Media, Blocks & Customization Suite", () => {
         created_at: new Date().toISOString(),
       };
 
-      render(
+      renderWithClient(
         React.createElement(PublicPageView, {
           profile: { ...mockProfile, plan: "free" },
           blocks: [socialGridBlock],
@@ -635,7 +649,7 @@ describe("Phase 3: Creator Media, Blocks & Customization Suite", () => {
         created_at: new Date().toISOString(),
       };
 
-      render(
+      renderWithClient(
         React.createElement(PublicPageView, {
           profile: { ...mockProfile, plan: "business" },
           blocks: [linkBlock, priceListBlock],
@@ -643,27 +657,32 @@ describe("Phase 3: Creator Media, Blocks & Customization Suite", () => {
         }),
       );
 
-      // Verify business navigation tabs are present
+      // Verify business navigation tabs are present. There is no Shop
+      // tab in the subscription-only launch.
       expect(screen.getByRole("navigation", { name: /creator page tabs/i })).toBeDefined();
       expect(screen.getByRole("button", { name: "Links" })).toBeDefined();
-      expect(screen.getByRole("button", { name: "Shop" })).toBeDefined();
+      expect(screen.queryByRole("button", { name: "Shop" })).toBeNull();
       expect(screen.getByRole("button", { name: "About" })).toBeDefined();
       expect(screen.getByRole("button", { name: "Contact" })).toBeDefined();
 
-      // On initial "Links" tab: linkBlock is visible, priceListBlock is hidden
+      // On initial "Links" tab both blocks show: a legacy tab:"shop"
+      // assignment now lands on Links instead of disappearing.
       expect(screen.getByText("Latest Music Release")).toBeDefined();
+      expect(screen.getByText("Studio Services")).toBeDefined();
+
+      // Switch to "About" tab: link/price-list blocks are filtered out
+      fireEvent.click(screen.getByRole("button", { name: "About" }));
+      expect(screen.queryByText("Latest Music Release")).toBeNull();
       expect(screen.queryByText("Studio Services")).toBeNull();
 
-      // Switch to "Shop" tab
-      fireEvent.click(screen.getByRole("button", { name: "Shop" }));
-
-      // Now "Shop" tab is active: priceListBlock is visible, linkBlock is hidden
+      // Back to "Links": both return
+      fireEvent.click(screen.getByRole("button", { name: "Links" }));
+      expect(screen.getByText("Latest Music Release")).toBeDefined();
       expect(screen.getByText("Studio Services")).toBeDefined();
-      expect(screen.queryByText("Latest Music Release")).toBeNull();
     });
 
     it("does NOT show multi-page navigation tabs on Free plan", () => {
-      render(
+      renderWithClient(
         React.createElement(PublicPageView, {
           profile: { ...mockProfile, plan: "free" },
           blocks: [],

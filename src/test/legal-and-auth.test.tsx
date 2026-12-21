@@ -1,5 +1,27 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render as rtlRender, screen, fireEvent, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { DEFAULT_SETTINGS } from "@/lib/site-settings";
+
+// Pages now read site settings via react-query (provided by the app root
+// in production), so tests render inside a QueryClientProvider.
+function render(ui: React.ReactElement) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  // Seed the public site-settings query with the built-in defaults (the
+  // same fallback useSiteSettings renders while loading) so no server
+  // function runs in tests.
+  queryClient.setQueryData(["public-site-settings"], {
+    integrations: DEFAULT_SETTINGS.integrations,
+    site: DEFAULT_SETTINGS.site,
+    plans: DEFAULT_SETTINGS.plans,
+  });
+  const wrapper = ({ children }: { children: React.ReactNode }) => (
+    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+  );
+  return rtlRender(ui, { wrapper });
+}
 import React from "react";
 
 // Mock global ResizeObserver for Radix UI in JSDOM
@@ -28,6 +50,10 @@ vi.mock("@tanstack/react-router", async () => {
       </a>
     ),
     useNavigate: () => vi.fn(),
+    // No router is mounted in these tests; "/" keeps LegalLayout's
+    // admin-override query disabled so the built-in policy text renders.
+    useRouterState: (opts?: { select?: (s: { location: { pathname: string } }) => unknown }) =>
+      opts?.select ? opts.select({ location: { pathname: "/" } }) : { location: { pathname: "/" } },
     createFileRoute: () => () => (comp: unknown) => comp,
   };
 });
@@ -54,6 +80,12 @@ vi.mock("@/integrations/supabase/client", () => ({
       signUp: (...args: unknown[]) => mockSignUp(...args),
       signInWithOAuth: (...args: unknown[]) => mockSignInWithOAuth(...args),
       signOut: (...args: unknown[]) => mockSignOut(...args),
+      getUser: vi.fn().mockResolvedValue({ data: { user: null }, error: null }),
+      // Password-recovery session present, so the reset form renders.
+      getSession: vi
+        .fn()
+        .mockResolvedValue({ data: { session: { user: { id: "user-123" } } }, error: null }),
+      updateUser: vi.fn().mockResolvedValue({ data: { user: { id: "user-123" } }, error: null }),
       onAuthStateChange: () => ({ data: { subscription: { unsubscribe: vi.fn() } } }),
     },
   },
@@ -77,13 +109,19 @@ import { Reset } from "@/routes/reset-password";
 import { MarketingFooter } from "@/components/landing/MarketingNav";
 
 describe("Legal Pages & Statutory Compliance", () => {
-  it("renders Terms of Service with statutory clauses and UPI terms", () => {
+  it("renders Terms of Service with UPI terms and contact-form grievance route", () => {
     render(<TermsPage />);
     expect(screen.getByRole("heading", { name: "Terms of Service", level: 1 })).toBeInTheDocument();
     expect(screen.getByText(/Direct UPI Payments & Creator Tips/i)).toBeInTheDocument();
     expect(screen.getByText(/Acceptable Use Policy & Zero Tolerance/i)).toBeInTheDocument();
-    expect(screen.getByText(/Statutory Grievance & Data Protection Officer/i)).toBeInTheDocument();
-    expect(screen.getByText(/grievance@qrslice.com/i)).toBeInTheDocument();
+    // No named officer or grievance mailbox is published; the layout
+    // routes questions/grievances to the contact form instead.
+    expect(screen.getByText(/Questions, privacy requests, or grievances/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Contact QRslice/i })).toHaveAttribute(
+      "href",
+      "/contact",
+    );
+    expect(screen.queryByText(/grievance@qrslice\.com/i)).not.toBeInTheDocument();
   });
 
   it("renders Privacy Policy with DPDP Act 2023, GDPR, and Grievance details", () => {
@@ -102,7 +140,11 @@ describe("Legal Pages & Statutory Compliance", () => {
     ).toBeInTheDocument();
     expect(screen.getAllByText(/7-Day Money-Back Guarantee/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/Direct Bank Settlement Clarification/i)).toBeInTheDocument();
-    expect(screen.getByText(/billing@qrslice.com/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Send a billing request/i })).toHaveAttribute(
+      "href",
+      "/contact",
+    );
+    expect(screen.queryByText(/billing@qrslice\.com/i)).not.toBeInTheDocument();
   });
 
   it("renders Cookie Policy with storage classification and GPC support", () => {
@@ -111,17 +153,19 @@ describe("Legal Pages & Statutory Compliance", () => {
     expect(screen.getByText(/Category 1: Strictly Necessary/i)).toBeInTheDocument();
     expect(screen.getAllByText(/Detailed Storage Inventory Table/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Global Privacy Control \(GPC\)/i).length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "Manage cookie preferences" })).toBeInTheDocument();
   });
 
   it("renders Contact page with grievance guidance and handles interactive form submission", async () => {
     render(<ContactPage />);
-    expect(screen.getByText(/We're here to help/i)).toBeInTheDocument();
-    expect(screen.getByText(/Grievance & Privacy Inquiries/i)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Contact", level: 1 })).toBeInTheDocument();
+    expect(screen.getByText(/Page, QR, billing, privacy, or grievance/i)).toBeInTheDocument();
+    expect(screen.getByText(/Grievance and privacy/i)).toBeInTheDocument();
     expect(screen.getByText(/How to reach us/i)).toBeInTheDocument();
 
     // Fill contact form
     const nameInput = screen.getByLabelText(/Your Name/i);
-    const emailInput = screen.getByLabelText(/Email Address/i);
+    const emailInput = screen.getByLabelText(/Email address/i);
     const subjectInput = screen.getByLabelText(/Subject/i);
     const messageInput = screen.getByLabelText(/Message/i);
     const submitBtn = screen.getByRole("button", { name: /Send Message/i });
@@ -135,7 +179,7 @@ describe("Legal Pages & Statutory Compliance", () => {
 
     await waitFor(
       () => {
-        expect(screen.getByText(/Message Received!/i)).toBeInTheDocument();
+        expect(screen.getByText(/Message received/i)).toBeInTheDocument();
         expect(screen.getByText(/Test Creator/i)).toBeInTheDocument();
       },
       { timeout: 2000 },
@@ -352,11 +396,10 @@ describe("Enhanced Authentication Components & Flow", () => {
     render(<SignIn />);
 
     expect(screen.getByRole("heading", { name: "Welcome back", level: 1 })).toBeInTheDocument();
-    expect(
-      screen.getAllByText(/Everything you are, in one dynamic link\./i).length,
-    ).toBeGreaterThan(0);
-    expect(screen.getByText(/qrslice\.com\/yourname/i)).toBeInTheDocument();
-    expect(screen.getByText(/0% platform fees/i)).toBeInTheDocument();
+    expect(screen.getByText(/Your page, your QR code, one link\./i)).toBeInTheDocument();
+    expect(screen.getByText(/Link-in-bio page/i)).toBeInTheDocument();
+    expect(screen.getByText(/0% platform fee/i)).toBeInTheDocument();
+    expect(screen.getByText(/Free plan included/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Continue with Google/i })).toBeInTheDocument();
 
     // Fill form
@@ -414,10 +457,10 @@ describe("Enhanced Authentication Components & Flow", () => {
     );
 
     // Fill credentials WITHOUT checking agreement
-    const nameInput = screen.getByLabelText(/Your Name or Creator Brand/i);
-    const emailInput = screen.getByLabelText(/Email Address/i);
+    const nameInput = screen.getByLabelText(/Your name or creator brand/i);
+    const emailInput = screen.getByLabelText(/Email address/i);
     const passwordInput = screen.getByPlaceholderText(/At least 8 characters/i);
-    const submitBtn = screen.getByRole("button", { name: /Claim Your Free Page/i });
+    const submitBtn = screen.getByRole("button", { name: /^Create account$/i });
 
     fireEvent.change(nameInput, { target: { value: "Sanya Roy" } });
     fireEvent.change(emailInput, { target: { value: "sanya@creator.in" } });
@@ -452,6 +495,7 @@ describe("Enhanced Authentication Components & Flow", () => {
           data: {
             full_name: "Sanya Roy",
             receive_updates: false,
+            preferred_username: "sanyaroy",
           },
           emailRedirectTo: expect.stringContaining("/dashboard"),
         },
@@ -479,14 +523,14 @@ describe("Enhanced Authentication Components & Flow", () => {
   it("SignUp clears field errors dynamically as user corrects inputs", async () => {
     render(<SignUp />);
 
-    const submitBtn = screen.getByRole("button", { name: /Claim Your Free Page/i });
+    const submitBtn = screen.getByRole("button", { name: /^Create account$/i });
     fireEvent.click(submitBtn);
 
     await waitFor(() => {
       expect(screen.getByText(/Please enter your full name/i)).toBeInTheDocument();
     });
 
-    const nameInput = screen.getByLabelText(/Your Name or Creator Brand/i);
+    const nameInput = screen.getByLabelText(/Your name or creator brand/i);
     fireEvent.change(nameInput, { target: { value: "Aarav" } });
 
     // Error for name should disappear immediately upon typing
@@ -503,8 +547,9 @@ describe("Enhanced Authentication Components & Flow", () => {
   it("Reset password component renders PasswordInput and PasswordStrengthMeter", async () => {
     render(<Reset />);
 
+    // Form appears once the recovery session check resolves.
     expect(
-      screen.getByRole("heading", { name: /Set a new password/i, level: 1 }),
+      await screen.findByRole("heading", { name: /Set a new password/i, level: 1 }),
     ).toBeInTheDocument();
     const pwInput = screen.getByPlaceholderText(/At least 8 characters/i) as HTMLInputElement;
     expect(pwInput.type).toBe("password");
@@ -539,10 +584,11 @@ describe("Marketing Footer Legal Organization", () => {
       "href",
       "/cookie-policy",
     );
-    expect(screen.getByRole("link", { name: "Contact & Support" })).toHaveAttribute(
-      "href",
-      "/contact",
-    );
-    expect(screen.getByRole("button", { name: "Cookie Preferences" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Contact" })).toHaveAttribute("href", "/contact");
+    // Cookie preferences live inside the Cookie Policy page, not the footer.
+    expect(screen.queryByRole("button", { name: "Cookie Preferences" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Manage cookie preferences" }),
+    ).not.toBeInTheDocument();
   });
 });

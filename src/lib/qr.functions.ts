@@ -3,9 +3,25 @@ import { getRequestHeader } from "@tanstack/react-start/server";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { isPaid } from "@/lib/plans";
+import { dynamicQrLimit, isPaid } from "@/lib/plans";
 import { dayKeys } from "@/lib/analytics";
 import { isSafeUrl } from "@/lib/validation";
+
+/**
+ * Dynamic QR destinations are opened on the scanner's device, so the
+ * localhost allowance in isSafeUrl (for local dev links) must not apply:
+ * a printed QR must never redirect a scanner to their own loopback services.
+ */
+export function isSafeQrDestination(raw: string | null | undefined): boolean {
+  if (!raw || !isSafeUrl(raw)) return false;
+  try {
+    const u = new URL(raw.trim());
+    if (u.protocol === "upi:") return true;
+    return u.protocol === "https:" && u.hostname !== "localhost" && u.hostname !== "127.0.0.1";
+  } catch {
+    return false;
+  }
+}
 
 function publicClient() {
   const url = process.env["SUPABASE_URL"] || process.env["VITE_SUPABASE_URL"];
@@ -77,15 +93,111 @@ export function validateQrSlug(slug: string): { ok: boolean; message?: string } 
 }
 
 /**
- * Generates a short random alphanumeric slug (6-8 chars).
+ * Generates a short random alphanumeric slug. Cryptographically
+ * random (Web Crypto, rejection sampling): /r and /s slugs are
+ * bearer links, so they must never come from Math.random, whose
+ * output is predictable enough to enumerate other people's codes.
  */
 export function generateRandomSlug(length = 7): string {
   const chars = "23456789abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ";
+  const size = Math.min(32, Math.max(6, Math.floor(length) || 7));
+  const limit = 256 - (256 % chars.length);
   let result = "";
-  for (let i = 0; i < length; i++) {
-    result += chars.charAt(Math.floor(Math.random() * chars.length));
+  while (result.length < size) {
+    const bytes = new Uint8Array(size - result.length);
+    crypto.getRandomValues(bytes);
+    for (const byte of bytes) {
+      if (byte < limit) result += chars.charAt(byte % chars.length);
+    }
   }
   return result;
+}
+
+/** Destination URLs are capped everywhere a dynamic QR is written. */
+export const MAX_DESTINATION_URL_LENGTH = 2048;
+/** Serialized qrStyle ceiling: style is small JSON, not a file store. */
+export const MAX_QR_STYLE_BYTES = 8192;
+
+function capDestinationUrl(raw: string): string {
+  const url = String(raw ?? "").trim();
+  if (url.length > MAX_DESTINATION_URL_LENGTH) {
+    throw new Error(`Destination URL is too long (${MAX_DESTINATION_URL_LENGTH} characters max).`);
+  }
+  return url;
+}
+
+function capQrStyle(
+  style: Record<string, unknown> | undefined,
+): Record<string, unknown> | undefined {
+  if (style === undefined) return undefined;
+  if (!style || typeof style !== "object" || Array.isArray(style)) {
+    throw new Error("QR style must be an object.");
+  }
+  let serialized: string;
+  try {
+    serialized = JSON.stringify(style);
+  } catch {
+    throw new Error("QR style is not valid JSON data.");
+  }
+  if (new TextEncoder().encode(serialized).length > MAX_QR_STYLE_BYTES) {
+    throw new Error("QR style is too large. Remove custom images or long text.");
+  }
+  return style;
+}
+
+const memoryRateLimits = new Map<string, { count: number; resetAt: number }>();
+function checkMemoryRateLimit(key: string, limit: number): boolean {
+  const now = Date.now();
+  const existing = memoryRateLimits.get(key);
+  if (!existing || now >= existing.resetAt) {
+    if (memoryRateLimits.size >= 2000) {
+      const oldest = memoryRateLimits.keys().next().value;
+      if (oldest !== undefined) memoryRateLimits.delete(oldest);
+    }
+    memoryRateLimits.set(key, { count: 1, resetAt: now + 60_000 });
+    return true;
+  }
+  if (existing.count >= limit) return false;
+  existing.count += 1;
+  return true;
+}
+
+/**
+ * Per-minute limiter: hit_rate RPC first, bounded in-memory fallback
+ * (same pattern as qr-assignments.functions.ts) so a missing RPC
+ * never silently disables abuse limits.
+ */
+async function checkRateLimit(admin: any, key: string, limit: number): Promise<boolean> {
+  try {
+    const { data: allowed, error } = await admin.rpc("hit_rate", {
+      _key: key.slice(0, 64),
+      _limit: limit,
+    });
+    if (!error && typeof allowed === "boolean") return allowed;
+  } catch {
+    // Fall through to the in-memory limiter.
+  }
+  return checkMemoryRateLimit(key, limit);
+}
+
+/**
+ * A campaign may only be attached to a dynamic QR on the same
+ * profile. Without this, any Business user could attach another
+ * shop's campaign and pollute or hijack its UTM attribution.
+ */
+async function requireOwnedCampaign(
+  admin: any,
+  campaignId: string | null | undefined,
+  profileId: string,
+): Promise<void> {
+  if (!campaignId) return;
+  const { data: campaign } = await admin
+    .from("campaigns")
+    .select("id")
+    .eq("id", campaignId)
+    .eq("profile_id", profileId)
+    .maybeSingle();
+  if (!campaign) throw new Error("That campaign does not belong to this profile.");
 }
 
 export interface ScanTelemetryPayload {
@@ -107,26 +219,33 @@ export async function recordScanTelemetry(telemetry: ScanTelemetryPayload): Prom
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    // 0. Rate-limit scan telemetry per code + IP hash
-    try {
-      const rlKey = `qr_scan:${telemetry.code}:${telemetry.ipHash || "anon"}`.slice(0, 64);
-      const { data: allowed } = await supabaseAdmin.rpc("hit_rate", {
-        _key: rlKey,
-        _limit: 60,
-      });
-      if (allowed === false) return;
-    } catch {
-      // Continue if hit_rate RPC is unavailable
-    }
+    // 0. Rate-limit scan telemetry per code + IP hash. checkRateLimit
+    // falls back to a bounded in-memory limiter when hit_rate errors,
+    // so a missing/broken RPC never silently disables the limit.
+    const allowed = await checkRateLimit(
+      supabaseAdmin,
+      `qr_scan:${telemetry.code}:${telemetry.ipHash || "anon"}`,
+      60,
+    );
+    if (!allowed) return;
+
+    // Scanner-supplied strings are untrusted: strip control characters
+    // and cap length before they reach storage or any log/analytics UI.
+    const cleanTelemetryText = (value: string | undefined, max: number): string | null => {
+      if (!value) return null;
+      // eslint-disable-next-line no-control-regex
+      const cleaned = value.replace(/[\u0000-\u001F\u007F-\u009F]/g, "").slice(0, max);
+      return cleaned || null;
+    };
 
     // 1. Record detailed scan event into dynamic_qr_scans
     await supabaseAdmin.from("dynamic_qr_scans").insert({
       qr_id: telemetry.qrId || null,
       profile_id: telemetry.profileId || null,
       code: telemetry.code,
-      user_agent: telemetry.userAgent || null,
+      user_agent: cleanTelemetryText(telemetry.userAgent, 512),
       device_type: telemetry.deviceType || "desktop",
-      referrer: telemetry.referrer || null,
+      referrer: cleanTelemetryText(telemetry.referrer, 1024),
       ip_hash: telemetry.ipHash || null,
       scanned_at: telemetry.timestamp || new Date().toISOString(),
     });
@@ -234,12 +353,14 @@ export async function resolveDynamicQrCore(
           profileId: dynamicQr.profile_id,
         };
       }
-      const { data: roleRow } = await supabaseAdmin
+      const { data: roleRow, error: roleErr } = await supabaseAdmin
         .from("user_roles")
         .select("suspended")
         .eq("user_id", prof.user_id)
         .maybeSingle();
-      if (roleRow?.suspended) {
+      // Fail closed: an unverifiable suspension state must not
+      // resolve to a live destination.
+      if (roleErr || roleRow?.suspended) {
         return {
           found: true,
           isActive: false,
@@ -251,52 +372,34 @@ export async function resolveDynamicQrCore(
       }
     } else {
       const sb = publicClient();
-      let prof: { active: boolean; user_id?: string | null } | null = null;
-      const { data: profWithUser, error: profErr } = await sb
+      // Fail closed on this fallback path: without the profile's
+      // user_id and a readable user_roles row, suspension cannot be
+      // verified, so the QR must not resolve to its destination.
+      // (Previously a profiles/user_roles read error silently
+      // skipped the suspension check and failed open.)
+      const inactive = {
+        found: true,
+        isActive: false,
+        destinationUrl: null,
+        title: dynamicQr.title,
+        id: dynamicQr.id,
+        profileId: dynamicQr.profile_id,
+      };
+      const { data: prof, error: profErr } = await sb
         .from("profiles")
         .select("active, user_id")
         .eq("id", dynamicQr.profile_id)
         .maybeSingle();
-      if (profErr) {
-        const { data: profBase } = await sb
-          .from("profiles")
-          .select("active")
-          .eq("id", dynamicQr.profile_id)
-          .maybeSingle();
-        prof = profBase ?? null;
-      } else {
-        prof = profWithUser ?? null;
+      if (profErr || !prof || !prof.active || !prof.user_id) {
+        return inactive;
       }
-      if (!prof || !prof.active) {
-        return {
-          found: true,
-          isActive: false,
-          destinationUrl: null,
-          title: dynamicQr.title,
-          id: dynamicQr.id,
-          profileId: dynamicQr.profile_id,
-        };
-      }
-      if (prof.user_id) {
-        try {
-          const { data: roleRow, error: roleErr } = await sb
-            .from("user_roles")
-            .select("suspended")
-            .eq("user_id", prof.user_id)
-            .maybeSingle();
-          if (!roleErr && roleRow?.suspended) {
-            return {
-              found: true,
-              isActive: false,
-              destinationUrl: null,
-              title: dynamicQr.title,
-              id: dynamicQr.id,
-              profileId: dynamicQr.profile_id,
-            };
-          }
-        } catch {
-          // Ignore if user_roles is not queryable by anon client
-        }
+      const { data: roleRow, error: roleErr } = await sb
+        .from("user_roles")
+        .select("suspended")
+        .eq("user_id", prof.user_id)
+        .maybeSingle();
+      if (roleErr || roleRow?.suspended) {
+        return inactive;
       }
     }
   } catch {
@@ -314,6 +417,7 @@ export async function resolveDynamicQrCore(
   if (dynamicQr.campaign_id) {
     try {
       let campaign: {
+        profile_id?: string | null;
         utm_source: string | null;
         utm_medium: string | null;
         utm_campaign: string | null;
@@ -326,7 +430,9 @@ export async function resolveDynamicQrCore(
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const { data: record } = await supabaseAdmin
           .from("campaigns")
-          .select("utm_source, utm_medium, utm_campaign, utm_term, utm_content, is_active")
+          .select(
+            "profile_id, utm_source, utm_medium, utm_campaign, utm_term, utm_content, is_active",
+          )
           .eq("id", dynamicQr.campaign_id)
           .maybeSingle();
         campaign = record;
@@ -334,13 +440,20 @@ export async function resolveDynamicQrCore(
         const sb = publicClient();
         const { data: record } = await sb
           .from("campaigns")
-          .select("utm_source, utm_medium, utm_campaign, utm_term, utm_content, is_active")
+          .select(
+            "profile_id, utm_source, utm_medium, utm_campaign, utm_term, utm_content, is_active",
+          )
           .eq("id", dynamicQr.campaign_id)
           .maybeSingle();
         campaign = record;
       }
 
-      if (campaign && campaign.is_active !== false) {
+      // Only the owning profile's campaign may rewrite the destination.
+      if (
+        campaign &&
+        campaign.is_active !== false &&
+        campaign.profile_id === dynamicQr.profile_id
+      ) {
         const { injectUtmParameters } = await import("@/lib/campaigns");
         destinationUrl = injectUtmParameters(destinationUrl, campaign);
       }
@@ -350,7 +463,7 @@ export async function resolveDynamicQrCore(
   }
 
   // Enforce safe redirect target before recording scan or returning destinationUrl
-  if (!isSafeUrl(destinationUrl)) {
+  if (!isSafeQrDestination(destinationUrl)) {
     return {
       found: true,
       isActive: false,
@@ -397,7 +510,7 @@ export async function resolveDynamicQrCore(
  */
 export const resolveDynamicQr = createServerFn({ method: "GET" })
   .validator((d: { code: string }) => ({
-    code: String(d.code).trim(),
+    code: String(d.code).trim().slice(0, 128),
   }))
   .handler(async ({ data }): Promise<DynamicQrResolveResult> => {
     let userAgent = "";
@@ -406,11 +519,8 @@ export const resolveDynamicQr = createServerFn({ method: "GET" })
     try {
       userAgent = getRequestHeader("user-agent") || "";
       referrer = getRequestHeader("referer") || getRequestHeader("referrer") || "";
-      const ip =
-        getRequestHeader("cf-connecting-ip") ||
-        getRequestHeader("x-real-ip") ||
-        getRequestHeader("x-forwarded-for")?.split(",")[0]?.trim() ||
-        "unknown";
+      // Edge-set header only; forwarded headers are client-spoofable.
+      const ip = getRequestHeader("cf-connecting-ip") || "unknown";
       const day = new Date().toISOString().slice(0, 10);
       const buf = await crypto.subtle.digest(
         "SHA-256",
@@ -423,6 +533,26 @@ export const resolveDynamicQr = createServerFn({ method: "GET" })
     } catch {
       // Request headers not accessible in this context
     }
+    // Enumeration / abuse guard for /r/{code} and /s/{code} (both
+    // resolve here): 600 lookups/minute per IP and 300/minute per
+    // code + IP, answered as not-found so throttling leaks nothing
+    // about which codes exist. Legitimate shop scans stay far below
+    // this; slug guessing does not.
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const ipAllowed = await checkRateLimit(supabaseAdmin, `qr_resolve:${ipHash}`, 600);
+      const codeAllowed = ipAllowed
+        ? await checkRateLimit(supabaseAdmin, `qr_resolve_code:${data.code}:${ipHash}`, 300)
+        : false;
+      if (!ipAllowed || !codeAllowed) {
+        return { found: false, isActive: false, destinationUrl: null };
+      }
+    } catch {
+      // Admin client unavailable: in-memory limiter still applies.
+      if (!checkMemoryRateLimit(`qr_resolve:${ipHash}`, 600)) {
+        return { found: false, isActive: false, destinationUrl: null };
+      }
+    }
     try {
       const { setResponseHeader } = await import("@tanstack/react-start/server");
       setResponseHeader("Cache-Control", "private, no-cache, no-store, max-age=0, must-revalidate");
@@ -431,7 +561,7 @@ export const resolveDynamicQr = createServerFn({ method: "GET" })
       // In non-server context
     }
     const res = await resolveDynamicQrCore(data.code, { userAgent, referrer, ipHash });
-    if (res.destinationUrl && !isSafeUrl(res.destinationUrl)) {
+    if (res.destinationUrl && !isSafeQrDestination(res.destinationUrl)) {
       return {
         ...res,
         isActive: false,
@@ -532,17 +662,17 @@ export function validateCreateDynamicQrInput(d: {
 }) {
   const slugVal = validateQrSlug(d.code);
   if (!slugVal.ok) throw new Error(slugVal.message);
-  const url = String(d.destinationUrl).trim();
-  if (!isSafeUrl(url)) {
-    throw new Error("Enter a valid destination URL starting with http:// or https://");
+  const url = capDestinationUrl(d.destinationUrl);
+  if (!isSafeQrDestination(url)) {
+    throw new Error("Enter a valid public destination URL starting with https://");
   }
   return {
     profileId: String(d.profileId),
     code: String(d.code).trim(),
     destinationUrl: url,
     title: d.title ? String(d.title).trim().slice(0, 80) : "Untitled QR",
-    campaignId: d.campaignId ? String(d.campaignId) : null,
-    qrStyle: d.qrStyle ?? {},
+    campaignId: d.campaignId ? String(d.campaignId).slice(0, 64) : null,
+    qrStyle: capQrStyle(d.qrStyle) ?? {},
   };
 }
 
@@ -561,6 +691,43 @@ export const createDynamicQrFn = createServerFn({ method: "POST" })
       .eq("user_id", context.userId)
       .maybeSingle();
     if (!profile) throw new Error("Unauthorized or profile not found");
+    // Dynamic QRs are a Business feature in the dashboard; enforce it
+    // here too so the API cannot be used to bypass the UI lock.
+    const { isPlatformAdmin, requireBusinessProfile } = await import("./plan-gate.server");
+    const gated = await requireBusinessProfile(
+      supabaseAdmin,
+      context.userId,
+      data.profileId,
+      "Dynamic QR codes",
+    );
+
+    // Create rate limit per account: bulk slug squatting / spam
+    // redirects stop at 20 new codes a minute.
+    const createAllowed = await checkRateLimit(
+      supabaseAdmin,
+      `qr_create_user:${context.userId}`,
+      20,
+    );
+    if (!createAllowed) {
+      throw new Error("Too many QR codes created. Wait a minute and try again.");
+    }
+
+    // Plan quota (Free 1 / Pro 10 / Business 50; platform admins get
+    // the Business ceiling via the gate above, not unlimited).
+    const quota = (await isPlatformAdmin(supabaseAdmin, context.userId))
+      ? dynamicQrLimit("business")
+      : dynamicQrLimit(gated.plan);
+    const { count: existingCount } = await supabaseAdmin
+      .from("dynamic_qrs")
+      .select("id", { count: "exact", head: true })
+      .eq("profile_id", data.profileId);
+    if ((existingCount ?? 0) >= quota) {
+      throw new Error(
+        `Your plan includes ${quota} dynamic QR code${quota === 1 ? "" : "s"}. Delete an unused code or upgrade to create more.`,
+      );
+    }
+
+    await requireOwnedCampaign(supabaseAdmin, data.campaignId, data.profileId);
 
     const { data: created, error } = await supabaseAdmin
       .from("dynamic_qrs")
@@ -594,18 +761,24 @@ export function validateUpdateDynamicQrInput(d: {
   isActive?: boolean;
   qrStyle?: Record<string, unknown>;
 }) {
-  if (d.destinationUrl && !isSafeUrl(d.destinationUrl.trim())) {
-    throw new Error("Enter a valid destination URL starting with http:// or https://");
+  const destinationUrl =
+    d.destinationUrl !== undefined ? capDestinationUrl(d.destinationUrl) : undefined;
+  if (destinationUrl && !isSafeQrDestination(destinationUrl)) {
+    throw new Error("Enter a valid public destination URL starting with https://");
   }
   return {
     id: String(d.id),
     profileId: String(d.profileId),
-    destinationUrl: d.destinationUrl ? d.destinationUrl.trim() : undefined,
+    destinationUrl,
     title: d.title ? d.title.trim().slice(0, 80) : undefined,
     campaignId:
-      d.campaignId !== undefined ? (d.campaignId ? String(d.campaignId) : null) : undefined,
+      d.campaignId !== undefined
+        ? d.campaignId
+          ? String(d.campaignId).slice(0, 64)
+          : null
+        : undefined,
     isActive: typeof d.isActive === "boolean" ? d.isActive : undefined,
-    qrStyle: d.qrStyle,
+    qrStyle: capQrStyle(d.qrStyle),
   };
 }
 
@@ -624,6 +797,9 @@ export const updateDynamicQrFn = createServerFn({ method: "POST" })
       .eq("user_id", context.userId)
       .maybeSingle();
     if (!profile) throw new Error("Unauthorized or profile not found");
+    const { requireBusinessProfile } = await import("./plan-gate.server");
+    await requireBusinessProfile(supabaseAdmin, context.userId, data.profileId, "Dynamic QR codes");
+    await requireOwnedCampaign(supabaseAdmin, data.campaignId, data.profileId);
 
     const updates: Database["public"]["Tables"]["dynamic_qrs"]["Update"] = {
       updated_at: new Date().toISOString(),

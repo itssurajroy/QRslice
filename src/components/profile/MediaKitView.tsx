@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import {
-  Sparkles,
   Share2,
   Download,
   Mail,
@@ -51,9 +50,9 @@ export function MediaKitView({ data }: { data: MediaKitData }) {
           className="rounded-3xl border border-border/80 bg-card p-5 sm:p-8 shadow-sm"
         >
           <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5 text-center sm:text-left">
-            {profile.avatar_url && !avatarError ? (
+            {safeUrl(profile.avatar_url) && !avatarError ? (
               <img
-                src={profile.avatar_url}
+                src={safeUrl(profile.avatar_url)!}
                 alt={name}
                 loading="lazy"
                 decoding="async"
@@ -69,10 +68,9 @@ export function MediaKitView({ data }: { data: MediaKitData }) {
               </div>
             )}
             <div className="min-w-0 w-full flex-1">
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-lavender/80 px-2.5 py-0.5 text-[11px] font-bold text-violet-ink mb-1.5">
-                <Sparkles className="h-3 w-3 text-primary" aria-hidden="true" />
+              <p className="text-xs font-semibold text-muted-foreground mb-1.5">
                 Verified Creator Media Kit
-              </div>
+              </p>
               <h1 className="truncate text-2xl font-extrabold text-violet-ink sm:text-3xl">
                 {name}
               </h1>
@@ -131,7 +129,6 @@ export function MediaKitView({ data }: { data: MediaKitData }) {
             </div>
 
             <div className="min-w-0 rounded-2xl border border-border bg-pale/40 p-4 text-center">
-              <Sparkles className="mx-auto h-4 w-4 text-primary mb-1" aria-hidden="true" />
               <div className="text-2xl font-black text-violet-ink">{ctr}</div>
               <div className="text-[11px] font-semibold text-muted-foreground mt-0.5">
                 Click-Through Rate

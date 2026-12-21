@@ -92,10 +92,12 @@ describe("QRslice Admin Panel Overhaul Verification Suite", () => {
       expect(qrSize("pro")).toBe(2048);
       expect(qrSize("free", true)).toBe(2048);
 
-      expect(allowedTheme("free", "midnight")).toBe("violet");
+      // Aurora is Pro-only; midnight is a Free classic theme.
+      expect(allowedTheme("free", "aurora")).toBe("violet");
       expect(allowedTheme("free", "violet-ink")).toBe("violet-ink");
-      expect(allowedTheme("pro", "midnight")).toBe("midnight");
-      expect(allowedTheme("free", "midnight", true)).toBe("midnight");
+      expect(allowedTheme("free", "midnight")).toBe("midnight");
+      expect(allowedTheme("pro", "aurora")).toBe("aurora");
+      expect(allowedTheme("free", "aurora", true)).toBe("aurora");
       expect(allowedTheme("business", "nonexistent-theme")).toBe("violet");
     });
 

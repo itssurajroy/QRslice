@@ -1,14 +1,21 @@
-User-agent: Googlebot
-Allow: /
-
-User-agent: Bingbot
-Allow: /
-
-User-agent: Twitterbot
-Allow: /
-
-User-agent: facebookexternalhit
-Allow: /
-
 User-agent: *
 Allow: /
+# Private app and auth surfaces
+Disallow: /dashboard
+Disallow: /admin
+Disallow: /moderator
+Disallow: /sign-in
+Disallow: /sign-up
+Disallow: /forgot-password
+Disallow: /reset-password
+# Redirect and token endpoints, not indexable pages
+Disallow: /q/
+Disallow: /r/
+Disallow: /s/
+Disallow: /d/
+Disallow: /_serverFn/
+# Public creator profiles (/{username}) and hosted pages
+# (/{username}/menu, /pay, /services ...) stay crawlable on purpose:
+# they are the pages creators share and want found.
+
+Sitemap: https://qrslice.com/sitemap.xml

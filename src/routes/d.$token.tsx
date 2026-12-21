@@ -47,7 +47,7 @@ type DownloadDetailsState =
       orderId?: string;
     };
 
-export function DownloadTokenPage() {
+function DownloadTokenPage() {
   const { token } = Route.useParams();
 
   const [loading, setLoading] = useState(true);

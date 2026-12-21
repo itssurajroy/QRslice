@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireAal2, requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database, Json } from "@/integrations/supabase/types";
 import { z } from "zod";
 
@@ -212,6 +212,10 @@ const memState: MemoryAdminState = {
   userNotes: {},
   coupons: [],
   trialConfig: { free: 0, pro: 7, business: 14, proTrialDays: 7, businessTrialDays: 14 },
+  // NOTE: memState is a dev-fallback store / read cache only. Callers must
+  // build the next value locally, persist it, and only then assign it here;
+  // mutating memState before a persist that then fails would resurrect the
+  // failed change inside the next successful patch.
   announcements: [],
   supportMessages: [],
   profileReports: [],
@@ -251,6 +255,42 @@ function isMissingTableError(error: unknown): boolean {
     msg.includes("does not exist")
   );
 }
+
+// In-memory state is a local-test convenience only. In production (or
+// whenever the explicit opt-in is absent) a failed DB read/write must
+// surface as an error, never silently fall back to memState and lose
+// settings, support/report mutations, or audit entries on restart.
+function allowMemStateFallback(): boolean {
+  return (
+    process.env["NODE_ENV"] !== "production" && process.env["ALLOW_MEM_STATE_FALLBACK"] === "true"
+  );
+}
+
+function assertMemStateFallbackAllowed(operation: string): void {
+  if (!allowMemStateFallback()) {
+    throw new Error(`${operation} could not be saved. Please try again.`);
+  }
+}
+
+// Principle used throughout this file: a DB write that returns an error
+// or matches zero rows is a failed write, never a success. Outside the
+// explicit dev fallback it always throws; in the dev fallback the caller
+// must still prove memState holds the record before reporting success
+// (see the support/report actions).
+
+const DEFAULT_TRIAL_CONFIG: TrialConfigState = {
+  free: 0,
+  pro: 7,
+  business: 14,
+  proTrialDays: 7,
+  businessTrialDays: 14,
+};
+
+// updated_at of the platform_settings row memState was hydrated from.
+// persistPlatformSettingsPatch compare-and-swaps on it so a stale
+// in-memory JSONB collection can never silently overwrite a newer row
+// written by another request/instance (lost update).
+let hydratedSettingsUpdatedAt: string | null = null;
 
 function normalizePlatformSettings(row: {
   maintenance_mode?: boolean | null;
@@ -294,7 +334,8 @@ function normalizePlanConfig(raw: unknown): Record<string, PlanFeatureConfig> {
 
 function normalizeTrialConfig(raw: unknown): TrialConfigState {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-    return { ...memState.trialConfig };
+    // Never substitute stale memState for a missing/invalid DB value.
+    return { ...DEFAULT_TRIAL_CONFIG };
   }
   const rec = raw as Record<string, unknown>;
   const free = typeof rec.free === "number" ? rec.free : 0;
@@ -356,7 +397,10 @@ type PlatformSettingsUpdate = Database["public"]["Tables"]["platform_settings"][
 async function readPlatformSettingsRow(): Promise<PlatformSettingsRow | null> {
   const { hasSupabaseAdminConfig, supabaseAdmin } =
     await import("@/integrations/supabase/client.server");
-  if (!hasSupabaseAdminConfig()) return null;
+  if (!hasSupabaseAdminConfig()) {
+    assertMemStateFallbackAllowed("Platform settings");
+    return null;
+  }
   try {
     const { data, error } = await supabaseAdmin
       .from("platform_settings")
@@ -364,10 +408,20 @@ async function readPlatformSettingsRow(): Promise<PlatformSettingsRow | null> {
       .eq("id", "default")
       .maybeSingle();
     if (error) {
-      if (isMissingTableError(error)) return null;
+      assertMemStateFallbackAllowed("Platform settings");
+      hydratedSettingsUpdatedAt = null;
+      return null;
+    }
+    if (!data) {
+      // A missing settings row is not "defaults": maintenance/signups
+      // must never silently revert to open. Only the explicit dev
+      // fallback may serve memState here; production fails closed.
+      assertMemStateFallbackAllowed("Platform settings");
+      hydratedSettingsUpdatedAt = null;
       return null;
     }
     if (data) {
+      hydratedSettingsUpdatedAt = data.updated_at;
       memState.platformSettings = normalizePlatformSettings(data);
       memState.planConfig = normalizePlanConfig(data.plan_config);
       memState.trialConfig = normalizeTrialConfig(data.trial_config);
@@ -388,7 +442,8 @@ async function readPlatformSettingsRow(): Promise<PlatformSettingsRow | null> {
         : [];
     }
     return data;
-  } catch {
+  } catch (err) {
+    if (!allowMemStateFallback()) throw err;
     return null;
   }
 }
@@ -396,21 +451,45 @@ async function readPlatformSettingsRow(): Promise<PlatformSettingsRow | null> {
 async function persistPlatformSettingsPatch(patch: PlatformSettingsUpdate): Promise<void> {
   const { hasSupabaseAdminConfig, supabaseAdmin } =
     await import("@/integrations/supabase/client.server");
-  if (!hasSupabaseAdminConfig()) return;
+  if (!hasSupabaseAdminConfig()) {
+    assertMemStateFallbackAllowed("Platform settings");
+    return;
+  }
+  // Compare-and-swap on the hydrated row version. Without a hydrated row
+  // there is no safe base for a whole-collection JSONB patch, and a blind
+  // upsert would silently overwrite (or partially recreate) the row.
+  if (!allowMemStateFallback() && !hydratedSettingsUpdatedAt) {
+    throw new Error("Platform settings could not be saved. Please try again.");
+  }
   try {
-    const { error } = await supabaseAdmin.from("platform_settings").upsert(
-      {
-        id: "default",
-        ...patch,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: "id" },
-    );
-    if (error && !isMissingTableError(error)) {
-      console.error("[admin.functions] platform_settings upsert error:", error.message);
+    let query = supabaseAdmin
+      .from("platform_settings")
+      .update({ ...patch, updated_at: new Date().toISOString() })
+      .eq("id", "default");
+    if (hydratedSettingsUpdatedAt) {
+      query = query.eq("updated_at", hydratedSettingsUpdatedAt);
     }
-  } catch {
-    // Graceful fallback to in-memory state when DB is unreachable or un-migrated
+    const { data, error } = await query.select("id, updated_at");
+    if (error || !data?.length) {
+      if (error) {
+        console.error("[admin.functions] platform_settings update error:", error.message);
+      }
+      // Zero rows after a successful hydration means the row changed
+      // since: a conflict, never a silent overwrite or memState copy.
+      if (!error && hydratedSettingsUpdatedAt) {
+        throw new Error("Platform settings changed since they were loaded. Reload and try again.");
+      }
+      assertMemStateFallbackAllowed("Platform settings");
+      return;
+    }
+    hydratedSettingsUpdatedAt = data[0]!.updated_at;
+  } catch (err) {
+    if (
+      !allowMemStateFallback() ||
+      (err instanceof Error && err.message.includes("changed since they were loaded"))
+    ) {
+      throw err;
+    }
   }
 }
 
@@ -423,28 +502,41 @@ async function appendAuditLog(entry: Omit<AdminAuditLog, "id" | "created_at">): 
     details: entry.details,
     created_at: new Date().toISOString(),
   };
-  memState.auditLogs.unshift(full);
-  if (memState.auditLogs.length > MAX_MEMORY_ITEMS) {
-    memState.auditLogs.length = MAX_MEMORY_ITEMS;
-  }
+  const remember = () => {
+    memState.auditLogs.unshift(full);
+    if (memState.auditLogs.length > MAX_MEMORY_ITEMS) {
+      memState.auditLogs.length = MAX_MEMORY_ITEMS;
+    }
+  };
 
   const { hasSupabaseAdminConfig, supabaseAdmin } =
     await import("@/integrations/supabase/client.server");
-  if (!hasSupabaseAdminConfig()) return;
-  try {
-    const { error } = await supabaseAdmin.from("admin_audit_logs").insert(full);
-    if (error && !isMissingTableError(error)) {
-      console.error("[admin.functions] admin_audit_logs insert error:", error.message);
-    }
-  } catch {
-    // Graceful PGRST205 / offline fallback
+  if (!hasSupabaseAdminConfig()) {
+    assertMemStateFallbackAllowed("Audit log");
+    remember();
+    return;
   }
+  try {
+    const { data, error } = await supabaseAdmin.from("admin_audit_logs").insert(full).select("id");
+    if (error || !data?.length) {
+      if (error) {
+        console.error("[admin.functions] admin_audit_logs insert error:", error.message);
+      }
+      // Production: an action must never report success without its audit
+      // entry. Dev fallback: remember() below is the audit store.
+      assertMemStateFallbackAllowed("Audit log");
+    }
+  } catch (err) {
+    if (!allowMemStateFallback()) throw err;
+  }
+  remember();
 }
 
 async function readAuditLogs(limit = 50): Promise<AdminAuditLog[]> {
   const { hasSupabaseAdminConfig, supabaseAdmin } =
     await import("@/integrations/supabase/client.server");
   if (!hasSupabaseAdminConfig()) {
+    assertMemStateFallbackAllowed("Audit log");
     return memState.auditLogs.slice(0, limit);
   }
   try {
@@ -454,10 +546,12 @@ async function readAuditLogs(limit = 50): Promise<AdminAuditLog[]> {
       .order("created_at", { ascending: false })
       .limit(limit);
     if (error || !data) {
+      assertMemStateFallbackAllowed("Audit log");
       return memState.auditLogs.slice(0, limit);
     }
     return data;
-  } catch {
+  } catch (err) {
+    if (!allowMemStateFallback()) throw err;
     return memState.auditLogs.slice(0, limit);
   }
 }
@@ -482,17 +576,27 @@ function mapSupportRow(
 async function readSupportMessages(): Promise<SupportMessageItem[]> {
   const { hasSupabaseAdminConfig, supabaseAdmin } =
     await import("@/integrations/supabase/client.server");
-  if (!hasSupabaseAdminConfig()) return memState.supportMessages;
+  // Copies, never the live memState array: callers must not be able to
+  // mutate the fallback store without a persisted write.
+  const memCopy = () => memState.supportMessages.map((m) => ({ ...m, replies: [...m.replies] }));
+  if (!hasSupabaseAdminConfig()) {
+    assertMemStateFallbackAllowed("Support messages");
+    return memCopy();
+  }
   try {
     const { data, error } = await supabaseAdmin
       .from("support_messages")
       .select("*")
       .order("created_at", { ascending: false })
       .limit(200);
-    if (error || !data) return memState.supportMessages;
+    if (error || !data) {
+      assertMemStateFallbackAllowed("Support messages");
+      return memCopy();
+    }
     return data.map(mapSupportRow);
-  } catch {
-    return memState.supportMessages;
+  } catch (err) {
+    if (!allowMemStateFallback()) throw err;
+    return memCopy();
   }
 }
 
@@ -514,28 +618,39 @@ function mapReportRow(
 async function readProfileReports(): Promise<ProfileReportItem[]> {
   const { hasSupabaseAdminConfig, supabaseAdmin } =
     await import("@/integrations/supabase/client.server");
-  if (!hasSupabaseAdminConfig()) return memState.profileReports;
+  const memCopy = () => memState.profileReports.map((r) => ({ ...r }));
+  if (!hasSupabaseAdminConfig()) {
+    assertMemStateFallbackAllowed("Profile reports");
+    return memCopy();
+  }
   try {
     const { data, error } = await supabaseAdmin
       .from("profile_reports")
       .select("*")
       .order("created_at", { ascending: false })
       .limit(200);
-    if (error || !data) return memState.profileReports;
+    if (error || !data) {
+      assertMemStateFallbackAllowed("Profile reports");
+      return memCopy();
+    }
     return data.map(mapReportRow);
-  } catch {
-    return memState.profileReports;
+  } catch (err) {
+    if (!allowMemStateFallback()) throw err;
+    return memCopy();
   }
 }
 
 async function resolveCallerAccess(context: {
   supabase: any;
   userId: string;
-
+  aal?: string;
   claims?: Record<string, any>;
 }): Promise<{ admin: boolean; moderator: boolean; suspended: boolean }> {
   let role: string | null = null;
   let suspended = false;
+  // Privilege is only granted when the suspended flag was actually read
+  // from a user_roles row; an unreadable row must deny, not default open.
+  let suspendedVerified = false;
 
   try {
     const { data: roleRow, error } = await context.supabase
@@ -546,6 +661,7 @@ async function resolveCallerAccess(context: {
     if (!error && roleRow) {
       role = roleRow.role ?? "user";
       suspended = Boolean(roleRow.suspended);
+      suspendedVerified = true;
     }
   } catch {
     // Fallback below
@@ -557,14 +673,15 @@ async function resolveCallerAccess(context: {
       const { hasSupabaseAdminConfig, supabaseAdmin } =
         await import("@/integrations/supabase/client.server");
       if (hasSupabaseAdminConfig()) {
-        const { data: adminRoleRow } = await supabaseAdmin
+        const { data: adminRoleRow, error: adminRoleError } = await supabaseAdmin
           .from("user_roles")
           .select("role, suspended")
           .eq("user_id", context.userId)
           .maybeSingle();
-        if (adminRoleRow) {
+        if (!adminRoleError && adminRoleRow) {
           role = adminRoleRow.role ?? "user";
           suspended = Boolean(adminRoleRow.suspended);
+          suspendedVerified = true;
         }
       }
     } catch {
@@ -585,18 +702,20 @@ async function resolveCallerAccess(context: {
     }
   }
 
-  // Optional bootstrap via server-only PLATFORM_OWNER_EMAIL env var (never hardcoded personal email)
-  if (role === null) {
-    const ownerEnv = process.env["PLATFORM_OWNER_EMAIL"]?.trim().toLowerCase();
-    const claimEmail =
-      typeof context.claims?.email === "string" ? context.claims.email.trim().toLowerCase() : "";
-    if (ownerEnv && claimEmail && claimEmail === ownerEnv) {
-      role = "admin";
-    }
-  }
+  // No email-based bootstrap: user_roles (checked above, directly and via
+  // the has_role RPC) is the single source of admin/moderator roles. An
+  // env-var email match must never grant admin, because it bypasses the
+  // suspended flag, role revocation, and audit trail. The platform owner
+  // holds an explicit user_roles admin row; if that row is ever missing,
+  // restore it via SQL/service role, not via an email env var.
 
   if (suspended) {
     return { admin: false, moderator: false, suspended: true };
+  }
+  if (!suspendedVerified) {
+    // Role came only from the RPC (or not at all) and no user_roles row
+    // could be read to verify suspension: deny privileged access.
+    return { admin: false, moderator: false, suspended: false };
   }
 
   const admin = role === "admin";
@@ -610,45 +729,64 @@ async function syncUserPlanSubscription(
   plan: "free" | "pro" | "business",
 ): Promise<void> {
   const nowIso = new Date().toISOString();
-  try {
-    if (plan === "free") {
-      await supabaseAdmin
-        .from("subscriptions")
-        .update({ status: "cancelled", updated_at: nowIso })
-        .eq("user_id", userId)
-        .eq("status", "active");
-      return;
-    }
-
-    const amountInr = plan === "business" ? 299 : 149;
-    const { data: existingActive } = await supabaseAdmin
+  // Supabase returns errors instead of throwing: every result is checked.
+  // A failed sync must surface, never leave profiles.plan and the
+  // subscription silently diverged behind a success response + audit log.
+  // Only an un-migrated table in the explicit dev fallback is tolerated.
+  const check = (error: unknown, rows?: unknown[] | null) => {
+    if (!error && (rows === undefined || rows?.length)) return;
+    if (allowMemStateFallback() && isMissingTableError(error)) return;
+    console.error("[admin.functions] subscription sync error:", error);
+    throw new Error("Could not sync the subscription for the new plan. Please try again.");
+  };
+  if (plan === "free") {
+    const { error } = await supabaseAdmin
       .from("subscriptions")
+      .update({ status: "cancelled", updated_at: nowIso })
+      .eq("user_id", userId)
+      .eq("status", "active");
+    check(error);
+    return;
+  }
+
+  const amountInr = plan === "business" ? 299 : 149;
+  const { data: existingActive, error: existingError } = await supabaseAdmin
+    .from("subscriptions")
+    .select("id")
+    .eq("user_id", userId)
+    .eq("status", "active")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  check(existingError);
+
+  if (existingActive?.id) {
+    const { data, error } = await supabaseAdmin
+      .from("subscriptions")
+      .update({
+        plan,
+        amount_inr: amountInr,
+        updated_at: nowIso,
+      })
+      .eq("id", existingActive.id)
+      .select("id");
+    check(error, data);
+  } else {
+    const { data: primaryProfile, error: profileError } = await supabaseAdmin
+      .from("profiles")
       .select("id")
       .eq("user_id", userId)
-      .eq("status", "active")
-      .order("created_at", { ascending: false })
+      .order("created_at", { ascending: true })
       .limit(1)
       .maybeSingle();
+    check(profileError);
+    if (!primaryProfile?.id && !allowMemStateFallback()) {
+      throw new Error("Could not sync the subscription for the new plan. Please try again.");
+    }
 
-    if (existingActive?.id) {
-      await supabaseAdmin
-        .from("subscriptions")
-        .update({
-          plan,
-          amount_inr: amountInr,
-          updated_at: nowIso,
-        })
-        .eq("id", existingActive.id);
-    } else {
-      const { data: primaryProfile } = await supabaseAdmin
-        .from("profiles")
-        .select("id")
-        .eq("user_id", userId)
-        .order("created_at", { ascending: true })
-        .limit(1)
-        .maybeSingle();
-
-      await supabaseAdmin.from("subscriptions").insert({
+    const { data, error } = await supabaseAdmin
+      .from("subscriptions")
+      .insert({
         user_id: userId,
         profile_id: primaryProfile?.id ?? null,
         plan,
@@ -659,26 +797,42 @@ async function syncUserPlanSubscription(
         current_period_start: nowIso,
         current_period_end: new Date(Date.now() + 30 * 86400000).toISOString(),
         updated_at: nowIso,
-      });
-    }
-  } catch (err) {
-    if (!isMissingTableError(err)) {
-      console.error("[admin.functions] subscription sync error:", err);
-    }
+      })
+      .select("id");
+    check(error, data);
   }
 }
 
 export const getPlatformPublicStatus = createServerFn({ method: "GET" }).handler(async () => {
-  const row = await readPlatformSettingsRow();
-  if (row) {
-    return normalizePlatformSettings(row);
+  try {
+    const row = await readPlatformSettingsRow();
+    if (row) {
+      return normalizePlatformSettings(row);
+    }
+    // Null row is only reachable in the explicit dev fallback.
+    return {
+      ...memState.platformSettings,
+      announcementBanner: { ...memState.platformSettings.announcementBanner },
+    };
+  } catch {
+    // Fail closed, never open: if settings cannot be read in production,
+    // report maintenance on and signups closed instead of the defaults
+    // (maintenance off, signups allowed) or stale memState.
+    return {
+      maintenanceMode: true,
+      signupsAllowed: false,
+      announcementBanner: {
+        active: true,
+        message: "QRslice is temporarily unavailable. Please try again shortly.",
+        type: "warning" as const,
+      },
+    };
   }
-  return {
-    ...memState.platformSettings,
-    announcementBanner: { ...memState.platformSettings.announcementBanner },
-  };
 });
 
+// getAccess intentionally does not require AAL2: it returns only role
+// booleans, and the UI needs it at aal1 to prompt MFA enrollment. Every
+// privileged data/action function below requires AAL2 (see requireAal2).
 export const getAccess = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -690,6 +844,7 @@ export const getAdminData = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const access = await resolveCallerAccess(context);
     if (!access.admin || access.suspended) throw new Error("Forbidden");
+    requireAal2(context);
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
@@ -748,7 +903,21 @@ export const getAdminData = createServerFn({ method: "GET" })
       readAuditLogs(50),
     ]);
 
-    if (stats.error || users.error || profiles.error) {
+    if (stats.error || users.error || profiles.error || !users.data || !profiles.data) {
+      throw new Error("Could not load admin data. Please try again.");
+    }
+    // Secondary reads are not optional decoration: silently substituting
+    // [] for a failed orders/subscriptions/events query fabricates
+    // revenue/MRR/traffic numbers. Fail closed outside dev fallback.
+    if (
+      !allowMemStateFallback() &&
+      (ordersRes.error ||
+        productsRes.error ||
+        leadsRes.error ||
+        eventsRes.error ||
+        subscriptionsRes.error ||
+        blocksRes.error)
+    ) {
       throw new Error("Could not load admin data. Please try again.");
     }
 
@@ -776,9 +945,10 @@ export const getAdminData = createServerFn({ method: "GET" })
     const userMap = new Map((users.data ?? []).map((u) => [u.id, u.email]));
     const profileMap = new Map((profiles.data ?? []).map((p) => [p.id, p.username]));
 
-    // Synchronize telemetry with in-memory resilient event store
+    // In-memory telemetry is a dev-fallback store only. In production it
+    // must not augment (or double-count against) persisted block_events.
     const { getServerEvents } = await import("./public.functions");
-    const memEvents = getServerEvents();
+    const memEvents = allowMemStateFallback() ? getServerEvents() : [];
 
     const augmentedProfiles = (profiles.data ?? []).map((p) => {
       const pMemEvents = memEvents.filter((e) => e.profile_id === p.id);
@@ -1082,12 +1252,17 @@ export const getAdminData = createServerFn({ method: "GET" })
       recentBlocks: 0,
     };
 
+    // settingsRow is null only in the explicit dev fallback (production
+    // throws on a missing/errored row). When a row exists, a null/invalid
+    // JSONB field means empty, never stale memState.
     const activeUserNotes =
       settingsRow?.user_notes &&
       typeof settingsRow.user_notes === "object" &&
       !Array.isArray(settingsRow.user_notes)
         ? (settingsRow.user_notes as unknown as Record<string, AdminUserNote>)
-        : memState.userNotes;
+        : settingsRow
+          ? {}
+          : memState.userNotes;
 
     const augmentedUsers = (users.data ?? []).map((u) => {
       const uProfiles = augmentedProfiles.filter((p) => p.user_id === u.id);
@@ -1121,15 +1296,21 @@ export const getAdminData = createServerFn({ method: "GET" })
     const activeAnnouncements =
       settingsRow && Array.isArray(settingsRow.announcements)
         ? (settingsRow.announcements as unknown as AnnouncementItem[])
-        : memState.announcements;
+        : settingsRow
+          ? []
+          : memState.announcements;
     const activeFailedSignins =
       settingsRow && Array.isArray(settingsRow.failed_signins)
         ? (settingsRow.failed_signins as unknown as FailedSigninItem[])
-        : memState.failedSignins;
+        : settingsRow
+          ? []
+          : memState.failedSignins;
     const persistedSessions =
       settingsRow && Array.isArray(settingsRow.admin_sessions)
         ? (settingsRow.admin_sessions as unknown as AdminSessionItem[])
-        : memState.adminSessions;
+        : settingsRow
+          ? []
+          : memState.adminSessions;
 
     const callerEmail =
       typeof context.claims?.email === "string" ? context.claims.email : "staff@qrslice.com";
@@ -1343,6 +1524,7 @@ export const adminAction = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const access = await resolveCallerAccess(context);
     if (!access.admin || access.suspended) throw new Error("Forbidden");
+    requireAal2(context);
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const adminEmail =
@@ -1350,15 +1532,40 @@ export const adminAction = createServerFn({ method: "POST" })
         ? context.claims.email
         : "staff-admin@qrslice.com";
 
-    // Hydrate current platform_settings state before mutating JSONB collections
-    await readPlatformSettingsRow();
+    // Hydrate current platform_settings state before mutating JSONB
+    // collections. Only those actions need it; unrelated actions must not
+    // be blocked by (or silently proceed past) a settings-read failure.
+    const SETTINGS_ACTIONS = new Set([
+      "user_note",
+      "coupon_create",
+      "coupon_toggle",
+      "coupon_delete",
+      "trial_config",
+      "draft_plan_create",
+      "plan_deactivate",
+      "announcement_create",
+      "announcement_delete",
+      "session_revoke",
+      "plan_features",
+      "platform_settings",
+    ]);
+    if (SETTINGS_ACTIONS.has(data.action)) {
+      await readPlatformSettingsRow();
+    }
+    // Settings-collection actions below build the next value locally,
+    // persist it, and only then assign memState. Mutating memState first
+    // would let a failed write ride along inside the next successful
+    // patch (silent resurrection) and diverge from the DB until then.
 
     if (data.action === "plan") {
-      const { error } = await supabaseAdmin
+      const { data: updatedRows, error } = await supabaseAdmin
         .from("profiles")
         .update({ plan: data.plan, updated_at: new Date().toISOString() })
-        .eq("user_id", data.userId);
-      if (error) throw new Error("Could not change plan. Please try again.");
+        .eq("user_id", data.userId)
+        .select("id");
+      if (error || !updatedRows?.length) {
+        throw new Error("Could not change plan. Please try again.");
+      }
 
       await syncUserPlanSubscription(supabaseAdmin, data.userId, data.plan);
 
@@ -1370,13 +1577,32 @@ export const adminAction = createServerFn({ method: "POST" })
       });
     } else if (data.action === "bulk_plan") {
       const nowIso = new Date().toISOString();
-      for (const uid of data.userIds) {
-        const { error } = await supabaseAdmin
-          .from("profiles")
-          .update({ plan: data.plan, updated_at: nowIso })
-          .eq("user_id", uid);
-        if (error) throw new Error("Could not update plan for one or more users.");
-        await syncUserPlanSubscription(supabaseAdmin, uid, data.plan);
+      const completed: string[] = [];
+      try {
+        for (const uid of data.userIds) {
+          const { data: updatedRows, error } = await supabaseAdmin
+            .from("profiles")
+            .update({ plan: data.plan, updated_at: nowIso })
+            .eq("user_id", uid)
+            .select("id");
+          if (error || !updatedRows?.length) {
+            throw new Error("Could not update plan for one or more users.");
+          }
+          await syncUserPlanSubscription(supabaseAdmin, uid, data.plan);
+          completed.push(uid);
+        }
+      } catch (err) {
+        // Users already updated stay updated: audit the partial bulk
+        // change before surfacing the failure, never lose it silently.
+        if (completed.length > 0) {
+          await appendAuditLog({
+            action: "bulk_plan_change_partial",
+            actor: adminEmail,
+            target: `${completed.length} of ${data.userIds.length} users`,
+            details: `Bulk plan update to ${data.plan} failed partway; completed for user(s): ${completed.join(", ")}.`,
+          });
+        }
+        throw err;
       }
       await appendAuditLog({
         action: "bulk_plan_change",
@@ -1389,20 +1615,27 @@ export const adminAction = createServerFn({ method: "POST" })
         throw new Error("You cannot revoke your own Administrator privileges.");
       }
 
-      const { data: existingRole } = await supabaseAdmin
+      const { data: existingRole, error: existingRoleError } = await supabaseAdmin
         .from("user_roles")
         .select("id")
         .eq("user_id", data.userId)
         .maybeSingle();
+      if (existingRoleError) throw new Error("Could not update role. Please try again.");
 
-      const { error } = existingRole
+      const { data: roleRows, error } = existingRole
         ? await supabaseAdmin
             .from("user_roles")
             .update({ role: data.role })
             .eq("user_id", data.userId)
-        : await supabaseAdmin.from("user_roles").insert({ user_id: data.userId, role: data.role });
+            .select("id")
+        : await supabaseAdmin
+            .from("user_roles")
+            .insert({ user_id: data.userId, role: data.role })
+            .select("id");
 
-      if (error) throw new Error("Could not update role. Please try again.");
+      if (error || !roleRows?.length) {
+        throw new Error("Could not update role. Please try again.");
+      }
 
       const roleLabel =
         data.role === "admin"
@@ -1418,14 +1651,18 @@ export const adminAction = createServerFn({ method: "POST" })
         details: `Updated role to ${roleLabel}. ${data.reason ? `Reason: ${data.reason}` : ""}`,
       });
     } else if (data.action === "user_note") {
-      memState.userNotes[data.userId] = {
-        note: data.note,
-        flag: data.flag || "standard",
-        updatedAt: new Date().toISOString(),
+      const nextUserNotes = {
+        ...memState.userNotes,
+        [data.userId]: {
+          note: data.note,
+          flag: data.flag || "standard",
+          updatedAt: new Date().toISOString(),
+        },
       };
       await persistPlatformSettingsPatch({
-        user_notes: memState.userNotes as unknown as Json,
+        user_notes: nextUserNotes as unknown as Json,
       });
+      memState.userNotes = nextUserNotes;
       await appendAuditLog({
         action: "user_note_update",
         actor: adminEmail,
@@ -1448,10 +1685,11 @@ export const adminAction = createServerFn({ method: "POST" })
         usesCount: 0,
         createdAt: new Date().toISOString(),
       };
-      memState.coupons.unshift(newCoupon);
+      const nextCoupons = [newCoupon, ...memState.coupons];
       await persistPlatformSettingsPatch({
-        coupons: memState.coupons as unknown as Json,
+        coupons: nextCoupons as unknown as Json,
       });
+      memState.coupons = nextCoupons;
       await appendAuditLog({
         action: "coupon_create",
         actor: adminEmail,
@@ -1464,11 +1702,13 @@ export const adminAction = createServerFn({ method: "POST" })
       if (!targetCoupon) {
         throw new Error(`Coupon code '${codeClean}' not found.`);
       }
-      targetCoupon.status = data.status;
-      targetCoupon.active = data.status === "active";
+      const nextCoupons = memState.coupons.map((c) =>
+        c.code === codeClean ? { ...c, status: data.status, active: data.status === "active" } : c,
+      );
       await persistPlatformSettingsPatch({
-        coupons: memState.coupons as unknown as Json,
+        coupons: nextCoupons as unknown as Json,
       });
+      memState.coupons = nextCoupons;
       await appendAuditLog({
         action: "coupon_toggle",
         actor: adminEmail,
@@ -1477,10 +1717,14 @@ export const adminAction = createServerFn({ method: "POST" })
       });
     } else if (data.action === "coupon_delete") {
       const codeClean = data.code.toUpperCase().trim();
-      memState.coupons = memState.coupons.filter((c) => c.code !== codeClean);
+      if (!memState.coupons.some((c) => c.code === codeClean)) {
+        throw new Error(`Coupon code '${codeClean}' not found.`);
+      }
+      const nextCoupons = memState.coupons.filter((c) => c.code !== codeClean);
       await persistPlatformSettingsPatch({
-        coupons: memState.coupons as unknown as Json,
+        coupons: nextCoupons as unknown as Json,
       });
+      memState.coupons = nextCoupons;
       await appendAuditLog({
         action: "coupon_delete",
         actor: adminEmail,
@@ -1488,7 +1732,7 @@ export const adminAction = createServerFn({ method: "POST" })
         details: `Deleted coupon ${codeClean}.`,
       });
     } else if (data.action === "trial_config") {
-      memState.trialConfig = {
+      const nextTrialConfig: TrialConfigState = {
         free: data.freeDays,
         pro: data.proDays,
         business: data.businessDays,
@@ -1496,8 +1740,9 @@ export const adminAction = createServerFn({ method: "POST" })
         businessTrialDays: data.businessDays,
       };
       await persistPlatformSettingsPatch({
-        trial_config: memState.trialConfig as unknown as Json,
+        trial_config: nextTrialConfig as unknown as Json,
       });
+      memState.trialConfig = nextTrialConfig;
       await appendAuditLog({
         action: "trial_config_update",
         actor: adminEmail,
@@ -1517,10 +1762,11 @@ export const adminAction = createServerFn({ method: "POST" })
         limitPages: data.limitPages,
         createdAt: new Date().toISOString(),
       };
-      memState.draftPlans.unshift(newPlan);
+      const nextDraftPlans = [newPlan, ...memState.draftPlans];
       await persistPlatformSettingsPatch({
-        draft_plans: memState.draftPlans as unknown as Json,
+        draft_plans: nextDraftPlans as unknown as Json,
       });
+      memState.draftPlans = nextDraftPlans;
       await appendAuditLog({
         action: "draft_plan_create",
         actor: adminEmail,
@@ -1531,20 +1777,23 @@ export const adminAction = createServerFn({ method: "POST" })
       const p = memState.draftPlans.find(
         (dp) => dp.slug === data.planSlug || dp.name === data.planSlug,
       );
-      if (p) {
-        const nextStatus = p.status === "inactive" ? "draft" : "inactive";
-        p.status = nextStatus;
-        p.active = nextStatus !== "inactive";
-        await persistPlatformSettingsPatch({
-          draft_plans: memState.draftPlans as unknown as Json,
-        });
-        await appendAuditLog({
-          action: "plan_deactivate",
-          actor: adminEmail,
-          target: data.planSlug,
-          details: `Updated plan ${p.name} status to ${nextStatus}.`,
-        });
+      if (!p) {
+        throw new Error(`Plan '${data.planSlug}' not found.`);
       }
+      const nextStatus: DraftPlanItem["status"] = p.status === "inactive" ? "draft" : "inactive";
+      const nextDraftPlans = memState.draftPlans.map((dp) =>
+        dp === p ? { ...dp, status: nextStatus, active: nextStatus !== "inactive" } : dp,
+      );
+      await persistPlatformSettingsPatch({
+        draft_plans: nextDraftPlans as unknown as Json,
+      });
+      memState.draftPlans = nextDraftPlans;
+      await appendAuditLog({
+        action: "plan_deactivate",
+        actor: adminEmail,
+        target: data.planSlug,
+        details: `Updated plan ${p.name} status to ${nextStatus}.`,
+      });
     } else if (data.action === "announcement_create") {
       const newAnc: AnnouncementItem = {
         id: makeId("anc"),
@@ -1557,19 +1806,28 @@ export const adminAction = createServerFn({ method: "POST" })
         publishedAt: data.publishNow ? new Date().toISOString() : undefined,
         createdAt: new Date().toISOString(),
       };
-      memState.announcements.unshift(newAnc);
+      const nextAnnouncements = [newAnc, ...memState.announcements];
       const patch: PlatformSettingsUpdate = {
-        announcements: memState.announcements as unknown as Json,
+        announcements: nextAnnouncements as unknown as Json,
       };
-      if (data.publishNow) {
-        memState.platformSettings.announcementBanner = {
-          active: true,
-          message: data.message,
-          type: data.severity === "critical" ? "warning" : "info",
-        };
-        patch.announcement_banner = memState.platformSettings.announcementBanner as unknown as Json;
+      const nextBanner = data.publishNow
+        ? {
+            active: true,
+            message: data.message,
+            type: data.severity === "critical" ? ("warning" as const) : ("info" as const),
+          }
+        : null;
+      if (nextBanner) {
+        patch.announcement_banner = nextBanner as unknown as Json;
       }
       await persistPlatformSettingsPatch(patch);
+      memState.announcements = nextAnnouncements;
+      if (nextBanner) {
+        memState.platformSettings = {
+          ...memState.platformSettings,
+          announcementBanner: nextBanner,
+        };
+      }
       await appendAuditLog({
         action: "announcement_create",
         actor: adminEmail,
@@ -1577,10 +1835,14 @@ export const adminAction = createServerFn({ method: "POST" })
         details: `${data.publishNow ? "Published" : "Scheduled"} announcement: "${data.title}" (Audience: ${data.audience}, Severity: ${data.severity}).`,
       });
     } else if (data.action === "announcement_delete") {
-      memState.announcements = memState.announcements.filter((a) => a.id !== data.id);
+      if (!memState.announcements.some((a) => a.id === data.id)) {
+        throw new Error("Announcement not found.");
+      }
+      const nextAnnouncements = memState.announcements.filter((a) => a.id !== data.id);
       await persistPlatformSettingsPatch({
-        announcements: memState.announcements as unknown as Json,
+        announcements: nextAnnouncements as unknown as Json,
       });
+      memState.announcements = nextAnnouncements;
       await appendAuditLog({
         action: "announcement_delete",
         actor: adminEmail,
@@ -1595,35 +1857,57 @@ export const adminAction = createServerFn({ method: "POST" })
         createdAt: new Date().toISOString(),
       };
       let targetUserId = "";
-      try {
-        const { data: existingRow, error: fetchErr } = await supabaseAdmin
+      let persisted = false;
+      const { data: existingRow, error: fetchErr } = await supabaseAdmin
+        .from("support_messages")
+        .select("*")
+        .eq("id", data.messageId)
+        .maybeSingle();
+      if (fetchErr) {
+        assertMemStateFallbackAllowed("Support reply");
+      }
+      if (!fetchErr && existingRow) {
+        targetUserId = existingRow.user_id || "";
+        const prevReplies = Array.isArray(existingRow.replies)
+          ? (existingRow.replies as unknown as SupportMessageItem["replies"])
+          : [];
+        const nextReplies = [...prevReplies, replyEntry];
+        // CAS on updated_at: appending to the replies JSONB must not
+        // silently overwrite a concurrent reply/status change.
+        const { data: updatedRows, error: updateErr } = await supabaseAdmin
           .from("support_messages")
-          .select("*")
+          .update({
+            replies: nextReplies as unknown as Json,
+            status: "answered",
+            updated_at: new Date().toISOString(),
+          })
           .eq("id", data.messageId)
-          .maybeSingle();
-        if (!fetchErr && existingRow) {
-          targetUserId = existingRow.user_id || "";
-          const prevReplies = Array.isArray(existingRow.replies)
-            ? (existingRow.replies as unknown as SupportMessageItem["replies"])
-            : [];
-          const nextReplies = [...prevReplies, replyEntry];
-          await supabaseAdmin
-            .from("support_messages")
-            .update({
-              replies: nextReplies as unknown as Json,
-              status: "answered",
-              updated_at: new Date().toISOString(),
-            })
-            .eq("id", data.messageId);
+          .eq("updated_at", existingRow.updated_at)
+          .select("id");
+        if (updateErr || !updatedRows?.length) {
+          assertMemStateFallbackAllowed("Support reply");
+        } else {
+          persisted = true;
         }
-      } catch {
-        // fallback below
       }
       const memMsg = memState.supportMessages.find((m) => m.id === data.messageId);
-      if (memMsg) {
+      if (persisted) {
+        // Keep the dev cache in sync only after the DB write succeeded.
+        if (memMsg && !memMsg.replies.some((r) => r.id === replyEntry.id)) {
+          memMsg.replies.push(replyEntry);
+          memMsg.status = "answered";
+        }
+      } else if (memMsg && allowMemStateFallback()) {
+        // Explicit dev fallback, and memState actually holds the ticket.
         memMsg.replies.push(replyEntry);
         memMsg.status = "answered";
         targetUserId = targetUserId || memMsg.userId;
+      } else if (existingRow) {
+        // DB ticket exists but the reply was saved nowhere: never report
+        // success, even in dev fallback.
+        throw new Error("Support reply could not be saved. Please try again.");
+      } else {
+        throw new Error("Support ticket not found.");
       }
       await appendAuditLog({
         action: "support_reply",
@@ -1632,17 +1916,23 @@ export const adminAction = createServerFn({ method: "POST" })
         details: `Sent official reply on support ticket #${data.messageId}.`,
       });
     } else if (data.action === "support_status") {
-      try {
-        await supabaseAdmin
-          .from("support_messages")
-          .update({ status: data.status, updated_at: new Date().toISOString() })
-          .eq("id", data.messageId);
-      } catch {
-        // fallback below
+      const { data: updatedRows, error: updateErr } = await supabaseAdmin
+        .from("support_messages")
+        .update({ status: data.status, updated_at: new Date().toISOString() })
+        .eq("id", data.messageId)
+        .select("id");
+      if (updateErr || !updatedRows?.length) {
+        assertMemStateFallbackAllowed("Support status");
       }
       const memMsg = memState.supportMessages.find((m) => m.id === data.messageId);
-      if (memMsg) {
+      if (updatedRows?.length) {
+        if (memMsg) memMsg.status = data.status;
+      } else if (memMsg && allowMemStateFallback()) {
         memMsg.status = data.status;
+      } else if (updateErr) {
+        throw new Error("Support status could not be saved. Please try again.");
+      } else {
+        throw new Error("Support ticket not found.");
       }
       await appendAuditLog({
         action: "support_status_update",
@@ -1652,38 +1942,72 @@ export const adminAction = createServerFn({ method: "POST" })
       });
     } else if (data.action === "profile_report_action") {
       let rep: ProfileReportItem | undefined;
-      try {
-        const { data: dbRep } = await supabaseAdmin
-          .from("profile_reports")
-          .select("*")
-          .eq("id", data.reportId)
-          .maybeSingle();
-        if (dbRep) rep = mapReportRow(dbRep);
-      } catch {
-        // fallback below
+      const { data: dbRep, error: fetchErr } = await supabaseAdmin
+        .from("profile_reports")
+        .select("*")
+        .eq("id", data.reportId)
+        .maybeSingle();
+      if (fetchErr) {
+        assertMemStateFallbackAllowed("Profile report action");
       }
+      if (dbRep) rep = mapReportRow(dbRep);
       const memRep = memState.profileReports.find((r) => r.id === data.reportId);
-      if (!rep) rep = memRep;
+      if (!rep && memRep && allowMemStateFallback()) rep = memRep;
+      if (!rep) throw new Error("Profile report not found.");
 
       if (rep) {
         const nextStatus: ProfileReportItem["status"] =
           data.resolution === "dismiss" ? "dismissed" : "resolved";
+        const priorStatus = rep.status;
+        let reportPersisted = false;
 
-        if (data.resolution === "takedown") {
-          await supabaseAdmin.from("profiles").update({ active: false }).eq("id", rep.profileId);
-        } else if (data.resolution === "reinstate") {
-          await supabaseAdmin.from("profiles").update({ active: true }).eq("id", rep.profileId);
-        }
-
-        try {
-          await supabaseAdmin
+        if (dbRep) {
+          const { data: updatedRows, error: updateErr } = await supabaseAdmin
             .from("profile_reports")
             .update({ status: nextStatus, updated_at: new Date().toISOString() })
-            .eq("id", data.reportId);
-        } catch {
-          // fallback below
+            .eq("id", data.reportId)
+            .eq("status", dbRep.status)
+            .select("id");
+          if (updateErr || !updatedRows?.length) {
+            assertMemStateFallbackAllowed("Profile report action");
+          } else {
+            reportPersisted = true;
+          }
         }
-        if (memRep) memRep.status = nextStatus;
+        if (!reportPersisted && !(memRep && allowMemStateFallback())) {
+          throw new Error("Profile report action could not be saved. Please try again.");
+        }
+
+        if (data.resolution === "takedown" || data.resolution === "reinstate") {
+          const { data: profileRows, error: profileErr } = await supabaseAdmin
+            .from("profiles")
+            .update({ active: data.resolution === "reinstate" })
+            .eq("id", rep.profileId)
+            .select("id");
+          if (profileErr || !profileRows?.length) {
+            if (reportPersisted && !allowMemStateFallback()) {
+              // Compensate: put the report back so the pair does not
+              // silently diverge (resolved report, unchanged profile).
+              const { data: revertRows, error: revertErr } = await supabaseAdmin
+                .from("profile_reports")
+                .update({ status: priorStatus, updated_at: new Date().toISOString() })
+                .eq("id", data.reportId)
+                .select("id");
+              if (revertErr || !revertRows?.length) {
+                throw new Error(
+                  "Profile report action was partially applied and could not be rolled back. Please check the report and profile.",
+                );
+              }
+            }
+            assertMemStateFallbackAllowed("Profile report action");
+            if (!(memRep && allowMemStateFallback())) {
+              throw new Error("Profile report action could not be saved. Please try again.");
+            }
+          }
+        }
+        if (memRep && (reportPersisted || allowMemStateFallback())) {
+          memRep.status = nextStatus;
+        }
 
         await appendAuditLog({
           action:
@@ -1704,13 +2028,17 @@ export const adminAction = createServerFn({ method: "POST" })
       }
     } else if (data.action === "session_revoke") {
       const s = memState.adminSessions.find((sess) => sess.id === data.sessionId);
-      if (s?.isCurrent) {
+      if (!s) {
+        throw new Error("Admin session not found.");
+      }
+      if (s.isCurrent) {
         throw new Error("Cannot revoke your current active administrator session.");
       }
-      memState.adminSessions = memState.adminSessions.filter((sess) => sess.id !== data.sessionId);
+      const nextSessions = memState.adminSessions.filter((sess) => sess.id !== data.sessionId);
       await persistPlatformSettingsPatch({
-        admin_sessions: memState.adminSessions as unknown as Json,
+        admin_sessions: nextSessions as unknown as Json,
       });
+      memState.adminSessions = nextSessions;
       await appendAuditLog({
         action: "admin_session_revoked",
         actor: adminEmail,
@@ -1721,16 +2049,20 @@ export const adminAction = createServerFn({ method: "POST" })
       if (data.confirmation !== "RESET") {
         throw new Error("Confirmation mismatch. Type RESET exactly to confirm.");
       }
+      // DB first, and check the returned error (Supabase does not throw):
+      // never audit "wiped" for a delete that did not happen.
+      const { error: deleteErr } = await supabaseAdmin
+        .from("block_events")
+        .delete()
+        .neq("id", "00000000-0000-0000-0000-000000000000");
+      if (deleteErr) {
+        assertMemStateFallbackAllowed("Analytics reset");
+        if (!isMissingTableError(deleteErr)) {
+          throw new Error("Analytics reset could not be completed. Please try again.");
+        }
+      }
       const { resetServerEvents } = await import("./public.functions");
       resetServerEvents();
-      try {
-        await supabaseAdmin
-          .from("block_events")
-          .delete()
-          .neq("id", "00000000-0000-0000-0000-000000000000");
-      } catch {
-        // safe fallback
-      }
       await appendAuditLog({
         action: "analytics_reset",
         actor: adminEmail,
@@ -1739,38 +2071,55 @@ export const adminAction = createServerFn({ method: "POST" })
           "Wiped creator event telemetry. All user accounts, profiles, and plans preserved intact.",
       });
     } else if (data.action === "subscription") {
-      const { data: targetSub } = await supabaseAdmin
+      const { data: targetSub, error: targetError } = await supabaseAdmin
         .from("subscriptions")
         .select("user_id, plan")
         .eq("id", data.subscriptionId)
         .maybeSingle();
+      if (targetError) {
+        throw new Error("Could not update subscription status. Please try again.");
+      }
+      if (!targetSub) throw new Error("Subscription not found.");
 
-      const { error } = await supabaseAdmin
+      const { data: subRows, error } = await supabaseAdmin
         .from("subscriptions")
         .update({ status: data.status, updated_at: new Date().toISOString() })
-        .eq("id", data.subscriptionId);
-      if (error) throw new Error("Could not update subscription status. Please try again.");
+        .eq("id", data.subscriptionId)
+        .select("id");
+      if (error || !subRows?.length) {
+        throw new Error("Could not update subscription status. Please try again.");
+      }
 
-      if (targetSub?.user_id) {
-        if (data.status === "active") {
-          await supabaseAdmin
-            .from("profiles")
-            .update({ plan: targetSub.plan, updated_at: new Date().toISOString() })
-            .eq("user_id", targetSub.user_id);
-        } else if (data.status === "cancelled" || data.status === "expired") {
-          const { data: remaining } = await supabaseAdmin
-            .from("subscriptions")
-            .select("plan")
-            .eq("user_id", targetSub.user_id)
-            .eq("status", "active")
-            .order("created_at", { ascending: false })
-            .limit(1);
-          const nextPlan = remaining?.[0]?.plan || "free";
-          await supabaseAdmin
-            .from("profiles")
-            .update({ plan: nextPlan, updated_at: new Date().toISOString() })
-            .eq("user_id", targetSub.user_id);
+      // Profile-plan sync failures must surface, not silently diverge
+      // profiles.plan from the subscription behind a success + audit log.
+      const syncProfilePlan = async (plan: string) => {
+        const { data: profileRows, error: profileError } = await supabaseAdmin
+          .from("profiles")
+          .update({ plan, updated_at: new Date().toISOString() })
+          .eq("user_id", targetSub.user_id)
+          .select("id");
+        if (profileError || !profileRows?.length) {
+          throw new Error(
+            "Subscription updated, but the profile plan could not be synced. Please retry.",
+          );
         }
+      };
+      if (data.status === "active") {
+        await syncProfilePlan(targetSub.plan);
+      } else if (data.status === "cancelled" || data.status === "expired") {
+        const { data: remaining, error: remainingError } = await supabaseAdmin
+          .from("subscriptions")
+          .select("plan")
+          .eq("user_id", targetSub.user_id)
+          .eq("status", "active")
+          .order("created_at", { ascending: false })
+          .limit(1);
+        if (remainingError || !remaining) {
+          throw new Error(
+            "Subscription updated, but the profile plan could not be synced. Please retry.",
+          );
+        }
+        await syncProfilePlan(remaining[0]?.plan || "free");
       }
 
       await appendAuditLog({
@@ -1780,11 +2129,14 @@ export const adminAction = createServerFn({ method: "POST" })
         details: `Set subscription status to ${data.status}. ${data.reason ? `Reason: ${data.reason}` : ""}`,
       });
     } else if (data.action === "profile") {
-      const { error } = await supabaseAdmin
+      const { data: profileRows, error } = await supabaseAdmin
         .from("profiles")
         .update({ active: data.active })
-        .eq("id", data.profileId);
-      if (error) throw new Error("Could not change profile status. Please try again.");
+        .eq("id", data.profileId)
+        .select("id");
+      if (error || !profileRows?.length) {
+        throw new Error("Could not change profile status. Please try again.");
+      }
 
       await appendAuditLog({
         action: "profile_visibility",
@@ -1793,11 +2145,14 @@ export const adminAction = createServerFn({ method: "POST" })
         details: `Profile public status set to ${data.active ? "Active" : "Deactivated"}. ${data.reason ? `Reason: ${data.reason}` : ""}`,
       });
     } else if (data.action === "suspend") {
-      const { data: target } = await supabaseAdmin
+      const { data: target, error: targetError } = await supabaseAdmin
         .from("user_roles")
         .select("role")
         .eq("user_id", data.userId)
         .maybeSingle();
+      // An unreadable role row must not bypass the owner check or demote
+      // the target to "user" via the upsert below.
+      if (targetError) throw new Error("Could not change account status. Please try again.");
       if (target?.role === "admin") {
         throw new Error("The owner account cannot be suspended.");
       }
@@ -1805,16 +2160,25 @@ export const adminAction = createServerFn({ method: "POST" })
         ban_duration: data.suspended ? "876000h" : "none",
       });
       if (banError) throw new Error("Could not change account status. Please try again.");
-      const { error } = await supabaseAdmin
+      const { data: roleRows, error } = await supabaseAdmin
         .from("user_roles")
         .upsert(
           { user_id: data.userId, role: target?.role ?? "user", suspended: data.suspended },
           { onConflict: "user_id" },
+        )
+        .select("id");
+      if (error || !roleRows?.length) {
+        const { error: rollbackError } = await supabaseAdmin.auth.admin.updateUserById(
+          data.userId,
+          {
+            ban_duration: data.suspended ? "none" : "876000h",
+          },
         );
-      if (error) {
-        await supabaseAdmin.auth.admin.updateUserById(data.userId, {
-          ban_duration: data.suspended ? "none" : "876000h",
-        });
+        if (rollbackError) {
+          throw new Error(
+            "Account status was partially changed and could not be rolled back. Please check the account.",
+          );
+        }
         throw new Error("Could not change account status. Please try again.");
       }
 
@@ -1832,17 +2196,21 @@ export const adminAction = createServerFn({ method: "POST" })
           : (current?.priceMonthly ??
             (data.plan === "business" ? 299 : data.plan === "pro" ? 149 : 0));
 
-      memState.planConfig[data.plan] = {
-        name: data.plan,
-        priceMonthly: newPrice,
-        perks: data.perks,
-        limitPages: data.limitPages,
-        note: data.note,
-        updatedAt: new Date().toISOString(),
+      const nextPlanConfig = {
+        ...memState.planConfig,
+        [data.plan]: {
+          name: data.plan,
+          priceMonthly: newPrice,
+          perks: data.perks,
+          limitPages: data.limitPages,
+          note: data.note,
+          updatedAt: new Date().toISOString(),
+        },
       };
       await persistPlatformSettingsPatch({
-        plan_config: memState.planConfig as unknown as Json,
+        plan_config: nextPlanConfig as unknown as Json,
       });
+      memState.planConfig = nextPlanConfig;
 
       await appendAuditLog({
         action: "plan_features_update",
@@ -1851,92 +2219,42 @@ export const adminAction = createServerFn({ method: "POST" })
         details: `Updated ${data.plan} tier: ₹${newPrice}/mo, ${data.perks.length} features, max ${data.limitPages} pages.`,
       });
     } else if (data.action === "platform_settings") {
-      if (data.maintenanceMode !== undefined) {
-        memState.platformSettings.maintenanceMode = data.maintenanceMode;
-      }
-      if (data.signupsAllowed !== undefined) {
-        memState.platformSettings.signupsAllowed = data.signupsAllowed;
-      }
-      if (data.announcementBanner) {
-        memState.platformSettings.announcementBanner = data.announcementBanner;
-      }
+      const nextSettings: PlatformSettings = {
+        maintenanceMode:
+          data.maintenanceMode !== undefined
+            ? data.maintenanceMode
+            : memState.platformSettings.maintenanceMode,
+        signupsAllowed:
+          data.signupsAllowed !== undefined
+            ? data.signupsAllowed
+            : memState.platformSettings.signupsAllowed,
+        announcementBanner: data.announcementBanner
+          ? { ...data.announcementBanner }
+          : { ...memState.platformSettings.announcementBanner },
+      };
 
       await persistPlatformSettingsPatch({
-        maintenance_mode: memState.platformSettings.maintenanceMode,
-        signups_allowed: memState.platformSettings.signupsAllowed,
-        announcement_banner: memState.platformSettings.announcementBanner as unknown as Json,
+        maintenance_mode: nextSettings.maintenanceMode,
+        signups_allowed: nextSettings.signupsAllowed,
+        announcement_banner: nextSettings.announcementBanner as unknown as Json,
       });
+      memState.platformSettings = nextSettings;
 
       await appendAuditLog({
         action: "platform_settings_update",
         actor: adminEmail,
         target: "platform",
-        details: `Settings updated: Maintenance=${memState.platformSettings.maintenanceMode}, Signups=${memState.platformSettings.signupsAllowed}, Banner=${memState.platformSettings.announcementBanner.active ? "Active" : "Off"}`,
+        details: `Settings updated: Maintenance=${nextSettings.maintenanceMode}, Signups=${nextSettings.signupsAllowed}, Banner=${nextSettings.announcementBanner.active ? "Active" : "Off"}`,
       });
     }
     return { ok: true };
   });
 
-export const submitProfileReportFn = createServerFn({ method: "POST" })
-  .validator(
-    (d: {
-      profileId: string;
-      username: string;
-      reason: string;
-      reporterEmail: string;
-      details?: string;
-    }) => ({
-      profileId: String(d.profileId),
-      username: String(d.username).trim(),
-      reason: String(d.reason).trim(),
-      reporterEmail: String(d.reporterEmail).trim().toLowerCase(),
-      details: d.details ? String(d.details).trim() : undefined,
-    }),
-  )
-  .handler(async ({ data }) => {
-    const report: ProfileReportItem = {
-      id: makeId("rep"),
-      profileId: data.profileId,
-      username: data.username,
-      reason: data.reason,
-      reporterEmail: data.reporterEmail,
-      details: data.details,
-      status: "pending",
-      createdAt: new Date().toISOString(),
-    };
-    memState.profileReports.unshift(report);
-    if (memState.profileReports.length > MAX_MEMORY_ITEMS) {
-      memState.profileReports.length = MAX_MEMORY_ITEMS;
-    }
-
-    const { hasSupabaseAdminConfig, supabaseAdmin } =
-      await import("@/integrations/supabase/client.server");
-    if (hasSupabaseAdminConfig()) {
-      try {
-        await supabaseAdmin.from("profile_reports").insert({
-          id: report.id,
-          profile_id: report.profileId,
-          username: report.username,
-          reason: report.reason,
-          reporter_email: report.reporterEmail,
-          details: report.details ?? null,
-          status: "pending",
-          created_at: report.createdAt,
-          updated_at: report.createdAt,
-        });
-      } catch {
-        // PGRST205 fallback handled by memState
-      }
-    }
-
-    await appendAuditLog({
-      action: "profile_reported",
-      actor: data.reporterEmail || "public_visitor",
-      target: `@${data.username}`,
-      details: `Profile reported for: ${data.reason}.`,
-    });
-    return { ok: true };
-  });
+// Profile reports are submitted only through the rate-limited
+// submitProfileReportFn in public.functions.ts. Do not re-add an
+// unauthenticated, unbounded duplicate here; this re-export is the
+// same function, not a second implementation or endpoint.
+export { submitProfileReportFn } from "./public.functions";
 
 export const createSupportTicketFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -1963,16 +2281,14 @@ export const createSupportTicketFn = createServerFn({ method: "POST" })
       replies: [],
       createdAt: nowIso,
     };
-    memState.supportMessages.unshift(ticket);
-    if (memState.supportMessages.length > MAX_MEMORY_ITEMS) {
-      memState.supportMessages.length = MAX_MEMORY_ITEMS;
-    }
-
     const { hasSupabaseAdminConfig, supabaseAdmin } =
       await import("@/integrations/supabase/client.server");
-    if (hasSupabaseAdminConfig()) {
-      try {
-        await supabaseAdmin.from("support_messages").insert({
+    if (!hasSupabaseAdminConfig()) {
+      assertMemStateFallbackAllowed("Support ticket");
+    } else {
+      const { data: insertedRows, error: insertErr } = await supabaseAdmin
+        .from("support_messages")
+        .insert({
           id: ticket.id,
           user_id: context.userId,
           user_email: userEmail,
@@ -1983,10 +2299,16 @@ export const createSupportTicketFn = createServerFn({ method: "POST" })
           replies: [],
           created_at: nowIso,
           updated_at: nowIso,
-        });
-      } catch {
-        // PGRST205 fallback handled by memState
+        })
+        .select("id");
+      if (insertErr || !insertedRows?.length) {
+        assertMemStateFallbackAllowed("Support ticket");
       }
+    }
+    // Reached only after a persisted insert or the explicit dev fallback.
+    memState.supportMessages.unshift(ticket);
+    if (memState.supportMessages.length > MAX_MEMORY_ITEMS) {
+      memState.supportMessages.length = MAX_MEMORY_ITEMS;
     }
 
     await appendAuditLog({
@@ -2003,22 +2325,23 @@ export const getMySupportTicketsFn = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { hasSupabaseAdminConfig, supabaseAdmin } =
       await import("@/integrations/supabase/client.server");
-    if (hasSupabaseAdminConfig()) {
-      try {
-        const { data, error } = await supabaseAdmin
-          .from("support_messages")
-          .select("*")
-          .eq("user_id", context.userId)
-          .order("created_at", { ascending: false })
-          .limit(100);
-        if (!error && data) {
-          return data.map(mapSupportRow);
-        }
-      } catch {
-        // fallback below
+    if (!hasSupabaseAdminConfig()) {
+      assertMemStateFallbackAllowed("Support tickets");
+    } else {
+      const { data, error } = await supabaseAdmin
+        .from("support_messages")
+        .select("*")
+        .eq("user_id", context.userId)
+        .order("created_at", { ascending: false })
+        .limit(100);
+      if (!error && data) {
+        return data.map(mapSupportRow);
       }
+      assertMemStateFallbackAllowed("Support tickets");
     }
-    return memState.supportMessages.filter((m) => m.userId === context.userId);
+    return memState.supportMessages
+      .filter((m) => m.userId === context.userId)
+      .map((m) => ({ ...m, replies: [...m.replies] }));
   });
 
 // ============================================================================
@@ -2040,26 +2363,39 @@ export const getModeratorData = createServerFn({ method: "GET" })
     if (access.suspended || (!access.admin && !access.moderator)) {
       throw new Error("Forbidden: Moderator access required.");
     }
+    requireAal2(context);
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
+    // Bounded result sets: moderators get the most recent slice, never the
+    // whole tables. Full exports belong to the admin functions.
+    const MODERATOR_ROW_LIMIT = 200;
     const [profilesRes, productsRes, reports, settingsRow, allAuditLogs] = await Promise.all([
       supabaseAdmin
         .from("profiles")
         .select(
           "id, user_id, username, display_name, bio, theme, plan, active, created_at, updated_at",
         )
-        .order("created_at", { ascending: false }),
+        .order("created_at", { ascending: false })
+        .limit(MODERATOR_ROW_LIMIT),
       supabaseAdmin
         .from("products")
         .select(
           "id, profile_id, title, slug, price_inr, status, summary, created_at, profile:profiles(username)",
         )
-        .order("created_at", { ascending: false }),
+        .order("created_at", { ascending: false })
+        .limit(MODERATOR_ROW_LIMIT),
       readProfileReports(),
       readPlatformSettingsRow(),
-      readAuditLogs(100),
+      readAuditLogs(50),
     ]);
+
+    if (
+      !allowMemStateFallback() &&
+      (profilesRes.error || productsRes.error || !profilesRes.data || !productsRes.data)
+    ) {
+      throw new Error("Could not load moderator data. Please try again.");
+    }
 
     const spamHandleRegex = /(\d{4,}|crypto|free|cash|bot|casino)/i;
     const profiles = profilesRes.data ?? [];
@@ -2088,16 +2424,24 @@ export const getModeratorData = createServerFn({ method: "GET" })
         l.action.includes("profile_"),
     );
 
-    const activeUserNotes =
+    const allUserNotes =
       settingsRow?.user_notes &&
       typeof settingsRow.user_notes === "object" &&
       !Array.isArray(settingsRow.user_notes)
         ? (settingsRow.user_notes as unknown as Record<string, AdminUserNote>)
-        : memState.userNotes;
+        : settingsRow
+          ? {}
+          : memState.userNotes;
+    // Notes only for users in the returned profile slice, not every note
+    // ever written.
+    const returnedUserIds = new Set(profiles.map((p) => p.user_id));
+    const activeUserNotes = Object.fromEntries(
+      Object.entries(allUserNotes).filter(([userId]) => returnedUserIds.has(userId)),
+    );
 
     return {
       isAdmin: access.admin,
-      reports,
+      reports: reports.slice(0, MODERATOR_ROW_LIMIT),
       profiles,
       products: (productsRes.data ?? []).map((p) => ({
         ...p,
@@ -2154,6 +2498,7 @@ export const moderatorAction = createServerFn({ method: "POST" })
     if (access.suspended || (!access.admin && !access.moderator)) {
       throw new Error("Forbidden: Moderator access required.");
     }
+    requireAal2(context);
 
     if (!MODERATOR_ALLOWED_ACTIONS.has(data.action)) {
       throw new Error("Forbidden: Action not permitted for moderator role.");
@@ -2165,45 +2510,84 @@ export const moderatorAction = createServerFn({ method: "POST" })
         ? context.claims.email
         : "staff-moderator@qrslice.com";
 
+    // A moderator (non-admin) must never act on an admin's account, profile
+    // or products. Every lookup fails closed: a missing row or a query
+    // error blocks the action instead of silently allowing it.
+    const assertModeratorTargetUserNotAdmin = async (targetUserId: string) => {
+      if (access.admin) return;
+      const { data: targetRole, error } = await supabaseAdmin
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", targetUserId)
+        .maybeSingle();
+      if (error) {
+        throw new Error("Forbidden: Unable to verify the target account.");
+      }
+      if (targetRole?.role === "admin") {
+        throw new Error("Forbidden: Moderators cannot act on admin accounts.");
+      }
+    };
+
     const assertModeratorTargetNotAdmin = async (profileId: string) => {
       if (access.admin) return;
-      const { data: targetProfile } = await supabaseAdmin
+      const { data: targetProfile, error } = await supabaseAdmin
         .from("profiles")
         .select("user_id")
         .eq("id", profileId)
         .maybeSingle();
-      if (targetProfile?.user_id) {
-        const { data: targetRole } = await supabaseAdmin
-          .from("user_roles")
-          .select("role")
-          .eq("user_id", targetProfile.user_id)
-          .maybeSingle();
-        if (targetRole?.role === "admin") {
-          throw new Error("Forbidden: Moderators cannot take down admin profiles.");
-        }
+      if (error || !targetProfile?.user_id) {
+        throw new Error("Forbidden: Unable to verify the target profile.");
       }
+      await assertModeratorTargetUserNotAdmin(targetProfile.user_id);
+    };
+
+    const assertModeratorProductTargetNotAdmin = async (productId: string) => {
+      if (access.admin) return;
+      const { data: product, error } = await supabaseAdmin
+        .from("products")
+        .select("profile_id")
+        .eq("id", productId)
+        .maybeSingle();
+      if (error || !product?.profile_id) {
+        throw new Error("Forbidden: Unable to verify the target product.");
+      }
+      await assertModeratorTargetNotAdmin(product.profile_id);
     };
 
     if (data.action === "report_action") {
       let repTarget = data.reportId;
-      try {
-        const { data: dbRep } = await supabaseAdmin
-          .from("profile_reports")
-          .select("username")
-          .eq("id", data.reportId)
-          .maybeSingle();
-        if (dbRep?.username) repTarget = `@${dbRep.username}`;
-        await supabaseAdmin
+      const { data: dbRep, error: fetchErr } = await supabaseAdmin
+        .from("profile_reports")
+        .select("username, status")
+        .eq("id", data.reportId)
+        .maybeSingle();
+      if (fetchErr) {
+        assertMemStateFallbackAllowed("Profile report action");
+      }
+      if (dbRep?.username) repTarget = `@${dbRep.username}`;
+      let updatedRows: Array<{ id: string }> | null = null;
+      if (dbRep) {
+        const result = await supabaseAdmin
           .from("profile_reports")
           .update({ status: data.resolution, updated_at: new Date().toISOString() })
-          .eq("id", data.reportId);
-      } catch {
-        // fallback below
+          .eq("id", data.reportId)
+          .eq("status", dbRep.status)
+          .select("id");
+        updatedRows = result.data;
+        if (result.error || !updatedRows?.length) {
+          assertMemStateFallbackAllowed("Profile report action");
+        }
       }
       const rep = memState.profileReports.find((r) => r.id === data.reportId);
-      if (rep) {
+      if (updatedRows?.length) {
+        if (rep) rep.status = data.resolution;
+      } else if (rep && allowMemStateFallback()) {
         rep.status = data.resolution;
         repTarget = `@${rep.username}`;
+      } else if (dbRep) {
+        throw new Error("Profile report action could not be saved. Please try again.");
+      } else {
+        throw new Error("Profile report not found.");
       }
       await appendAuditLog({
         action: `report_${data.resolution}`,
@@ -2213,11 +2597,12 @@ export const moderatorAction = createServerFn({ method: "POST" })
       });
     } else if (data.action === "toggle_profile_active") {
       await assertModeratorTargetNotAdmin(data.profileId);
-      const { error } = await supabaseAdmin
+      const { data: profileRows, error } = await supabaseAdmin
         .from("profiles")
         .update({ active: data.active })
-        .eq("id", data.profileId);
-      if (error) throw new Error("Could not update profile status.");
+        .eq("id", data.profileId)
+        .select("id");
+      if (error || !profileRows?.length) throw new Error("Could not update profile status.");
 
       await appendAuditLog({
         action: data.active ? "profile_reactivated" : "profile_deactivated",
@@ -2226,11 +2611,13 @@ export const moderatorAction = createServerFn({ method: "POST" })
         details: `Profile visibility set to ${data.active ? "Active" : "Inactive"}. ${data.reason ? `Reason: ${data.reason}` : ""}`,
       });
     } else if (data.action === "toggle_product_status") {
-      const { error } = await supabaseAdmin
+      await assertModeratorProductTargetNotAdmin(data.productId);
+      const { data: productRows, error } = await supabaseAdmin
         .from("products")
         .update({ status: data.status })
-        .eq("id", data.productId);
-      if (error) throw new Error("Could not update product status.");
+        .eq("id", data.productId)
+        .select("id");
+      if (error || !productRows?.length) throw new Error("Could not update product status.");
 
       await appendAuditLog({
         action: `product_${data.status}`,
@@ -2239,15 +2626,20 @@ export const moderatorAction = createServerFn({ method: "POST" })
         details: `Product status changed to ${data.status}. ${data.reason ? `Reason: ${data.reason}` : ""}`,
       });
     } else if (data.action === "moderator_note") {
+      await assertModeratorTargetUserNotAdmin(data.userId);
       await readPlatformSettingsRow();
-      memState.userNotes[data.userId] = {
-        note: data.note,
-        flag: data.flag || "standard",
-        updatedAt: new Date().toISOString(),
+      const nextUserNotes = {
+        ...memState.userNotes,
+        [data.userId]: {
+          note: data.note,
+          flag: data.flag || "standard",
+          updatedAt: new Date().toISOString(),
+        },
       };
       await persistPlatformSettingsPatch({
-        user_notes: memState.userNotes as unknown as Json,
+        user_notes: nextUserNotes as unknown as Json,
       });
+      memState.userNotes = nextUserNotes;
       await appendAuditLog({
         action: "moderator_note_update",
         actor: modEmail,
@@ -2256,23 +2648,77 @@ export const moderatorAction = createServerFn({ method: "POST" })
       });
     } else if (data.action === "takedown_and_resolve") {
       await assertModeratorTargetNotAdmin(data.profileId);
-      const { error } = await supabaseAdmin
+      const rep = memState.profileReports.find((r) => r.id === data.reportId);
+      const { data: dbRep, error: fetchErr } = await supabaseAdmin
+        .from("profile_reports")
+        .select("status, profile_id")
+        .eq("id", data.reportId)
+        .maybeSingle();
+      if (fetchErr) {
+        assertMemStateFallbackAllowed("Profile report action");
+      }
+      if (!dbRep && !(rep && allowMemStateFallback())) {
+        throw new Error("Profile report not found.");
+      }
+      if (dbRep && dbRep.profile_id !== data.profileId) {
+        throw new Error("Profile report does not match the profile.");
+      }
+      const { data: priorProfile, error: priorProfileError } = await supabaseAdmin
+        .from("profiles")
+        .select("active")
+        .eq("id", data.profileId)
+        .maybeSingle();
+      if (priorProfileError || !priorProfile) {
+        assertMemStateFallbackAllowed("Profile report action");
+        if (!allowMemStateFallback()) throw new Error("Could not take down profile.");
+      }
+
+      const { data: profileRows, error } = await supabaseAdmin
         .from("profiles")
         .update({ active: false })
-        .eq("id", data.profileId);
-      if (error) throw new Error("Could not take down profile.");
+        .eq("id", data.profileId)
+        .select("id");
+      if (error || !profileRows?.length) {
+        assertMemStateFallbackAllowed("Profile report action");
+        if (!(rep && allowMemStateFallback())) {
+          throw new Error("Could not take down profile.");
+        }
+      }
 
-      try {
-        await supabaseAdmin
+      let updatedRows: Array<{ id: string }> | null = null;
+      if (dbRep) {
+        const result = await supabaseAdmin
           .from("profile_reports")
           .update({ status: "resolved", updated_at: new Date().toISOString() })
-          .eq("id", data.reportId);
-      } catch {
-        // fallback below
+          .eq("id", data.reportId)
+          .eq("status", dbRep.status)
+          .select("id");
+        updatedRows = result.data;
+        if (result.error || !updatedRows?.length) {
+          if (profileRows?.length && priorProfile && !allowMemStateFallback()) {
+            // Compensate so profile and report do not silently diverge.
+            const { data: revertRows, error: revertErr } = await supabaseAdmin
+              .from("profiles")
+              .update({ active: priorProfile.active })
+              .eq("id", data.profileId)
+              .select("id");
+            if (revertErr || !revertRows?.length) {
+              throw new Error(
+                "Profile takedown was partially applied and could not be rolled back. Please check the profile and report.",
+              );
+            }
+          }
+          assertMemStateFallbackAllowed("Profile report action");
+        }
       }
-      const rep = memState.profileReports.find((r) => r.id === data.reportId);
-      if (rep) {
+      if (updatedRows?.length) {
+        if (rep) rep.status = "resolved";
+      } else if (rep && allowMemStateFallback()) {
         rep.status = "resolved";
+      } else if (dbRep) {
+        throw new Error("Profile report action could not be saved. Please try again.");
+      } else {
+        throw new Error("Profile report not found.");
       }
       await appendAuditLog({
         action: "profile_takedown",

@@ -1,13 +1,18 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { resolveDynamicQr } from "@/lib/qr.functions";
-import { isSafeUrl } from "@/lib/validation";
-import { QrFallbackView } from "@/routes/r/$code";
+import { resolveDynamicQr, isSafeQrDestination } from "@/lib/qr.functions";
+import { QrFallbackView } from "@/components/states/QrFallbackView";
+import { ErrorView, QrCodePending } from "@/components/states/StateViews";
 
 export const Route = createFileRoute("/s/$code")({
   loader: async ({ params }) => {
     const code = params.code;
     const res = await resolveDynamicQr({ data: { code } });
-    if (res?.found && res.isActive && res.destinationUrl && isSafeUrl(res.destinationUrl)) {
+    if (
+      res?.found &&
+      res.isActive &&
+      res.destinationUrl &&
+      isSafeQrDestination(res.destinationUrl)
+    ) {
       throw redirect({
         href: res.destinationUrl.trim(),
         statusCode: 302,
@@ -26,6 +31,8 @@ export const Route = createFileRoute("/s/$code")({
   head: () => ({
     meta: [{ title: "Short Link | QRslice" }, { name: "robots", content: "noindex, nofollow" }],
   }),
+  pendingComponent: QrCodePending,
+  errorComponent: (props) => <ErrorView {...props} />,
   component: ShortLinkPage,
 });
 
@@ -33,5 +40,3 @@ function ShortLinkPage() {
   const { qr, code } = Route.useLoaderData();
   return <QrFallbackView qr={qr} code={code} routePrefix="s" />;
 }
-
-export default ShortLinkPage;

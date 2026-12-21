@@ -35,6 +35,8 @@ export const RESERVED_USERNAMES = [
   "r",
   "s",
   "d",
+  // Printed assignable QR codes live at /q/{code} (migration 0017).
+  "q",
 ];
 
 const RESERVED_SET = new Set(RESERVED_USERNAMES);
@@ -104,7 +106,13 @@ function isBlockedPrivateOrMetadataHost(hostname: string): boolean {
     host === "localhost" ||
     host === "metadata.google.internal" ||
     host.endsWith(".internal") ||
-    host.endsWith(".local")
+    host.endsWith(".local") ||
+    host.endsWith(".localdomain") ||
+    host.endsWith(".lan") ||
+    host.endsWith(".home") ||
+    host.endsWith(".corp") ||
+    host.endsWith(".intranet") ||
+    host.endsWith(".onion")
   ) {
     return true;
   }
@@ -177,9 +185,27 @@ function isBlockedPrivateOrMetadataHost(hostname: string): boolean {
       return true;
     }
 
-    // fc00::/7 (ULA), fe80::/10 (link-local), ff00::/8 (multicast)
+    // 2001:db8::/32 (documentation), 2001::/32 (Teredo), 2001:2::/48
+    // (benchmarking), 2001:10::/28 + 2001:20::/28 (ORCHID), 5f00::/16 (SRv6 SIDs)
+    if (
+      (segs[0] === 0x2001 && segs[1] === 0x0db8) ||
+      (segs[0] === 0x2001 && segs[1] === 0x0000) ||
+      (segs[0] === 0x2001 && segs[1] === 0x0002) ||
+      (segs[0] === 0x2001 && (segs[1]! & 0xfff0) === 0x0010) ||
+      (segs[0] === 0x2001 && (segs[1]! & 0xfff0) === 0x0020) ||
+      segs[0] === 0x5f00
+    ) {
+      return true;
+    }
+
+    // fc00::/7 (ULA), fe80::/10 (link-local), fec0::/10 (site-local), ff00::/8 (multicast)
     const first = segs[0]!;
-    if ((first & 0xfe00) === 0xfc00 || (first & 0xffc0) === 0xfe80 || (first & 0xff00) === 0xff00) {
+    if (
+      (first & 0xfe00) === 0xfc00 ||
+      (first & 0xffc0) === 0xfe80 ||
+      (first & 0xffc0) === 0xfec0 ||
+      (first & 0xff00) === 0xff00
+    ) {
       return true;
     }
 
@@ -201,6 +227,12 @@ function isBlockedPrivateOrMetadataHost(hostname: string): boolean {
     if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12 (RFC1918)
     if (a === 192 && b === 168) return true; // 192.168.0.0/16 (RFC1918)
     if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 (CGNAT)
+    if (a === 192 && b === 0 && c === 0) return true; // 192.0.0.0/24 (IETF special registry)
+    if (a === 192 && b === 0 && c === 2) return true; // 192.0.2.0/24 (TEST-NET-1)
+    if (a === 192 && b === 88 && c === 99) return true; // 192.88.99.0/24 (6to4 relay, deprecated)
+    if (a === 198 && (b === 18 || b === 19)) return true; // 198.18.0.0/15 (benchmarking)
+    if (a === 198 && b === 51 && c === 100) return true; // 198.51.100.0/24 (TEST-NET-2)
+    if (a === 203 && b === 0 && c === 113) return true; // 203.0.113.0/24 (TEST-NET-3)
     if (a >= 224) return true; // Multicast & reserved
   }
 
@@ -257,6 +289,76 @@ export function safeUrl(raw: string | null | undefined): string | null {
   return isSafeUrl(raw) ? raw!.trim() : null;
 }
 
+export type QrUrlValidation = { ok: true; url: string } | { ok: false; error: string };
+
+/**
+ * Strict validation for user-typed QR target URLs (URL QR tool and the
+ * Custom QR Designer URL type). Bare domains are normalized to https://
+ * (bare localhost / 127.0.0.1 to http:// for local dev). Rejects empty
+ * input, any whitespace, non-http(s) schemes, userinfo, private or
+ * metadata hosts (via isSafeUrl), and hostnames without a dot or with
+ * invalid labels / TLD, so text like "not a url" or "notaurl" can never
+ * become a QR payload.
+ */
+export function validateQrUrlInput(raw: string | null | undefined): QrUrlValidation {
+  const invalid: QrUrlValidation = {
+    ok: false,
+    error: "Enter a valid website address, for example yourbrand.com or https://yourbrand.com.",
+  };
+  const trimmed = (raw ?? "").trim();
+  if (!trimmed) return { ok: false, error: "Enter the website address this QR should open." };
+  if (/\s/.test(trimmed)) return invalid;
+
+  let candidate: string;
+  if (/^https?:\/\//i.test(trimmed)) {
+    candidate = trimmed;
+  } else if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed) && !/^[^/:]+:\d+(\/|$)/.test(trimmed)) {
+    // An explicit non-http(s) scheme (javascript:, data:, ftp:, mailto:, ...).
+    // "host:port" is not a scheme and falls through to normalization below.
+    return invalid;
+  } else if (trimmed.startsWith("//")) {
+    candidate = `https:${trimmed}`;
+  } else if (/^(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(trimmed)) {
+    candidate = `http://${trimmed}`;
+  } else {
+    candidate = `https://${trimmed}`;
+  }
+
+  let u: URL;
+  try {
+    u = new URL(candidate);
+  } catch {
+    return invalid;
+  }
+  if (u.username || u.password) return invalid;
+  if (!isSafeUrl(u.href)) {
+    return {
+      ok: false,
+      error: "Enter a valid public https address. Local and private addresses are not supported.",
+    };
+  }
+
+  const host = u.hostname.toLowerCase().replace(/\.+$/, "");
+  if (host === "localhost" || host === "127.0.0.1" || host.includes(":")) {
+    // Local dev host, or an IPv6 literal already screened by isSafeUrl.
+    return { ok: true, url: u.href };
+  }
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) {
+    // Public IPv4 literal; private ranges were blocked by isSafeUrl above.
+    return host.split(".").every((part) => Number(part) <= 255)
+      ? { ok: true, url: u.href }
+      : invalid;
+  }
+  const labels = host.split(".");
+  if (labels.length < 2 || host.length > 253) return invalid;
+  const labelOk = (label: string) =>
+    label.length >= 1 && label.length <= 63 && /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/.test(label);
+  if (!labels.every(labelOk)) return invalid;
+  const tld = labels[labels.length - 1]!;
+  if (!/^[a-z]{2,}$/.test(tld) && !/^xn--[a-z0-9-]+$/.test(tld)) return invalid;
+  return { ok: true, url: u.href };
+}
+
 export function isValidEmail(e: string): boolean {
   return /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(e.trim());
 }
@@ -273,7 +375,7 @@ export function validateRupees(
   const n = typeof v === "number" ? v : Number(String(v).trim());
   if (!Number.isFinite(n) || !Number.isInteger(n))
     return { ok: false, message: "Use whole rupees only." };
-  if (n < MIN_RUPEES) return { ok: false, message: `Minimum is Rs.${MIN_RUPEES}.` };
+  if (n < MIN_RUPEES) return { ok: false, message: `Minimum is ₹${MIN_RUPEES}.` };
   return { ok: true, value: n };
 }
 
@@ -287,9 +389,13 @@ export function youtubeId(url: string | null | undefined): string | null {
   try {
     const u = new URL(url);
     const host = u.hostname.replace(/^www\.|^m\./, "");
-    if (host === "youtu.be") return u.pathname.slice(1).split("/")[0] || null;
+    if (host === "youtu.be") {
+      const id = u.pathname.slice(1).split("/")[0] || "";
+      return /^[\w-]{6,64}$/.test(id) ? id : null;
+    }
     if (host === "youtube.com" || host === "youtube-nocookie.com") {
-      if (u.searchParams.get("v")) return u.searchParams.get("v");
+      const v = u.searchParams.get("v");
+      if (v && /^[\w-]{6,64}$/.test(v)) return v;
       const m = u.pathname.match(/^\/(embed|shorts|live)\/([\w-]{6,})/);
       if (m) return m[2] ?? null;
     }

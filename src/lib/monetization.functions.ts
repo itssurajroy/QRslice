@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getRequestHeader } from "@tanstack/react-start/server";
 import { isPaid } from "@/lib/plans";
 
 // ============================================================================
@@ -139,6 +140,87 @@ function constantTimeEqualStrings(a: string, b: string): boolean {
   return diff === 0;
 }
 
+function sha256Hex(input: string): string {
+  const bytes = sha256Bytes(new TextEncoder().encode(input));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Legacy guest store flow: createProductOrder / downloadProductFile are
+ * unauthenticated by design (free products; the signed download token is
+ * the credential), so they are IP rate-limited instead of session-gated.
+ * Paid products must go through store.functions initStoreCheckout.
+ * Only cf-connecting-ip is trusted (edge-set, not client-spoofable), and
+ * the hit_rate RPC never fails open: on RPC error a bounded in-memory
+ * limiter decides, same pattern as public.functions checkRateLimit.
+ */
+const MAX_MONETIZATION_RATE_LIMIT_KEYS = 2000;
+const monetizationMemoryRateLimits = new Map<string, { count: number; resetAt: number }>();
+
+function checkMonetizationMemoryRateLimit(key: string, limit: number): boolean {
+  const now = Date.now();
+  const existing = monetizationMemoryRateLimits.get(key);
+  if (!existing || now >= existing.resetAt) {
+    if (monetizationMemoryRateLimits.size >= MAX_MONETIZATION_RATE_LIMIT_KEYS) {
+      const oldestKey = monetizationMemoryRateLimits.keys().next().value;
+      if (oldestKey !== undefined) monetizationMemoryRateLimits.delete(oldestKey);
+    }
+    monetizationMemoryRateLimits.set(key, { count: 1, resetAt: now + 60_000 });
+    return true;
+  }
+  if (existing.count >= limit) return false;
+  existing.count += 1;
+  return true;
+}
+
+async function assertMonetizationIpRateLimit(
+  supabaseAdmin: any,
+  scope: string,
+  limit: number,
+): Promise<void> {
+  let ip = "unknown";
+  try {
+    ip = getRequestHeader("cf-connecting-ip") || "unknown";
+  } catch {
+    ip = "unknown";
+  }
+  const day = new Date().toISOString().slice(0, 10);
+  const key = sha256Hex(`${scope}:${ip}:${day}`).slice(0, 32);
+  let allowed: boolean | null = null;
+  try {
+    const { data, error } = await supabaseAdmin.rpc("hit_rate", { _key: key, _limit: limit });
+    if (!error && typeof data === "boolean") allowed = data;
+  } catch {
+    allowed = null;
+  }
+  if (allowed === null) allowed = checkMonetizationMemoryRateLimit(key, limit);
+  if (!allowed) {
+    throw new Error("Too many requests. Please wait a minute and try again.");
+  }
+}
+
+/**
+ * A product file path is only signed when it is a plain relative path
+ * inside the product owner's folder (`<ownerUserId>/...`). Rejects
+ * traversal, empty/dot segments, leading slashes, backslashes,
+ * percent-encoding tricks, control characters, and external URLs, so a
+ * poisoned products.file_url cannot make the service-role client sign
+ * another creator's file or hand out an arbitrary link.
+ */
+function isSafeProductFileStoragePath(path: unknown, ownerUserId: string): path is string {
+  if (typeof path !== "string" || !ownerUserId) return false;
+  if (!path || path !== path.trim() || path.startsWith("/")) return false;
+  if (path.includes("\\") || path.includes("%")) return false;
+  for (let i = 0; i < path.length; i++) {
+    const code = path.charCodeAt(i);
+    if (code < 0x20 || code === 0x7f) return false;
+  }
+  if (!path.startsWith(`${ownerUserId}/`)) return false;
+  const segments = path.split("/");
+  if (segments.length < 2) return false;
+  return segments.every((segment) => segment !== "" && segment !== "." && segment !== "..");
+}
+
 export interface DownloadTokenPayload {
   orderId: string;
   productId: string;
@@ -147,12 +229,11 @@ export interface DownloadTokenPayload {
 }
 
 export function getDownloadTokenSecret(): string {
-  return (
-    process.env["DOWNLOAD_TOKEN_SECRET"] ||
-    process.env["RAZORPAY_KEY_SECRET"] ||
-    process.env["SUPABASE_SERVICE_ROLE_KEY"] ||
-    ""
-  );
+  // Dedicated secret only, fail closed. Never fall back to the Razorpay or
+  // Supabase service-role secrets: reusing them would let a download-token
+  // leak (or a token forged with a leaked gateway secret) cross trust
+  // boundaries, and rotating one secret would silently break the other.
+  return process.env["DOWNLOAD_TOKEN_SECRET"] || "";
 }
 
 /**
@@ -269,6 +350,9 @@ export const createProductOrder = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
+    // Guest endpoint: cap order/token minting per IP.
+    await assertMonetizationIpRateLimit(supabaseAdmin, "monetization_create_order", 10);
+
     // 1. Fetch published product
     const { data: product, error: prodErr } = await supabaseAdmin
       .from("products")
@@ -355,12 +439,15 @@ export const downloadProductFile = createServerFn({ method: "POST" })
     token: String(d.token ?? "").trim(),
   }))
   .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    // Token is the credential here; cap token probing per IP first.
+    await assertMonetizationIpRateLimit(supabaseAdmin, "monetization_download", 30);
+
     const verification = verifyDownloadToken(data.token);
     if (!verification.valid) {
       throw new Error(verification.error);
     }
-
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     // 1. Verify order exists and is valid/paid
     const { data: order, error: orderErr } = await supabaseAdmin
@@ -384,9 +471,13 @@ export const downloadProductFile = createServerFn({ method: "POST" })
     // 2. Fetch product
     const { data: product, error } = await supabaseAdmin
       .from("products")
-      .select("id, title, file_url")
+      .select("id, profile_id, title, file_url")
       .eq("id", verification.payload.productId)
       .maybeSingle();
+
+    if (product && order.profile_id && product.profile_id !== order.profile_id) {
+      throw new Error("Order does not match the requested digital product.");
+    }
 
     if (error || !product) {
       throw new Error("Product associated with this token was not found.");
@@ -396,34 +487,18 @@ export const downloadProductFile = createServerFn({ method: "POST" })
       throw new Error("This product does not have a downloadable file attached.");
     }
 
-    const rawFileUrl = String(product.file_url);
-    // Reject traversal, percent-encoding, backslashes, or ASCII control characters
-    const hasControlChars = Array.from(rawFileUrl).some((ch) => {
-      const code = ch.charCodeAt(0);
-      return code <= 0x1f || code === 0x7f;
-    });
-    if (
-      hasControlChars ||
-      rawFileUrl.includes("..") ||
-      rawFileUrl.includes("%") ||
-      rawFileUrl.includes("\\")
-    ) {
+    // Resolve the product owner (profile_id -> user_id) and only sign a
+    // plain relative path inside that owner's folder. External URLs in
+    // file_url are rejected, never handed out as download links.
+    const { data: ownerProfile } = await supabaseAdmin
+      .from("profiles")
+      .select("user_id")
+      .eq("id", product.profile_id)
+      .maybeSingle();
+    const ownerUserId = ownerProfile?.user_id ?? "";
+    const cleanPath = product.file_url;
+    if (!isSafeProductFileStoragePath(cleanPath, ownerUserId)) {
       throw new Error("Invalid product file path.");
-    }
-
-    // If external URL
-    if (/^https?:\/\//i.test(rawFileUrl.trim())) {
-      return {
-        downloadUrl: rawFileUrl.trim(),
-        fileName: product.title,
-        expiresInSeconds: 900,
-      };
-    }
-
-    // Sanitize path (strip leading slashes)
-    const cleanPath = rawFileUrl.trim().replace(/^\/+/, "");
-    if (!cleanPath) {
-      throw new Error("This product does not have a downloadable file attached.");
     }
 
     // Generate signed URL for 15 minutes (900 seconds) from product-files private bucket

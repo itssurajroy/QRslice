@@ -1,9 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState, useRef, useEffect } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import jsQR from "jsqr";
 import {
   Scan,
-  Sparkles,
   Camera,
   Upload,
   Copy,
@@ -12,6 +11,7 @@ import {
   AlertTriangle,
   RotateCcw,
   ShieldCheck,
+  ClipboardPaste,
 } from "lucide-react";
 import { toast } from "sonner";
 import { MarketingNav, MarketingFooter } from "@/components/landing/MarketingNav";
@@ -24,20 +24,83 @@ import {
 } from "@/components/ui/accordion";
 import { QrSliceConversionCard } from "@/components/qr/SharedQrComponents";
 import { buildToolHead } from "@/lib/tools-catalog";
+import { trackToolEvent, useToolOpen } from "@/lib/tool-analytics";
 import { RelatedTools, ToolJsonLd } from "@/components/tools/RelatedTools";
+import { ToolGuide } from "@/components/tools/ToolGuide";
 import { safeUrl } from "@/lib/validation";
+import { cardCls, InfoCard, ToolHero, toolFont } from "@/components/tools/qr-tool-kit";
 
 export const Route = createFileRoute("/tools/qr-code-scanner")({
   head: () => buildToolHead("qr-code-scanner"),
   component: QrScannerPage,
 });
 
+const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
+
+type ResultKind = "url" | "upi" | "wifi" | "vcard" | "email" | "phone" | "sms" | "text";
+
+function classify(text: string): { kind: ResultKind; label: string; detail?: string } {
+  const t = text.trim();
+  if (/^upi:\/\/pay\?/i.test(t)) {
+    try {
+      const params = new URL(t).searchParams;
+      const payee = params.get("pn");
+      const amount = params.get("am");
+      return {
+        kind: "upi",
+        label: "UPI payment request",
+        detail: [payee && `Payee: ${payee}`, amount && `Amount: ₹${amount}`]
+          .filter(Boolean)
+          .join(" · "),
+      };
+    } catch {
+      return { kind: "upi", label: "UPI payment request" };
+    }
+  }
+  if (/^WIFI:/i.test(t)) {
+    const ssid = t.match(/(?:^|;)S:((?:\\.|[^;])*)/)?.[1]?.replace(/\\(.)/g, "$1");
+    return {
+      kind: "wifi",
+      label: "WiFi network",
+      detail: ssid ? `Network: ${ssid}. The password is inside the payload below.` : undefined,
+    };
+  }
+  if (/^BEGIN:VCARD/i.test(t)) return { kind: "vcard", label: "Contact card (vCard)" };
+  if (/^mailto:/i.test(t)) return { kind: "email", label: "Email" };
+  if (/^tel:/i.test(t)) return { kind: "phone", label: "Phone number" };
+  if (/^(SMSTO|sms):/i.test(t)) return { kind: "sms", label: "SMS" };
+  if (/^https?:\/\//i.test(t)) return { kind: "url", label: "Website link" };
+  return { kind: "text", label: "Plain text" };
+}
+
+/** Decode at a few scales: full-size photos often decode better downscaled. */
+function decodeCanvas(source: HTMLCanvasElement): string | null {
+  for (const maxDim of [1600, 1000, 640]) {
+    const scale = Math.min(1, maxDim / Math.max(source.width, source.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(source.width * scale));
+    canvas.height = Math.max(1, Math.round(source.height * scale));
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) continue;
+    ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const code = jsQR(imageData.data, imageData.width, imageData.height, {
+      inversionAttempts: "attemptBoth",
+    });
+    if (code?.data) return code.data;
+  }
+  return null;
+}
+
 function QrScannerPage() {
+  useToolOpen("qr-code-scanner");
   const [decodedText, setDecodedText] = useState<string | null>(null);
   const [cameraActive, setCameraActive] = useState(false);
-  const [cameraError, setCameraError] = useState<string | null>(null);
+  const [cameraStarting, setCameraStarting] = useState(false);
+  const [scanError, setScanError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
+  const [decoding, setDecoding] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -45,189 +108,213 @@ function QrScannerPage() {
   const animFrameRef = useRef<number | null>(null);
   const isScanningRef = useRef(false);
 
-  // Stop camera helper
-  const stopCamera = () => {
+  const stopCamera = useCallback(() => {
     isScanningRef.current = false;
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
     }
-    if (videoRef.current) {
-      videoRef.current.srcObject = null;
-    }
+    if (videoRef.current) videoRef.current.srcObject = null;
     if (animFrameRef.current) {
       cancelAnimationFrame(animFrameRef.current);
       animFrameRef.current = null;
     }
     setCameraActive(false);
-  };
-
-  useEffect(() => {
-    return () => {
-      stopCamera();
-    };
+    setCameraStarting(false);
   }, []);
 
-  // Frame scanning loop
-  const scanLoop = () => {
-    if (!isScanningRef.current) return;
+  useEffect(() => stopCamera, [stopCamera]);
 
+  const onDecoded = useCallback(
+    (text: string, source: "camera" | "image") => {
+      trackToolEvent("qr-code-scanner", "scan");
+      setDecodedText(text);
+      setScanError(null);
+      stopCamera();
+      if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+        navigator.vibrate?.(40);
+      }
+      toast.success(source === "camera" ? "QR code decoded" : "QR code decoded from the image");
+    },
+    [stopCamera],
+  );
+
+  const scanLoop = useCallback(() => {
+    if (!isScanningRef.current) return;
     const video = videoRef.current;
     const canvas = canvasRef.current;
-    if (video && canvas) {
+    if (video && canvas && video.readyState >= video.HAVE_ENOUGH_DATA && video.videoWidth > 0) {
+      // Cap the frame size so decoding stays smooth on phones.
+      const scale = Math.min(1, 960 / video.videoWidth);
+      canvas.width = Math.round(video.videoWidth * scale);
+      canvas.height = Math.round(video.videoHeight * scale);
       const ctx = canvas.getContext("2d", { willReadFrequently: true });
-
-      if (video.readyState >= video.HAVE_ENOUGH_DATA && video.videoWidth > 0 && ctx) {
-        canvas.width = video.videoWidth;
-        canvas.height = video.videoHeight;
+      if (ctx) {
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-
         const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
         const code = jsQR(imageData.data, imageData.width, imageData.height, {
           inversionAttempts: "attemptBoth",
         });
-
-        if (code && code.data) {
-          setDecodedText(code.data);
-          stopCamera();
-          toast.success("QR code decoded successfully!");
+        if (code?.data) {
+          onDecoded(code.data, "camera");
           return;
         }
       }
     }
-
     if (isScanningRef.current) {
       animFrameRef.current = requestAnimationFrame(scanLoop);
     }
-  };
+  }, [onDecoded]);
 
   const startCamera = async () => {
-    setCameraError(null);
+    setScanError(null);
     setDecodedText(null);
+    setCameraStarting(true);
     isScanningRef.current = true;
 
     try {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        throw new Error("Camera API is not supported in this browser environment.");
+      if (typeof window !== "undefined" && !window.isSecureContext) {
+        throw Object.assign(new Error("insecure"), { name: "InsecureContext" });
+      }
+      if (!navigator.mediaDevices?.getUserMedia) {
+        throw Object.assign(new Error("unsupported"), { name: "NotSupportedError" });
       }
 
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "environment" },
-      });
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" } },
+        });
+      } catch (err) {
+        const name = (err as { name?: string })?.name;
+        if (name === "OverconstrainedError" || name === "NotFoundError") {
+          // No rear camera (typical laptop): fall back to any camera.
+          stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        } else {
+          throw err;
+        }
+      }
 
       if (!isScanningRef.current) {
         stream.getTracks().forEach((track) => track.stop());
         return;
       }
-
       streamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        videoRef.current.muted = true;
-        videoRef.current.playsInline = true;
-        videoRef.current.setAttribute("playsinline", "true");
-        await videoRef.current.play();
-        setCameraActive(true);
-        animFrameRef.current = requestAnimationFrame(scanLoop);
-      } else {
-        throw new Error("Camera preview element failed to initialize.");
-      }
-    } catch (err: any) {
-      const msg =
-        err.name === "NotAllowedError" || err.name === "PermissionDeniedError"
-          ? "Camera permission was denied. Please allow camera access in your browser settings, or upload an image."
-          : err.message || "Failed to initialize camera.";
-      setCameraError(msg);
+      const video = videoRef.current;
+      if (!video) throw new Error("Camera preview could not start. Reload the page and try again.");
+      video.srcObject = stream;
+      video.muted = true;
+      video.playsInline = true;
+      await video.play();
+      setCameraActive(true);
+      setCameraStarting(false);
+      animFrameRef.current = requestAnimationFrame(scanLoop);
+    } catch (err) {
+      const name = (err as { name?: string })?.name;
+      const message =
+        name === "NotAllowedError" || name === "PermissionDeniedError"
+          ? "Camera permission was denied. Allow camera access in your browser settings, or upload an image instead."
+          : name === "NotFoundError" || name === "DevicesNotFoundError"
+            ? "No camera was found on this device. Upload a QR image instead."
+            : name === "NotReadableError" || name === "TrackStartError"
+              ? "The camera is busy in another app or tab. Close it there, then try again — or upload an image."
+              : name === "InsecureContext"
+                ? "Camera scanning needs a secure (https) page. Upload a QR image instead."
+                : name === "NotSupportedError"
+                  ? "This browser does not support camera access here. Upload a QR image instead."
+                  : "The camera could not be started. Upload a QR image instead.";
+      setScanError(message);
       stopCamera();
     }
   };
 
-  // Shared image file decoder for both file input and drag-and-drop
-  const decodeImageFile = (file: File) => {
-    if (!file.type.startsWith("image/")) {
-      toast.error("Please select or drop a valid image file (PNG, JPG, WEBP).");
-      return;
-    }
+  const decodeImageFile = useCallback(
+    (file: File) => {
+      if (!file.type.startsWith("image/")) {
+        setScanError("That file is not an image. Choose a PNG, JPG or WEBP picture of a QR code.");
+        return;
+      }
+      if (file.size > MAX_IMAGE_BYTES) {
+        setScanError("That image is over 15 MB. Choose a smaller screenshot or photo.");
+        return;
+      }
+      setScanError(null);
+      stopCamera();
+      setDecoding(true);
 
-    setCameraError(null);
-    stopCamera();
-
-    const reader = new FileReader();
-    reader.onerror = () => {
-      toast.error("Failed to read the selected image file.");
-    };
-    reader.onload = (event) => {
-      const img = new Image();
-      img.onerror = () => {
-        toast.error("Could not load this image for QR decoding.");
+      const reader = new FileReader();
+      reader.onerror = () => {
+        setDecoding(false);
+        setScanError("The image file could not be read. Try a different file.");
       };
-      img.onload = () => {
-        const canvas = document.createElement("canvas");
-        canvas.width = img.width;
-        canvas.height = img.height;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) return;
-
-        ctx.drawImage(img, 0, 0, img.width, img.height);
-        const imageData = ctx.getImageData(0, 0, img.width, img.height);
-        const code = jsQR(imageData.data, imageData.width, imageData.height, {
-          inversionAttempts: "attemptBoth",
-        });
-
-        if (code && code.data) {
-          setDecodedText(code.data);
-          toast.success("QR code decoded from uploaded image!");
-        } else {
-          setDecodedText(null);
-          toast.error(
-            "Could not find a valid QR code in this image. Please ensure the QR is well-lit and unobstructed.",
-          );
-        }
+      reader.onload = (event) => {
+        const img = new Image();
+        img.onerror = () => {
+          setDecoding(false);
+          setScanError("That image could not be opened for decoding. Try a PNG or JPG screenshot.");
+        };
+        img.onload = () => {
+          setDecoding(false);
+          const canvas = document.createElement("canvas");
+          canvas.width = img.naturalWidth;
+          canvas.height = img.naturalHeight;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) {
+            setScanError("Decoding is not available in this browser.");
+            return;
+          }
+          ctx.drawImage(img, 0, 0);
+          const text = decodeCanvas(canvas);
+          if (text) {
+            onDecoded(text, "image");
+          } else {
+            setDecodedText(null);
+            setScanError(
+              "No QR code was found in that image. Crop closer to the code, avoid glare and blur, and make sure the whole code including its white border is visible.",
+            );
+          }
+        };
+        img.src = event.target?.result as string;
       };
-      img.src = event.target?.result as string;
-    };
-    reader.readAsDataURL(file);
-  };
+      reader.readAsDataURL(file);
+    },
+    [onDecoded, stopCamera],
+  );
 
-  // Upload image scanning
+  // Paste a screenshot straight from the clipboard.
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const file = Array.from(e.clipboardData?.files ?? []).find((f) =>
+        f.type.startsWith("image/"),
+      );
+      if (file) decodeImageFile(file);
+    };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, [decodeImageFile]);
+
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
-    if (!file) return;
-    decodeImageFile(file);
+    if (file) decodeImageFile(file);
   };
 
-  const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragging(true);
-  };
-
-  const handleDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragging(false);
-  };
-
-  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragging(false);
-    const file = e.dataTransfer.files?.[0];
-    if (file) {
-      decodeImageFile(file);
+  const copyResult = async () => {
+    if (!decodedText) return;
+    try {
+      await navigator.clipboard.writeText(decodedText);
+      setCopied(true);
+      trackToolEvent("qr-code-scanner", "copy");
+      toast.success("Decoded content copied to clipboard");
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast.error("Copy failed in this browser. Select the text and copy it manually.");
     }
   };
 
-  const handleCopyResult = () => {
-    if (!decodedText) return;
-    navigator.clipboard.writeText(decodedText);
-    setCopied(true);
-    toast.success("Decoded result copied to clipboard!");
-    setTimeout(() => setCopied(false), 2000);
-  };
-
+  const result = decodedText ? classify(decodedText) : null;
   const safeDecodedUrl = safeUrl(decodedText);
+  const isUpi = result?.kind === "upi";
   const looksLikeUnsafeUrl = Boolean(
     decodedText &&
     !safeDecodedUrl &&
@@ -235,67 +322,62 @@ function QrScannerPage() {
   );
 
   return (
-    <div className="min-h-screen bg-background text-foreground antialiased selection:bg-lavender selection:text-violet-ink">
+    <div className={`min-h-screen bg-[#F4F1FF] text-[#17142B] antialiased ${toolFont}`}>
       <ToolJsonLd toolId="qr-code-scanner" />
       <MarketingNav />
 
       <main id="main-content" tabIndex={-1}>
-        {/* Header */}
-        <section className="relative overflow-hidden pt-12 pb-8 md:pt-20 md:pb-12 text-center">
-          <div className="container-app max-w-3xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-lavender/80 px-4 py-1.5 text-xs font-bold text-violet-ink mb-4">
-              <Scan className="h-3.5 w-3.5 text-primary" />
-              Browser-Native Scanner • Zero Server Upload
-            </div>
-            <h1 className="text-3xl font-extrabold tracking-tight text-violet-ink sm:text-4xl md:text-5xl">
-              Online QR Code Scanner
-            </h1>
-            <p className="mt-3 text-base text-muted-foreground md:text-lg">
-              Scan QR codes through your webcam, phone camera, or upload an image file. We decode
-              everything locally on your device for total privacy.
-            </p>
-          </div>
-        </section>
+        <ToolHero
+          title="Online QR Code Scanner"
+          subtitle="Scan with your camera or an image. Decoding happens in your browser, and you see the content before opening anything."
+        />
 
-        {/* Interactive Tool Area */}
-        <section className="pb-16 md:pb-24">
-          <div className="container-app max-w-4xl">
+        <section className="relative z-10 pt-2 pb-16 md:pb-24">
+          <div className="mx-auto w-full max-w-[1400px] px-6 lg:px-10">
             <div
-              onDragOver={handleDragOver}
-              onDragLeave={handleDragLeave}
-              onDrop={handleDrop}
-              className={`overflow-hidden rounded-3xl border bg-card p-5 sm:p-6 md:p-8 shadow-sm transition-colors ${
-                isDragging ? "border-primary bg-lavender/20" : "border-border"
-              }`}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDragging(true);
+              }}
+              onDragLeave={(e) => {
+                e.preventDefault();
+                setIsDragging(false);
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                setIsDragging(false);
+                const file = e.dataTransfer.files?.[0];
+                if (file) decodeImageFile(file);
+              }}
+              className={`${cardCls} transition ${isDragging ? "outline outline-4 outline-[#5738F5]/40" : ""}`}
             >
-              {/* Action Bar */}
-              <div className="flex flex-wrap items-center justify-center gap-4 mb-8">
+              <div className="mb-8 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:flex-wrap sm:items-center">
                 {!cameraActive ? (
                   <Button
                     type="button"
                     onClick={startCamera}
-                    className="gap-2 rounded-2xl py-6 px-6 font-bold shadow-md shadow-primary/20"
+                    disabled={cameraStarting}
+                    className="min-h-14 gap-2 rounded-xl bg-[#5738F5] px-7 py-3.5 text-base font-extrabold text-white shadow-sm outline-none hover:bg-[#4328D9] focus-visible:ring-4 focus-visible:ring-[#5738F5]/35 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     <Camera className="h-5 w-5" />
-                    Scan with Camera
+                    {cameraStarting ? "Starting camera…" : "Scan with camera"}
                   </Button>
                 ) : (
                   <Button
                     type="button"
-                    variant="destructive"
                     onClick={stopCamera}
-                    className="gap-2 rounded-2xl py-6 px-6 font-bold"
+                    className="min-h-14 gap-2 rounded-xl bg-[#5738F5] px-7 py-3.5 text-base font-extrabold text-white shadow-sm outline-none hover:bg-[#4328D9] focus-visible:ring-4 focus-visible:ring-[#5738F5]/35"
                   >
-                    Stop Camera
+                    Stop camera
                   </Button>
                 )}
 
                 <label
                   htmlFor="qr-upload-input"
-                  className="flex cursor-pointer items-center gap-2 rounded-2xl border border-border bg-pale px-6 py-3.5 text-sm font-bold text-foreground hover:bg-lavender/60 transition shadow-xs"
+                  className="flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-[#DDD6FE] bg-white px-6 py-3.5 text-sm font-extrabold text-[#4328D9] shadow-sm transition hover:bg-[#EEEAFE] focus-within:ring-4 focus-within:ring-[#5738F5]/35"
                 >
-                  <Upload className="h-4 w-4 text-primary" />
-                  Upload QR Image
+                  <Upload className="h-4 w-4" />
+                  {decoding ? "Decoding…" : "Upload QR image"}
                   <input
                     id="qr-upload-input"
                     type="file"
@@ -306,50 +388,53 @@ function QrScannerPage() {
                 </label>
               </div>
 
-              {/* Camera Viewport / Scanner Frame (kept mounted so videoRef is always ready) */}
+              {/* Kept mounted so the video element is ready when the camera starts. */}
               <div
                 className={
                   cameraActive
-                    ? "relative mx-auto mb-8 max-w-md overflow-hidden rounded-3xl border-2 border-primary bg-black shadow-xl"
+                    ? "relative mx-auto mb-8 max-w-md overflow-hidden rounded-2xl border-4 border-[#5738F5] bg-black shadow-sm"
                     : "hidden"
                 }
               >
-                <video ref={videoRef} muted playsInline className="h-72 w-full object-cover" />
+                <video
+                  ref={videoRef}
+                  muted
+                  playsInline
+                  aria-label="Camera preview for QR scanning"
+                  className="aspect-[4/3] max-h-80 w-full object-cover sm:aspect-auto sm:h-80"
+                />
                 <canvas ref={canvasRef} className="hidden" />
-                {/* Aiming Reticle */}
                 <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                  <div className="h-48 w-48 rounded-2xl border-2 border-dashed border-white/80 shadow-2xl" />
+                  <div className="h-44 w-44 rounded-2xl border-2 border-dashed border-white/90 sm:h-52 sm:w-52" />
                 </div>
-                <div className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-black/70 px-3 py-1 text-xs text-white backdrop-blur-md whitespace-nowrap">
-                  Point camera steadily at QR code
+                <div className="absolute bottom-3 left-1/2 w-max max-w-[92%] -translate-x-1/2 rounded-xl bg-black/70 px-3.5 py-1.5 text-center text-xs font-bold leading-relaxed text-white">
+                  Hold steady and fill the frame with the QR
                 </div>
               </div>
 
-              {/* Error Message */}
-              {cameraError && (
-                <div className="mb-6 flex items-start gap-3 rounded-2xl border border-destructive/20 bg-destructive/10 p-4 text-xs text-destructive">
-                  <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
-                  <div>
-                    <p className="font-bold">Camera Access Issue</p>
-                    <p className="mt-0.5">{cameraError}</p>
-                  </div>
+              {scanError && (
+                <div
+                  role="alert"
+                  className="mb-6 flex items-start gap-3 rounded-2xl bg-red-50 p-4 text-sm font-medium leading-relaxed text-red-800"
+                >
+                  <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
+                  <p>{scanError}</p>
                 </div>
               )}
 
-              {/* Decoded Result Presentation */}
-              {decodedText ? (
-                <div className="rounded-2xl border border-primary/30 bg-lavender/30 p-5 sm:p-6">
-                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                    <span className="text-xs font-bold uppercase tracking-wider text-primary">
-                      Decoded QR Content
+              {decodedText && result ? (
+                <div aria-live="polite" className="rounded-2xl bg-[#EEEAFE] p-5 sm:p-6">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <span className="rounded-xl bg-white px-3.5 py-1.5 text-xs font-black uppercase tracking-widest text-[#4328D9]">
+                      {result.label}
                     </span>
                     <div className="flex items-center gap-2">
                       <Button
                         type="button"
                         size="sm"
                         variant="outline"
-                        onClick={handleCopyResult}
-                        className="gap-1.5 text-xs font-semibold"
+                        onClick={copyResult}
+                        className="min-h-11 gap-1.5 rounded-xl border-[#DDD6FE] bg-white px-4 font-extrabold text-[#4328D9] outline-none hover:bg-white focus-visible:ring-4 focus-visible:ring-[#5738F5]/30"
                       >
                         {copied ? (
                           <Check className="h-3.5 w-3.5 text-emerald-600" />
@@ -362,122 +447,147 @@ function QrScannerPage() {
                         type="button"
                         size="sm"
                         variant="ghost"
-                        onClick={() => setDecodedText(null)}
-                        className="text-xs text-muted-foreground"
+                        onClick={() => {
+                          setDecodedText(null);
+                          setScanError(null);
+                        }}
+                        className="min-h-11 gap-1.5 rounded-xl px-4 font-extrabold text-[#4B4566] outline-none hover:bg-white focus-visible:ring-4 focus-visible:ring-[#5738F5]/30"
                       >
-                        <RotateCcw className="h-3.5 w-3.5" /> Clear
+                        <RotateCcw className="h-3.5 w-3.5" /> Scan another
                       </Button>
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-border bg-card p-4 font-mono text-sm break-all">
+                  {result.detail && (
+                    <p className="mb-3 text-sm font-bold text-[#17142B]">{result.detail}</p>
+                  )}
+
+                  <div className="max-h-48 overflow-y-auto break-all rounded-2xl bg-white p-4 font-mono text-sm leading-relaxed text-[#17142B]">
                     {decodedText}
                   </div>
 
-                  {safeDecodedUrl && (
-                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border/80 pt-4">
-                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                        <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />
-                        <span>External URL detected. Inspect before opening:</span>
-                      </div>
-                      <Button asChild size="sm" className="gap-1.5 rounded-xl text-xs font-bold">
+                  {safeDecodedUrl && !isUpi && (
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                      <p className="flex items-center gap-2 text-xs font-medium text-[#4B4566]">
+                        <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600" />
+                        Check the address above before opening it.
+                      </p>
+                      <Button
+                        asChild
+                        className="min-h-12 w-full justify-center gap-1.5 rounded-xl bg-[#5738F5] px-5 py-3 text-center font-extrabold text-white shadow-sm outline-none hover:bg-[#4328D9] focus-visible:ring-4 focus-visible:ring-[#5738F5]/35 sm:w-auto"
+                      >
                         <a href={safeDecodedUrl} target="_blank" rel="noopener noreferrer">
-                          Open Link in New Tab
-                          <ExternalLink className="h-3.5 w-3.5" />
+                          Open link in new tab
+                          <ExternalLink className="h-4 w-4" />
                         </a>
                       </Button>
                     </div>
                   )}
 
+                  {isUpi && safeDecodedUrl && (
+                    <div className="mt-4 rounded-2xl bg-amber-50 p-4">
+                      <p className="flex items-start gap-2 text-sm font-medium leading-relaxed text-amber-900">
+                        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                        This QR asks for a UPI payment. Confirm the payee name and amount in your
+                        payment app before entering your PIN. Never pay to “receive” money.
+                      </p>
+                      <Button
+                        asChild
+                        variant="outline"
+                        className="mt-3 min-h-12 w-full justify-center rounded-xl border-amber-300 bg-white px-5 py-3 text-center font-extrabold text-amber-900 outline-none hover:bg-amber-100 focus-visible:ring-4 focus-visible:ring-amber-500/30 sm:w-auto"
+                      >
+                        <a href={safeDecodedUrl}>Open in payment app</a>
+                      </Button>
+                    </div>
+                  )}
+
                   {looksLikeUnsafeUrl && (
-                    <div className="mt-4 flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-                      <AlertTriangle className="h-4 w-4 shrink-0" />
+                    <div className="mt-4 flex items-start gap-2 rounded-2xl bg-red-50 px-4 py-3 text-sm font-medium text-red-800">
+                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                       <span>
-                        Unsafe or non-public URL scheme blocked from direct link opening for your
-                        protection.
+                        This content uses an unsafe or non-public link scheme, so it is shown as
+                        text only and cannot be opened from here.
                       </span>
                     </div>
                   )}
                 </div>
               ) : !cameraActive ? (
                 <div
-                  className={`rounded-2xl border border-dashed py-12 px-4 text-center transition-colors ${
-                    isDragging ? "border-primary bg-lavender/30" : "border-border"
+                  className={`rounded-2xl border-2 border-dashed px-4 py-12 text-center transition sm:py-14 ${
+                    isDragging
+                      ? "border-[#5738F5] bg-[#EEEAFE]"
+                      : "border-[#DDD6FE] bg-[#EEEAFE]/50"
                   }`}
                 >
-                  <Scan className="h-10 w-10 text-muted-foreground/40 mx-auto mb-3" />
-                  <p className="text-sm font-semibold text-foreground">
-                    {isDragging ? "Drop QR image to decode" : "Ready to scan"}
+                  <Scan className="mx-auto mb-3 h-11 w-11 text-[#5738F5]" />
+                  <p className="text-base font-extrabold text-[#17142B]">
+                    {isDragging ? "Drop the QR image to decode it" : "Ready when you are"}
                   </p>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Start your camera or drag and drop a QR image here to decode.
+                  <p className="mx-auto mt-1.5 flex max-w-md flex-wrap items-center justify-center gap-1.5 text-sm font-medium text-[#4B4566]">
+                    Start the camera, drag an image here, or press
+                    <span className="inline-flex items-center gap-1 rounded-xl bg-white px-2.5 py-0.5 text-xs font-extrabold text-[#4328D9] shadow-sm">
+                      <ClipboardPaste className="h-3.5 w-3.5" /> Ctrl/Cmd + V
+                    </span>
+                    to paste a screenshot.
                   </p>
                 </div>
               ) : null}
             </div>
 
-            {/* Educational Content */}
-            <div className="mt-16 grid gap-8 md:grid-cols-3">
-              <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-                <h3 className="font-bold text-foreground text-base">100% Client-Side Privacy</h3>
-                <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
-                  Images and camera feeds are decoded entirely on your device with JavaScript. Zero
-                  images or video frames are sent to external servers.
-                </p>
-              </div>
-              <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-                <h3 className="font-bold text-foreground text-base">Safe URL Inspection</h3>
-                <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
-                  Unlike mobile camera apps that automatically navigate to untrusted sites, QRslice
-                  reveals the full destination string first.
-                </p>
-              </div>
-              <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-                <h3 className="font-bold text-foreground text-base">Multi-Format Decoding</h3>
-                <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
-                  Instantly decodes website links, WiFi configurations, UPI payment addresses, vCard
-                  contact cards, and plain text.
-                </p>
-              </div>
+            <div className="mt-12 grid auto-rows-fr gap-4 md:grid-cols-3">
+              <InfoCard title="Decoded on your device">
+                Camera frames and uploaded images are processed by JavaScript in this tab. They are
+                not sent to QRslice servers by this tool.
+              </InfoCard>
+              <InfoCard title="See it before you open it">
+                The full payload is shown first — link, UPI payee and amount, WiFi network — so you
+                can spot a swapped or suspicious code before acting on it.
+              </InfoCard>
+              <InfoCard title="More than links">
+                Website URLs, WiFi joins, UPI payments, contact cards, email, phone, SMS and plain
+                text are recognised and labelled.
+              </InfoCard>
             </div>
 
-            {/* FAQ Accordion */}
-            <div className="mt-12 rounded-3xl border border-border bg-card p-8">
-              <h2 className="text-xl font-bold text-violet-ink mb-6">QR Scanner Questions</h2>
+            <div className={`mt-12 ${cardCls}`}>
+              <h2 className="mb-4 text-xl font-black tracking-tight text-[#17142B]">
+                QR scanner questions
+              </h2>
               <Accordion type="single" collapsible className="w-full">
                 <AccordionItem value="faq-1">
-                  <AccordionTrigger className="text-left font-semibold text-sm">
-                    Does this online scanner store the pictures I upload?
+                  <AccordionTrigger className="min-h-11 rounded-lg text-left text-sm font-extrabold outline-none focus-visible:ring-4 focus-visible:ring-[#5738F5]/25">
+                    Are my uploaded pictures stored?
                   </AccordionTrigger>
-                  <AccordionContent className="text-xs text-muted-foreground leading-relaxed">
-                    Never. Everything runs client-side in your local browser sandbox. Your images
-                    and camera streams are never saved, stored, or uploaded.
+                  <AccordionContent className="text-sm leading-relaxed text-[#4B4566]">
+                    No. This scanner decodes in your browser and does not upload the image or camera
+                    feed. Closing the tab clears the result.
                   </AccordionContent>
                 </AccordionItem>
                 <AccordionItem value="faq-2">
-                  <AccordionTrigger className="text-left font-semibold text-sm">
-                    What if my browser blocks camera access?
+                  <AccordionTrigger className="min-h-11 rounded-lg text-left text-sm font-extrabold outline-none focus-visible:ring-4 focus-visible:ring-[#5738F5]/25">
+                    What if the browser blocks camera access?
                   </AccordionTrigger>
-                  <AccordionContent className="text-xs text-muted-foreground leading-relaxed">
-                    Click the lock icon in your browser's address bar to grant camera permission, or
-                    drag and drop any saved image into the "Upload QR Image" tab.
+                  <AccordionContent className="text-sm leading-relaxed text-[#4B4566]">
+                    Use the lock or camera icon in the address bar to allow access for this site,
+                    make sure no other app is using the camera, or upload and paste an image
+                    instead.
                   </AccordionContent>
                 </AccordionItem>
                 <AccordionItem value="faq-3">
-                  <AccordionTrigger className="text-left font-semibold text-sm">
-                    Can this scanner read blurry or damaged QR codes?
+                  <AccordionTrigger className="min-h-11 rounded-lg text-left text-sm font-extrabold outline-none focus-visible:ring-4 focus-visible:ring-[#5738F5]/25">
+                    Can it read a blurry or damaged QR?
                   </AccordionTrigger>
-                  <AccordionContent className="text-xs text-muted-foreground leading-relaxed">
-                    Yes. As long as the three corner positioning markers are visible, standard error
-                    correction algorithms can reconstruct and decode the payload.
+                  <AccordionContent className="text-sm leading-relaxed text-[#4B4566]">
+                    Sometimes. Error correction can recover part of a damaged pattern, and this
+                    scanner retries images at several sizes. If it fails, get closer, reduce glare,
+                    and include the full white border around the code.
                   </AccordionContent>
                 </AccordionItem>
               </Accordion>
             </div>
 
-            {/* Related Free Tools */}
+            <ToolGuide toolId="qr-code-scanner" />
             <RelatedTools currentToolId="qr-code-scanner" />
-
             <QrSliceConversionCard toolContext="QR code" />
           </div>
         </section>

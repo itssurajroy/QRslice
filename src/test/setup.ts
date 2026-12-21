@@ -48,10 +48,34 @@ if (typeof HTMLCanvasElement !== "undefined") {
       measureText: () => ({ width: 100 }),
       transform: () => {},
       resetTransform: () => {},
+      ellipse: () => {},
+      createLinearGradient: () => ({ addColorStop: () => {} }),
+      createRadialGradient: () => ({ addColorStop: () => {} }),
+      setLineDash: () => {},
     } as unknown as CanvasRenderingContext2D;
   } as any;
 
   HTMLCanvasElement.prototype.toDataURL = function () {
     return "data:image/png;base64,mockCanvasCompositePng";
   } as any;
+}
+
+// jsdom has no Path2D; the QR engine builds module/eye shapes with it.
+// A no-op stand-in is enough because the canvas context above is mocked.
+if (typeof globalThis.Path2D === "undefined") {
+  class Path2DStub {
+    constructor(_path?: string | Path2D) {}
+    addPath() {}
+    moveTo() {}
+    lineTo() {}
+    bezierCurveTo() {}
+    quadraticCurveTo() {}
+    arc() {}
+    arcTo() {}
+    ellipse() {}
+    rect() {}
+    roundRect() {}
+    closePath() {}
+  }
+  globalThis.Path2D = Path2DStub as unknown as typeof Path2D;
 }

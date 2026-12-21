@@ -1,5 +1,18 @@
+import React from "react";
 import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render as rtlRender, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+
+// PublicPageView branding renders Logo, which reads site settings via
+// React Query, so every render needs a QueryClientProvider.
+const render = (ui: React.ReactElement) =>
+  rtlRender(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      {ui}
+    </QueryClientProvider>,
+  );
 import { PublicPageView } from "@/components/profile/PublicPageView";
 import { MediaKitView } from "@/components/profile/MediaKitView";
 import type { Block, Profile } from "@/lib/types";
@@ -30,7 +43,7 @@ const baseProfile: Omit<Profile, "user_id"> = {
 };
 
 describe("PublicPageView UI & Visibility Rules", () => {
-  it("renders powered by QRslice branding on free plan", () => {
+  it("renders QRslice branding CTA on free plan", () => {
     render(
       <PublicPageView
         profile={{ ...baseProfile, plan: "free" }}
@@ -39,7 +52,9 @@ describe("PublicPageView UI & Visibility Rules", () => {
         preview
       />,
     );
-    expect(screen.getByText(/Powered by QRslice/i)).toBeDefined();
+    expect(
+      screen.getByRole("link", { name: /Create your free QR & link in bio.*QRslice/i }),
+    ).toBeDefined();
   });
 
   it("renders branding on paid plan when remove_branding is not true", () => {
@@ -51,7 +66,9 @@ describe("PublicPageView UI & Visibility Rules", () => {
         preview
       />,
     );
-    expect(screen.getByText(/Powered by QRslice/i)).toBeDefined();
+    expect(
+      screen.getByRole("link", { name: /Create your free QR & link in bio.*QRslice/i }),
+    ).toBeDefined();
   });
 
   it("hides branding on paid plan when remove_branding is true", () => {
@@ -63,7 +80,7 @@ describe("PublicPageView UI & Visibility Rules", () => {
         preview
       />,
     );
-    expect(screen.queryByText(/Powered by QRslice/i)).toBeNull();
+    expect(screen.queryByRole("link", { name: /Create your free QR & link in bio/i })).toBeNull();
   });
 
   it("renders UPI box by default when no UPI block exists and upi_id is present", () => {

@@ -111,6 +111,15 @@ export const createCampaignFn = createServerFn({ method: "POST" })
       .maybeSingle();
 
     if (!profile) throw new Error("Unauthorized or profile not found");
+    // Campaigns are a Business feature in the dashboard; enforce it
+    // here too so the API cannot be used to bypass the UI lock.
+    const { requireBusinessProfile } = await import("./plan-gate.server");
+    await requireBusinessProfile(
+      supabaseAdmin,
+      context.userId,
+      data.profileId,
+      "Marketing campaigns",
+    );
 
     const { data: created, error } = await supabaseAdmin
       .from("campaigns")
@@ -179,6 +188,13 @@ export const updateCampaignFn = createServerFn({ method: "POST" })
       .maybeSingle();
 
     if (!profile) throw new Error("Unauthorized or profile not found");
+    const { requireBusinessProfile } = await import("./plan-gate.server");
+    await requireBusinessProfile(
+      supabaseAdmin,
+      context.userId,
+      data.profileId,
+      "Marketing campaigns",
+    );
 
     const updates: Database["public"]["Tables"]["campaigns"]["Update"] = {};
     if (data.name !== undefined) updates.name = data.name;
@@ -253,6 +269,36 @@ export const assignQrToCampaignFn = createServerFn({ method: "POST" })
       .maybeSingle();
 
     if (!profile) throw new Error("Unauthorized or profile not found");
+    const { requireBusinessProfile } = await import("./plan-gate.server");
+    await requireBusinessProfile(
+      supabaseAdmin,
+      context.userId,
+      data.profileId,
+      "Marketing campaigns",
+    );
+
+    // The service-role update below bypasses RLS, so verify ownership of
+    // both sides explicitly: the QR and (when assigning) the campaign
+    // must belong to this profile, never another creator's.
+    const { data: ownedQr, error: qrError } = await supabaseAdmin
+      .from("dynamic_qrs")
+      .select("id")
+      .eq("id", data.qrId)
+      .eq("profile_id", data.profileId)
+      .maybeSingle();
+    if (qrError) throw qrError;
+    if (!ownedQr) throw new Error("Dynamic QR not found for this profile");
+
+    if (data.campaignId !== null) {
+      const { data: ownedCampaign, error: campaignError } = await supabaseAdmin
+        .from("campaigns")
+        .select("id")
+        .eq("id", data.campaignId)
+        .eq("profile_id", data.profileId)
+        .maybeSingle();
+      if (campaignError) throw campaignError;
+      if (!ownedCampaign) throw new Error("Campaign not found for this profile");
+    }
 
     const { data: updated, error } = await supabaseAdmin
       .from("dynamic_qrs")

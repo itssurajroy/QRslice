@@ -1,17 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import {
-  IndianRupee,
-  Sparkles,
-  AlertCircle,
-  Copy,
-  Check,
-  ShieldCheck,
-  ExternalLink,
-} from "lucide-react";
-import { toast } from "sonner";
+import { AlertCircle, Copy, Check } from "lucide-react";
 import { MarketingNav, MarketingFooter } from "@/components/landing/MarketingNav";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Accordion,
@@ -19,11 +9,29 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { SharedQrPreview, QrSliceConversionCard } from "@/components/qr/SharedQrComponents";
+import { QrSliceConversionCard } from "@/components/qr/SharedQrComponents";
+import { StandeeDesigner } from "@/components/qr/StandeeDesigner";
 import { buildUpiPayload } from "@/lib/qr-engine";
 import { buildToolHead } from "@/lib/tools-catalog";
+import { trackToolEvent, useToolOpen } from "@/lib/tool-analytics";
 import { RelatedTools, ToolJsonLd } from "@/components/tools/RelatedTools";
+import { ToolGuide } from "@/components/tools/ToolGuide";
+import {
+  QrDesignPanel,
+  QrPreviewCard,
+  ToolHero,
+  copyText,
+  defaultDesign,
+  errorCls,
+  hintCls,
+  labelCls,
+  pillInputCls,
+  toolCardCls,
+  useQrPlan,
+  type QrDesign,
+} from "@/components/tools/QrToolKit";
 import { isValidUpiId } from "@/lib/validation";
+import { UpiStandeeArt } from "@/components/illustrations/HostedArt";
 
 export const Route = createFileRoute("/tools/upi-qr-generator")({
   head: () => buildToolHead("upi-qr-generator"),
@@ -31,69 +39,78 @@ export const Route = createFileRoute("/tools/upi-qr-generator")({
 });
 
 function UpiQrGeneratorPage() {
-  const [upiId, setUpiId] = useState("creator@upi");
-  const [name, setName] = useState("Creator Studio");
+  useToolOpen("upi-qr-generator");
+  const { isPro } = useQrPlan();
+  const [upiId, setUpiId] = useState("");
+  const [name, setName] = useState("");
   const [amount, setAmount] = useState("");
-  const [note, setNote] = useState("Payment for services");
+  const [note, setNote] = useState("");
   const [copiedId, setCopiedId] = useState(false);
+  const [design, setDesign] = useState<QrDesign>(() =>
+    defaultDesign("SCAN TO PAY WITH ANY UPI APP"),
+  );
 
   const cleanUpiId = upiId.trim();
-  const cleanName = name.trim() || "Merchant";
-  const upiValid = !cleanUpiId || isValidUpiId(cleanUpiId);
-  const upiPayload = buildUpiPayload({
-    upiId: cleanUpiId,
-    name: cleanName,
-    amount: amount ? Number(amount) : undefined,
-    note,
-  });
+  const cleanName = name.trim();
+  const amountNumber = amount.trim() ? Number(amount) : null;
+  const upiError = !cleanUpiId
+    ? "Enter your UPI ID to generate the payment QR."
+    : !isValidUpiId(cleanUpiId)
+      ? "Enter a valid UPI ID, for example name@okaxis or handle@ybl."
+      : null;
+  const nameError = cleanName ? null : "Enter the payee or business name shown in UPI apps.";
+  const amountError =
+    amountNumber === null
+      ? null
+      : !Number.isFinite(amountNumber) || amountNumber <= 0
+        ? "Enter an amount above ₹0, or leave it blank for any amount."
+        : Math.round(amountNumber * 100) !== amountNumber * 100
+          ? "Use at most two decimal places (paise)."
+          : null;
+  const valid = !upiError && !nameError && !amountError;
+  const upiPayload = valid
+    ? buildUpiPayload({
+        upiId: cleanUpiId,
+        name: cleanName,
+        amount: amountNumber ?? undefined,
+        note,
+      })
+    : "";
 
-  const handleCopyUpiId = () => {
-    if (!cleanUpiId) return;
-    navigator.clipboard.writeText(cleanUpiId);
-    setCopiedId(true);
-    toast.success("UPI ID copied to clipboard!");
-    setTimeout(() => setCopiedId(false), 2000);
+  const handleCopyUpiId = async () => {
+    if (!cleanUpiId || upiError) return;
+    if (await copyText(cleanUpiId, "UPI ID copied to clipboard.")) {
+      trackToolEvent("upi-qr-generator", "copy");
+      setCopiedId(true);
+      setTimeout(() => setCopiedId(false), 2000);
+    }
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground antialiased selection:bg-lavender selection:text-violet-ink">
+    <div className="min-h-screen bg-[#F4F1FF] [font-family:'Plus_Jakarta_Sans',ui-sans-serif,system-ui,sans-serif] text-[#17142B] antialiased selection:bg-[#EEEAFE]">
       <ToolJsonLd toolId="upi-qr-generator" />
       <MarketingNav />
 
       <main id="main-content" tabIndex={-1}>
-        {/* Header */}
-        <section className="relative overflow-hidden pt-12 pb-8 md:pt-20 md:pb-12 text-center">
-          <div className="container-app max-w-3xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-lavender/80 px-4 py-1.5 text-xs font-bold text-violet-ink mb-4">
-              <IndianRupee className="h-3.5 w-3.5 text-primary" />
-              0% Platform Fee • Instant Bank Settlement
-            </div>
-            <h1 className="text-3xl font-extrabold tracking-tight text-violet-ink sm:text-4xl md:text-5xl">
-              Free UPI QR Code Generator
-            </h1>
-            <p className="mt-3 text-base text-muted-foreground md:text-lg">
-              Create custom UPI QR codes compatible with Google Pay, PhonePe, Paytm, and any Indian
-              banking app.
-            </p>
-          </div>
-        </section>
+        <ToolHero
+          title="UPI QR Code Generator"
+          subtitle="Create a UPI payment QR that opens in Google Pay, PhonePe, Paytm, BHIM, and other UPI apps. Payments go directly to your bank account."
+        />
 
-        {/* Interactive Tool Area */}
-        <section className="pb-16 md:pb-24">
-          <div className="container-app max-w-5xl">
-            <div className="grid gap-8 lg:grid-cols-12 items-start">
-              {/* Left Inputs (7 cols) */}
-              <div className="lg:col-span-7 min-w-0 space-y-5 rounded-3xl border border-border bg-card p-5 sm:p-6 md:p-8 shadow-sm">
+        <section className="relative z-10 pt-2 pb-16 md:pb-24">
+          <div className="mx-auto w-full max-w-[1400px] px-6 lg:px-10">
+            <div className="grid items-start gap-6 lg:grid-cols-12">
+              <div className={`space-y-5 lg:col-span-7 ${toolCardCls}`}>
                 <div>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <label htmlFor="upi-id" className="text-sm font-bold text-foreground">
-                      Virtual Payment Address (UPI ID) *
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <label htmlFor="upi-id" className={labelCls}>
+                      UPI ID (Virtual Payment Address) *
                     </label>
-                    {cleanUpiId && (
+                    {cleanUpiId && !upiError && (
                       <button
                         type="button"
                         onClick={handleCopyUpiId}
-                        className="inline-flex items-center gap-1 text-xs text-primary font-semibold hover:underline"
+                        className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-xl bg-[#EEEAFE] px-4 py-2 text-xs font-extrabold text-[#4328D9] outline-none transition hover:bg-[#DDD6FE] focus-visible:ring-4 focus-visible:ring-[#5738F5]/30"
                       >
                         {copiedId ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
                         {copiedId ? "Copied" : "Copy ID"}
@@ -105,186 +122,234 @@ function UpiQrGeneratorPage() {
                     value={upiId}
                     onChange={(e) => setUpiId(e.target.value)}
                     placeholder="e.g. yourname@okaxis or business@okhdfcbank"
-                    className="rounded-xl text-sm font-mono"
+                    autoComplete="off"
+                    aria-invalid={Boolean(cleanUpiId && upiError)}
+                    aria-describedby={cleanUpiId && upiError ? "upi-id-error" : "upi-id-hint"}
+                    className={`${pillInputCls} font-mono`}
                   />
-                  {!upiValid ? (
-                    <p className="mt-1 text-xs text-destructive">
-                      Enter a valid UPI ID (for example: name@okaxis or handle@ybl).
+                  {cleanUpiId && upiError ? (
+                    <p id="upi-id-error" role="alert" className={errorCls}>
+                      {upiError}
                     </p>
                   ) : (
-                    <p className="mt-1 text-[11px] text-muted-foreground">
-                      Found in your Google Pay, PhonePe, or BHIM profile section.
+                    <p id="upi-id-hint" className={hintCls}>
+                      Found in your Google Pay, PhonePe, or BHIM profile. Double-check it before
+                      printing — payments go to this exact ID.
                     </p>
                   )}
                 </div>
 
                 <div>
-                  <label
-                    htmlFor="payee-name"
-                    className="block text-sm font-bold text-foreground mb-1.5"
-                  >
-                    Payee / Business Name *
+                  <label htmlFor="payee-name" className={`${labelCls} mb-2`}>
+                    Payee / business name *
                   </label>
                   <Input
                     id="payee-name"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="e.g. Demo Studio"
-                    className="rounded-xl text-sm"
+                    maxLength={80}
+                    aria-invalid={Boolean(name && nameError)}
+                    aria-describedby={name && nameError ? "payee-name-error" : undefined}
+                    className={pillInputCls}
                   />
+                  {name && nameError && (
+                    <p id="payee-name-error" role="alert" className={errorCls}>
+                      {nameError}
+                    </p>
+                  )}
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
-                    <label
-                      htmlFor="upi-amt"
-                      className="block text-sm font-bold text-foreground mb-1.5"
-                    >
-                      Fixed Amount (Optional)
+                    <label htmlFor="upi-amt" className={`${labelCls} mb-2`}>
+                      Fixed amount (optional)
                     </label>
                     <div className="relative">
-                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground font-bold">
+                      <span className="absolute left-5 top-1/2 -translate-y-1/2 text-sm font-extrabold text-[#6B6584]">
                         ₹
                       </span>
                       <Input
                         id="upi-amt"
                         type="number"
-                        min="1"
-                        step="any"
+                        inputMode="decimal"
+                        min="0"
+                        step="0.01"
                         value={amount}
                         onChange={(e) => setAmount(e.target.value)}
                         placeholder="e.g. 500"
-                        className="pl-7 rounded-xl text-sm font-semibold"
+                        aria-invalid={Boolean(amountError)}
+                        aria-describedby={amountError ? "upi-amt-error" : "upi-amt-hint"}
+                        className={`${pillInputCls} pl-10 font-bold`}
                       />
                     </div>
-                    <p className="mt-1 text-[11px] text-muted-foreground">
-                      Leave blank to let payer enter any amount.
-                    </p>
+                    {amountError ? (
+                      <p id="upi-amt-error" role="alert" className={errorCls}>
+                        {amountError}
+                      </p>
+                    ) : (
+                      <p id="upi-amt-hint" className={hintCls}>
+                        Leave blank to let the payer enter any amount.
+                      </p>
+                    )}
                   </div>
 
                   <div>
-                    <label
-                      htmlFor="upi-note"
-                      className="block text-sm font-bold text-foreground mb-1.5"
-                    >
-                      Transaction Note (Optional)
+                    <label htmlFor="upi-note" className={`${labelCls} mb-2`}>
+                      Transaction note (optional)
                     </label>
                     <Input
                       id="upi-note"
                       value={note}
                       onChange={(e) => setNote(e.target.value)}
                       placeholder="e.g. Invoice #104"
-                      className="rounded-xl text-sm"
+                      maxLength={80}
+                      className={pillInputCls}
                     />
                   </div>
                 </div>
 
-                {/* Security & Verification Disclaimer */}
-                <div className="rounded-2xl border border-border bg-pale/50 p-4 text-xs text-muted-foreground leading-relaxed">
-                  <div className="flex items-center gap-2 font-bold text-foreground mb-1">
-                    <AlertCircle className="h-4 w-4 text-primary" />
-                    <span>Important UPI Safety Notice</span>
+                <div className="rounded-2xl bg-[#EEEAFE]/60 p-4 text-sm font-medium leading-relaxed text-[#4B4566]">
+                  <div className="mb-1 flex items-center gap-2 font-extrabold text-[#17142B]">
+                    <AlertCircle className="h-4 w-4 text-[#5738F5]" />
+                    UPI safety notice
                   </div>
-                  Generating a UPI QR code does not verify or confirm payment. Payments are settled
-                  directly into your linked bank account via your UPI application. Never dispatch
-                  goods or services without verifying the credit in your bank app.
+                  Generating a UPI QR does not verify or confirm payment. Always confirm the credit
+                  in your own bank or UPI app before dispatching goods or services, and never enter
+                  your UPI PIN to &ldquo;receive&rdquo; money.
                 </div>
 
-                {/* Supported Apps Pills */}
-                <div className="pt-2">
-                  <p className="text-xs font-semibold text-muted-foreground mb-2">
-                    Universally compatible with:
+                <div>
+                  <p className="mb-2 text-xs font-extrabold uppercase tracking-wider text-[#6B6584]">
+                    Works with UPI apps such as
                   </p>
-                  <div className="flex flex-wrap gap-2 text-xs font-bold text-foreground">
-                    {["Google Pay", "PhonePe", "Paytm", "BHIM", "CRED UPI", "Amazon Pay"].map(
-                      (app) => (
-                        <span
-                          key={app}
-                          className="rounded-lg bg-card border border-border px-2.5 py-1 shadow-2xs"
-                        >
-                          {app}
-                        </span>
-                      ),
-                    )}
+                  <div className="flex flex-wrap gap-2 text-xs font-extrabold text-[#17142B]">
+                    {["Google Pay", "PhonePe", "Paytm", "BHIM", "Amazon Pay"].map((app) => (
+                      <span
+                        key={app}
+                        className="rounded-xl border border-[#DDD6FE] bg-white px-3 py-1.5"
+                      >
+                        {app}
+                      </span>
+                    ))}
                   </div>
                 </div>
+
+                <QrDesignPanel isPro={isPro} design={design} onChange={setDesign} />
               </div>
 
-              {/* Right QR Preview (5 cols) */}
-              <div className="lg:col-span-5 min-w-0">
-                <SharedQrPreview
+              <div className="min-w-0 lg:sticky lg:top-24 lg:col-span-5">
+                <QrPreviewCard
+                  toolSlug="upi-qr-generator"
                   payload={upiPayload}
-                  darkColor="#2E1065"
-                  lightColor="#FFFFFF"
-                  errorCorrectionLevel="M"
-                  frameLabel="SCAN TO PAY WITH ANY UPI APP"
-                  fileNamePrefix={`upi-qr-${cleanUpiId.replace(/[^a-zA-Z0-9]/g, "_")}`}
+                  valid={valid}
+                  invalidMessage="Enter your UPI ID and payee name and your payment QR will appear here."
+                  design={design}
+                  isPro={isPro}
+                  fileNamePrefix={`upi-qr-${cleanUpiId.replace(/[^a-zA-Z0-9]/g, "_") || "payment"}`}
                 />
               </div>
             </div>
 
-            {/* Educational Content */}
-            <div className="mt-16 grid gap-8 md:grid-cols-3">
-              <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-                <h3 className="font-bold text-foreground text-base">Direct Bank Settlement</h3>
-                <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
-                  Funds move directly from the payer's bank to yours via NPCI. Zero holding periods,
-                  zero escrow delays.
-                </p>
-              </div>
-              <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-                <h3 className="font-bold text-foreground text-base">0% Platform Cut</h3>
-                <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
-                  Keep 100% of what you earn. Direct UPI transfers incur zero payment gateway fees
-                  or platform commission.
-                </p>
-              </div>
-              <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-                <h3 className="font-bold text-foreground text-base">Print &amp; POS Ready</h3>
-                <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
-                  Download HD PNG or vector SVG for acrylic standees, pop-up markets, packaging, and
-                  invoice footers.
-                </p>
-              </div>
+            <div className="mt-8">
+              <StandeeDesigner
+                payload={upiPayload}
+                valid={valid}
+                headline="Scan to Pay"
+                eyebrow="UPI payment"
+                businessName={name.trim()}
+                subline="Google Pay · PhonePe · Paytm · BHIM"
+                isPro={isPro}
+                fileNamePrefix="qrslice-upi-standee"
+                onExport={() => trackToolEvent("upi-qr-generator", "download_png")}
+              />
             </div>
 
-            {/* FAQ Accordion */}
-            <div className="mt-12 rounded-3xl border border-border bg-card p-8">
-              <h2 className="text-xl font-bold text-violet-ink mb-6">UPI QR Code Questions</h2>
+            <div className="mt-12 grid auto-rows-fr gap-4 md:grid-cols-3">
+              {[
+                {
+                  title: "Direct to your bank",
+                  body: "The QR encodes a standard upi://pay link, so money moves from the payer's bank to yours through UPI. QRslice never holds the funds.",
+                },
+                {
+                  title: "No QRslice cut",
+                  body: "This tool only generates the QR payload. There is no QRslice commission on payments made with it.",
+                },
+                {
+                  title: "Print and counter ready",
+                  body: "Download PNG or vector SVG for standees, packaging, invoices, and shop counters.",
+                },
+              ].map((card) => (
+                <div
+                  key={card.title}
+                  className="h-full rounded-2xl border border-[#E4DEFF] bg-white p-5 shadow-sm"
+                >
+                  <h3 className="text-base font-black text-[#17142B]">{card.title}</h3>
+                  <p className="mt-2 text-sm font-medium leading-relaxed text-[#4B4566]">
+                    {card.body}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            <section
+              aria-label="UPI standee example"
+              className="mt-8 grid items-center gap-5 rounded-2xl border border-[#E4DEFF] bg-white p-5 shadow-sm sm:p-6 md:grid-cols-2"
+            >
+              <div>
+                <h2 className="text-xl font-black text-[#17142B]">Counter-ready payment standee</h2>
+                <p className="mt-2 text-sm font-medium leading-relaxed text-[#4B4566]">
+                  Print your UPI QR as a standee for the counter, packaging, or an invoice.
+                  Customers scan with any UPI app and pay straight to your UPI ID, with no QRslice
+                  wallet in between and no platform cut.
+                </p>
+                <p className="mt-3 text-sm font-medium leading-relaxed text-[#4B4566]">
+                  Always confirm the credit in your own bank or UPI app before dispatching goods or
+                  services.
+                </p>
+              </div>
+              <figure className="overflow-hidden rounded-2xl border border-[#E4DEFF] bg-[#FDFCFF]">
+                <UpiStandeeArt className="block h-auto w-full" />
+              </figure>
+            </section>
+
+            <div className="mt-8 rounded-2xl border border-[#E4DEFF] bg-white p-5 shadow-sm sm:p-6">
+              <h2 className="mb-4 text-xl font-black text-[#17142B]">UPI QR code questions</h2>
               <Accordion type="single" collapsible className="w-full">
                 <AccordionItem value="faq-1">
-                  <AccordionTrigger className="text-left font-semibold text-sm">
+                  <AccordionTrigger className="min-h-11 rounded-lg text-left text-sm font-bold outline-none focus-visible:ring-4 focus-visible:ring-[#5738F5]/25">
                     Will this QR work with any UPI app in India?
                   </AccordionTrigger>
-                  <AccordionContent className="text-xs text-muted-foreground leading-relaxed">
-                    Yes. Built on the NPCI standard `upi://pay` protocol. Compatible with Google
-                    Pay, PhonePe, Paytm, BHIM, CRED, and all Indian banking apps.
+                  <AccordionContent className="text-sm font-medium leading-relaxed text-[#4B4566]">
+                    It uses the standard <code>upi://pay</code> format, which UPI apps such as
+                    Google Pay, PhonePe, Paytm, and BHIM can open. Test it with your own app before
+                    printing.
                   </AccordionContent>
                 </AccordionItem>
                 <AccordionItem value="faq-2">
-                  <AccordionTrigger className="text-left font-semibold text-sm">
-                    Can payers enter custom amounts or fixed prices?
+                  <AccordionTrigger className="min-h-11 rounded-lg text-left text-sm font-bold outline-none focus-visible:ring-4 focus-visible:ring-[#5738F5]/25">
+                    Fixed amount or any amount?
                   </AccordionTrigger>
-                  <AccordionContent className="text-xs text-muted-foreground leading-relaxed">
-                    Both. Set a fixed amount to lock the transaction value, or leave it blank to let
-                    fans and clients enter any custom amount.
+                  <AccordionContent className="text-sm font-medium leading-relaxed text-[#4B4566]">
+                    Both. Set a fixed amount to pre-fill the payment value, or leave it blank so the
+                    payer enters their own amount.
                   </AccordionContent>
                 </AccordionItem>
                 <AccordionItem value="faq-3">
-                  <AccordionTrigger className="text-left font-semibold text-sm">
-                    Does QRslice take any cut from UPI payments?
+                  <AccordionTrigger className="min-h-11 rounded-lg text-left text-sm font-bold outline-none focus-visible:ring-4 focus-visible:ring-[#5738F5]/25">
+                    Does QRslice take a cut from UPI payments?
                   </AccordionTrigger>
-                  <AccordionContent className="text-xs text-muted-foreground leading-relaxed">
-                    Zero. This tool generates a direct UPI payload. Payments route straight into
-                    your bank account with no middleman fees.
+                  <AccordionContent className="text-sm font-medium leading-relaxed text-[#4B4566]">
+                    No. Payments made with this QR go directly between banks over UPI. Free
+                    downloads carry a small &ldquo;Made with QRslice&rdquo; caption; Pro removes it
+                    and unlocks premium designs.
                   </AccordionContent>
                 </AccordionItem>
               </Accordion>
             </div>
 
-            {/* Related Free Tools */}
+            <ToolGuide toolId="upi-qr-generator" />
             <RelatedTools currentToolId="upi-qr-generator" />
-
             <QrSliceConversionCard toolContext="UPI payment" />
           </div>
         </section>

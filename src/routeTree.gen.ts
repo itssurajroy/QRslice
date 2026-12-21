@@ -17,6 +17,7 @@ import { Route as ContactRouteImport } from './routes/contact'
 import { Route as CookiePolicyRouteImport } from './routes/cookie-policy'
 import { Route as FeaturesRouteImport } from './routes/features'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
+import { Route as HelpRouteImport } from './routes/help'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RefundPolicyRouteImport } from './routes/refund-policy'
@@ -24,35 +25,123 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SignUpRouteImport } from './routes/sign-up'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as UsernameBookRouteImport } from './routes/$username_.book'
+import { Route as UsernameContactRouteImport } from './routes/$username_.contact'
+import { Route as UsernameEventRouteImport } from './routes/$username_.event'
+import { Route as UsernameFeedbackRouteImport } from './routes/$username_.feedback'
 import { Route as UsernameMediaKitRouteImport } from './routes/$username_.media-kit'
+import { Route as UsernameMenuRouteImport } from './routes/$username_.menu'
+import { Route as UsernameOffersRouteImport } from './routes/$username_.offers'
+import { Route as UsernamePayRouteImport } from './routes/$username_.pay'
+import { Route as UsernameServicesRouteImport } from './routes/$username_.services'
+import { Route as UsernameWifiRouteImport } from './routes/$username_.wifi'
 import { Route as AuthenticatedAdminRouteRouteImport } from './routes/_authenticated/admin/route'
 import { Route as AuthenticatedDashboardRouteRouteImport } from './routes/_authenticated/dashboard/route'
 import { Route as AuthenticatedModeratorRouteImport } from './routes/_authenticated/moderator'
 import { Route as DTokenRouteImport } from './routes/d.$token'
+import { Route as GuidesIndexRouteImport } from './routes/guides/index'
+import { Route as GuidesSlugRouteImport } from './routes/guides/$slug'
+import { Route as QIndexRouteImport } from './routes/q/index'
+import { Route as QCodeRouteImport } from './routes/q/$code'
 import { Route as RCodeRouteImport } from './routes/r/$code'
 import { Route as SCodeRouteImport } from './routes/s/$code'
 import { Route as ToolsIndexRouteImport } from './routes/tools/index'
+import { Route as ToolsAirbnbQrGeneratorRouteImport } from './routes/tools/airbnb-qr-generator'
+import { Route as ToolsAmazonStorefrontQrGeneratorRouteImport } from './routes/tools/amazon-storefront-qr-generator'
+import { Route as ToolsAppDownloadQrGeneratorRouteImport } from './routes/tools/app-download-qr-generator'
+import { Route as ToolsAppStoreQrGeneratorRouteImport } from './routes/tools/app-store-qr-generator'
+import { Route as ToolsAppleMusicQrGeneratorRouteImport } from './routes/tools/apple-music-qr-generator'
 import { Route as ToolsBioGeneratorRouteImport } from './routes/tools/bio-generator'
+import { Route as ToolsBookingComQrGeneratorRouteImport } from './routes/tools/booking-com-qr-generator'
+import { Route as ToolsBookingFormQrGeneratorRouteImport } from './routes/tools/booking-form-qr-generator'
+import { Route as ToolsBulkQrGeneratorRouteImport } from './routes/tools/bulk-qr-generator'
+import { Route as ToolsBusinessCardQrGeneratorRouteImport } from './routes/tools/business-card-qr-generator'
+import { Route as ToolsCalendlyQrGeneratorRouteImport } from './routes/tools/calendly-qr-generator'
+import { Route as ToolsCanvaQrGeneratorRouteImport } from './routes/tools/canva-qr-generator'
+import { Route as ToolsCouponQrGeneratorRouteImport } from './routes/tools/coupon-qr-generator'
+import { Route as ToolsCryptoWalletQrGeneratorRouteImport } from './routes/tools/crypto-wallet-qr-generator'
 import { Route as ToolsCustomQrGeneratorRouteImport } from './routes/tools/custom-qr-generator'
+import { Route as ToolsDiscordQrGeneratorRouteImport } from './routes/tools/discord-qr-generator'
+import { Route as ToolsDiscountCalculatorRouteImport } from './routes/tools/discount-calculator'
+import { Route as ToolsEmailQrGeneratorRouteImport } from './routes/tools/email-qr-generator'
+import { Route as ToolsEmiCalculatorRouteImport } from './routes/tools/emi-calculator'
+import { Route as ToolsEtsyQrGeneratorRouteImport } from './routes/tools/etsy-qr-generator'
+import { Route as ToolsEventQrGeneratorRouteImport } from './routes/tools/event-qr-generator'
+import { Route as ToolsFacebookQrGeneratorRouteImport } from './routes/tools/facebook-qr-generator'
+import { Route as ToolsFacetimeQrGeneratorRouteImport } from './routes/tools/facetime-qr-generator'
+import { Route as ToolsFeedbackQrGeneratorRouteImport } from './routes/tools/feedback-qr-generator'
+import { Route as ToolsGithubQrGeneratorRouteImport } from './routes/tools/github-qr-generator'
+import { Route as ToolsGmailQrGeneratorRouteImport } from './routes/tools/gmail-qr-generator'
+import { Route as ToolsGoogleDocsQrGeneratorRouteImport } from './routes/tools/google-docs-qr-generator'
+import { Route as ToolsGoogleDriveQrGeneratorRouteImport } from './routes/tools/google-drive-qr-generator'
+import { Route as ToolsGoogleFormsQrGeneratorRouteImport } from './routes/tools/google-forms-qr-generator'
+import { Route as ToolsGoogleMapsQrGeneratorRouteImport } from './routes/tools/google-maps-qr-generator'
+import { Route as ToolsGoogleMeetQrGeneratorRouteImport } from './routes/tools/google-meet-qr-generator'
+import { Route as ToolsGooglePlayQrGeneratorRouteImport } from './routes/tools/google-play-qr-generator'
+import { Route as ToolsGoogleReviewQrGeneratorRouteImport } from './routes/tools/google-review-qr-generator'
+import { Route as ToolsGoogleSlidesQrGeneratorRouteImport } from './routes/tools/google-slides-qr-generator'
+import { Route as ToolsGstCalculatorRouteImport } from './routes/tools/gst-calculator'
+import { Route as ToolsHashtagGeneratorRouteImport } from './routes/tools/hashtag-generator'
+import { Route as ToolsImageQrGeneratorRouteImport } from './routes/tools/image-qr-generator'
 import { Route as ToolsIncomeCalculatorRouteImport } from './routes/tools/income-calculator'
+import { Route as ToolsInstagramQrGeneratorRouteImport } from './routes/tools/instagram-qr-generator'
 import { Route as ToolsInvoiceGeneratorRouteImport } from './routes/tools/invoice-generator'
+import { Route as ToolsLineQrGeneratorRouteImport } from './routes/tools/line-qr-generator'
 import { Route as ToolsLinkInBioQrGeneratorRouteImport } from './routes/tools/link-in-bio-qr-generator'
+import { Route as ToolsLinkedinQrGeneratorRouteImport } from './routes/tools/linkedin-qr-generator'
+import { Route as ToolsLinktreeQrGeneratorRouteImport } from './routes/tools/linktree-qr-generator'
+import { Route as ToolsLocationQrGeneratorRouteImport } from './routes/tools/location-qr-generator'
+import { Route as ToolsMecardQrGeneratorRouteImport } from './routes/tools/mecard-qr-generator'
+import { Route as ToolsMenuQrGeneratorRouteImport } from './routes/tools/menu-qr-generator'
+import { Route as ToolsMp3AudioQrGeneratorRouteImport } from './routes/tools/mp3-audio-qr-generator'
+import { Route as ToolsNotionQrGeneratorRouteImport } from './routes/tools/notion-qr-generator'
+import { Route as ToolsPaypalQrGeneratorRouteImport } from './routes/tools/paypal-qr-generator'
+import { Route as ToolsPdfQrGeneratorRouteImport } from './routes/tools/pdf-qr-generator'
+import { Route as ToolsPhoneQrGeneratorRouteImport } from './routes/tools/phone-qr-generator'
+import { Route as ToolsPinterestQrGeneratorRouteImport } from './routes/tools/pinterest-qr-generator'
+import { Route as ToolsPixQrGeneratorRouteImport } from './routes/tools/pix-qr-generator'
 import { Route as ToolsQrCodeScannerRouteImport } from './routes/tools/qr-code-scanner'
 import { Route as ToolsQrGeneratorRouteImport } from './routes/tools/qr-generator'
+import { Route as ToolsQrPosterMakerRouteImport } from './routes/tools/qr-poster-maker'
+import { Route as ToolsQrSafetyCheckerRouteImport } from './routes/tools/qr-safety-checker'
 import { Route as ToolsRateCalculatorRouteImport } from './routes/tools/rate-calculator'
 import { Route as ToolsRazorpayCheckoutRouteImport } from './routes/tools/razorpay-checkout'
+import { Route as ToolsRazorpayQrGeneratorRouteImport } from './routes/tools/razorpay-qr-generator'
+import { Route as ToolsRedditQrGeneratorRouteImport } from './routes/tools/reddit-qr-generator'
+import { Route as ToolsRickrollQrGeneratorRouteImport } from './routes/tools/rickroll-qr-generator'
+import { Route as ToolsSecretMessageQrGeneratorRouteImport } from './routes/tools/secret-message-qr-generator'
+import { Route as ToolsShopifyStoreQrGeneratorRouteImport } from './routes/tools/shopify-store-qr-generator'
+import { Route as ToolsSmsQrGeneratorRouteImport } from './routes/tools/sms-qr-generator'
+import { Route as ToolsSnapchatQrGeneratorRouteImport } from './routes/tools/snapchat-qr-generator'
+import { Route as ToolsSocialQrGeneratorRouteImport } from './routes/tools/social-qr-generator'
+import { Route as ToolsSoundcloudQrGeneratorRouteImport } from './routes/tools/soundcloud-qr-generator'
+import { Route as ToolsSpotifyQrGeneratorRouteImport } from './routes/tools/spotify-qr-generator'
+import { Route as ToolsTelegramQrGeneratorRouteImport } from './routes/tools/telegram-qr-generator'
+import { Route as ToolsTextQrGeneratorRouteImport } from './routes/tools/text-qr-generator'
+import { Route as ToolsTiktokQrGeneratorRouteImport } from './routes/tools/tiktok-qr-generator'
+import { Route as ToolsTripadvisorQrGeneratorRouteImport } from './routes/tools/tripadvisor-qr-generator'
+import { Route as ToolsTwitchQrGeneratorRouteImport } from './routes/tools/twitch-qr-generator'
 import { Route as ToolsUpiQrGeneratorRouteImport } from './routes/tools/upi-qr-generator'
 import { Route as ToolsUrlQrGeneratorRouteImport } from './routes/tools/url-qr-generator'
 import { Route as ToolsUtmBuilderRouteImport } from './routes/tools/utm-builder'
 import { Route as ToolsVcardQrGeneratorRouteImport } from './routes/tools/vcard-qr-generator'
 import { Route as ToolsWhatsappQrGeneratorRouteImport } from './routes/tools/whatsapp-qr-generator'
 import { Route as ToolsWifiQrGeneratorRouteImport } from './routes/tools/wifi-qr-generator'
+import { Route as ToolsXQrGeneratorRouteImport } from './routes/tools/x-qr-generator'
+import { Route as ToolsYoutubeQrGeneratorRouteImport } from './routes/tools/youtube-qr-generator'
+import { Route as ToolsZomatoQrGeneratorRouteImport } from './routes/tools/zomato-qr-generator'
+import { Route as ToolsZoomQrGeneratorRouteImport } from './routes/tools/zoom-qr-generator'
+import { Route as UsernameMenuSlugRouteImport } from './routes/$username_.menu.$slug'
+import { Route as UsernameOffersSlugRouteImport } from './routes/$username_.offers.$slug'
+import { Route as UsernameServicesSlugRouteImport } from './routes/$username_.services.$slug'
 import { Route as UsernameStoreSlugRouteImport } from './routes/$username_.store.$slug'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin/index'
 import { Route as AuthenticatedAdminAnnouncementsRouteImport } from './routes/_authenticated/admin/announcements'
+import { Route as AuthenticatedAdminIntegrationsRouteImport } from './routes/_authenticated/admin/integrations'
 import { Route as AuthenticatedAdminModerationRouteImport } from './routes/_authenticated/admin/moderation'
 import { Route as AuthenticatedAdminPlansRouteImport } from './routes/_authenticated/admin/plans'
 import { Route as AuthenticatedAdminProfilesRouteImport } from './routes/_authenticated/admin/profiles'
+import { Route as AuthenticatedAdminQrInventoryRouteImport } from './routes/_authenticated/admin/qr-inventory'
 import { Route as AuthenticatedAdminSettingsRouteImport } from './routes/_authenticated/admin/settings'
 import { Route as AuthenticatedAdminStoreRouteImport } from './routes/_authenticated/admin/store'
 import { Route as AuthenticatedAdminSupportRouteImport } from './routes/_authenticated/admin/support'
@@ -60,6 +149,8 @@ import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authentic
 import { Route as AuthenticatedDashboardIndexRouteImport } from './routes/_authenticated/dashboard/index'
 import { Route as AuthenticatedDashboardAnalyticsRouteImport } from './routes/_authenticated/dashboard/analytics'
 import { Route as AuthenticatedDashboardBlocksRouteImport } from './routes/_authenticated/dashboard/blocks'
+import { Route as AuthenticatedDashboardDynamicQrRouteImport } from './routes/_authenticated/dashboard/dynamic-qr'
+import { Route as AuthenticatedDashboardHostedRouteImport } from './routes/_authenticated/dashboard/hosted'
 import { Route as AuthenticatedDashboardLeadsRouteImport } from './routes/_authenticated/dashboard/leads'
 import { Route as AuthenticatedDashboardMediaKitRouteImport } from './routes/_authenticated/dashboard/media-kit'
 import { Route as AuthenticatedDashboardProfileRouteImport } from './routes/_authenticated/dashboard/profile'
@@ -107,6 +198,11 @@ const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
   path: '/forgot-password',
   getParentRoute: () => rootRouteImport,
 } as any)
+const HelpRoute = HelpRouteImport.update({
+  id: '/help',
+  path: '/help',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PricingRoute = PricingRouteImport.update({
   id: '/pricing',
   path: '/pricing',
@@ -142,9 +238,54 @@ const TermsRoute = TermsRouteImport.update({
   path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
+const UsernameBookRoute = UsernameBookRouteImport.update({
+  id: '/$username_/book',
+  path: '/$username/book',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UsernameContactRoute = UsernameContactRouteImport.update({
+  id: '/$username_/contact',
+  path: '/$username/contact',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UsernameEventRoute = UsernameEventRouteImport.update({
+  id: '/$username_/event',
+  path: '/$username/event',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UsernameFeedbackRoute = UsernameFeedbackRouteImport.update({
+  id: '/$username_/feedback',
+  path: '/$username/feedback',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const UsernameMediaKitRoute = UsernameMediaKitRouteImport.update({
   id: '/$username_/media-kit',
   path: '/$username/media-kit',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UsernameMenuRoute = UsernameMenuRouteImport.update({
+  id: '/$username_/menu',
+  path: '/$username/menu',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UsernameOffersRoute = UsernameOffersRouteImport.update({
+  id: '/$username_/offers',
+  path: '/$username/offers',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UsernamePayRoute = UsernamePayRouteImport.update({
+  id: '/$username_/pay',
+  path: '/$username/pay',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UsernameServicesRoute = UsernameServicesRouteImport.update({
+  id: '/$username_/services',
+  path: '/$username/services',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UsernameWifiRoute = UsernameWifiRouteImport.update({
+  id: '/$username_/wifi',
+  path: '/$username/wifi',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedAdminRouteRoute = AuthenticatedAdminRouteRouteImport.update({
@@ -168,6 +309,26 @@ const DTokenRoute = DTokenRouteImport.update({
   path: '/d/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const GuidesIndexRoute = GuidesIndexRouteImport.update({
+  id: '/guides/',
+  path: '/guides/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GuidesSlugRoute = GuidesSlugRouteImport.update({
+  id: '/guides/$slug',
+  path: '/guides/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const QIndexRoute = QIndexRouteImport.update({
+  id: '/q/',
+  path: '/q/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const QCodeRoute = QCodeRouteImport.update({
+  id: '/q/$code',
+  path: '/q/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RCodeRoute = RCodeRouteImport.update({
   id: '/r/$code',
   path: '/r/$code',
@@ -183,14 +344,209 @@ const ToolsIndexRoute = ToolsIndexRouteImport.update({
   path: '/tools/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ToolsAirbnbQrGeneratorRoute = ToolsAirbnbQrGeneratorRouteImport.update({
+  id: '/tools/airbnb-qr-generator',
+  path: '/tools/airbnb-qr-generator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsAmazonStorefrontQrGeneratorRoute =
+  ToolsAmazonStorefrontQrGeneratorRouteImport.update({
+    id: '/tools/amazon-storefront-qr-generator',
+    path: '/tools/amazon-storefront-qr-generator',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ToolsAppDownloadQrGeneratorRoute =
+  ToolsAppDownloadQrGeneratorRouteImport.update({
+    id: '/tools/app-download-qr-generator',
+    path: '/tools/app-download-qr-generator',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ToolsAppStoreQrGeneratorRoute =
+  ToolsAppStoreQrGeneratorRouteImport.update({
+    id: '/tools/app-store-qr-generator',
+    path: '/tools/app-store-qr-generator',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ToolsAppleMusicQrGeneratorRoute =
+  ToolsAppleMusicQrGeneratorRouteImport.update({
+    id: '/tools/apple-music-qr-generator',
+    path: '/tools/apple-music-qr-generator',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ToolsBioGeneratorRoute = ToolsBioGeneratorRouteImport.update({
   id: '/tools/bio-generator',
   path: '/tools/bio-generator',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ToolsBookingComQrGeneratorRoute =
+  ToolsBookingComQrGeneratorRouteImport.update({
+    id: '/tools/booking-com-qr-generator',
+    path: '/tools/booking-com-qr-generator',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ToolsBookingFormQrGeneratorRoute =
+  ToolsBookingFormQrGeneratorRouteImport.update({
+    id: '/tools/booking-form-qr-generator',
+    path: '/tools/booking-form-qr-generator',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ToolsBulkQrGeneratorRoute = ToolsBulkQrGeneratorRouteImport.update({
+  id: '/tools/bulk-qr-generator',
+  path: '/tools/bulk-qr-generator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsBusinessCardQrGeneratorRoute =
+  ToolsBusinessCardQrGeneratorRouteImport.update({
+    id: '/tools/business-card-qr-generator',
+    path: '/tools/business-card-qr-generator',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ToolsCalendlyQrGeneratorRoute =
+  ToolsCalendlyQrGeneratorRouteImport.update({
+    id: '/tools/calendly-qr-generator',
+    path: '/tools/calendly-qr-generator',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ToolsCanvaQrGeneratorRoute = ToolsCanvaQrGeneratorRouteImport.update({
+  id: '/tools/canva-qr-generator',
+  path: '/tools/canva-qr-generator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsCouponQrGeneratorRoute = ToolsCouponQrGeneratorRouteImport.update({
+  id: '/tools/coupon-qr-generator',
+  path: '/tools/coupon-qr-generator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsCryptoWalletQrGeneratorRoute =
+  ToolsCryptoWalletQrGeneratorRouteImport.update({
+    id: '/tools/crypto-wallet-qr-generator',
+    path: '/tools/crypto-wallet-qr-generator',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ToolsCustomQrGeneratorRoute = ToolsCustomQrGeneratorRouteImport.update({
   id: '/tools/custom-qr-generator',
   path: '/tools/custom-qr-generator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsDiscordQrGeneratorRoute = ToolsDiscordQrGeneratorRouteImport.update({
+  id: '/tools/discord-qr-generator',
+  path: '/tools/discord-qr-generator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsDiscountCalculatorRoute = ToolsDiscountCalculatorRouteImport.update({
+  id: '/tools/discount-calculator',
+  path: '/tools/discount-calculator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsEmailQrGeneratorRoute = ToolsEmailQrGeneratorRouteImport.update({
+  id: '/tools/email-qr-generator',
+  path: '/tools/email-qr-generator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsEmiCalculatorRoute = ToolsEmiCalculatorRouteImport.update({
+  id: '/tools/emi-calculator',
+  path: '/tools/emi-calculator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsEtsyQrGeneratorRoute = ToolsEtsyQrGeneratorRouteImport.update({
+  id: '/tools/etsy-qr-generator',
+  path: '/tools/etsy-qr-generator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsEventQrGeneratorRoute = ToolsEventQrGeneratorRouteImport.update({
+  id: '/tools/event-qr-generator',
+  path: '/tools/event-qr-generator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsFacebookQrGeneratorRoute =
+  ToolsFacebookQrGeneratorRouteImport.update({
+    id: '/tools/facebook-qr-generator',
+    path: '/tools/facebook-qr-generator',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ToolsFacetimeQrGeneratorRoute =
+  ToolsFacetimeQrGeneratorRouteImport.update({
+    id: '/tools/facetime-qr-generator',
+    path: '/tools/facetime-qr-generator',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ToolsFeedbackQrGeneratorRoute =
+  ToolsFeedbackQrGeneratorRouteImport.update({
+    id: '/tools/feedback-qr-generator',
+    path: '/tools/feedback-qr-generator',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ToolsGithubQrGeneratorRoute = ToolsGithubQrGeneratorRouteImport.update({
+  id: '/tools/github-qr-generator',
+  path: '/tools/github-qr-generator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsGmailQrGeneratorRoute = ToolsGmailQrGeneratorRouteImport.update({
+  id: '/tools/gmail-qr-generator',
+  path: '/tools/gmail-qr-generator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsGoogleDocsQrGeneratorRoute =
+  ToolsGoogleDocsQrGeneratorRouteImport.update({
+    id: '/tools/google-docs-qr-generator',
+    path: '/tools/google-docs-qr-generator',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ToolsGoogleDriveQrGeneratorRoute =
+  ToolsGoogleDriveQrGeneratorRouteImport.update({
+    id: '/tools/google-drive-qr-generator',
+    path: '/tools/google-drive-qr-generator',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ToolsGoogleFormsQrGeneratorRoute =
+  ToolsGoogleFormsQrGeneratorRouteImport.update({
+    id: '/tools/google-forms-qr-generator',
+    path: '/tools/google-forms-qr-generator',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ToolsGoogleMapsQrGeneratorRoute =
+  ToolsGoogleMapsQrGeneratorRouteImport.update({
+    id: '/tools/google-maps-qr-generator',
+    path: '/tools/google-maps-qr-generator',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ToolsGoogleMeetQrGeneratorRoute =
+  ToolsGoogleMeetQrGeneratorRouteImport.update({
+    id: '/tools/google-meet-qr-generator',
+    path: '/tools/google-meet-qr-generator',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ToolsGooglePlayQrGeneratorRoute =
+  ToolsGooglePlayQrGeneratorRouteImport.update({
+    id: '/tools/google-play-qr-generator',
+    path: '/tools/google-play-qr-generator',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ToolsGoogleReviewQrGeneratorRoute =
+  ToolsGoogleReviewQrGeneratorRouteImport.update({
+    id: '/tools/google-review-qr-generator',
+    path: '/tools/google-review-qr-generator',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ToolsGoogleSlidesQrGeneratorRoute =
+  ToolsGoogleSlidesQrGeneratorRouteImport.update({
+    id: '/tools/google-slides-qr-generator',
+    path: '/tools/google-slides-qr-generator',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ToolsGstCalculatorRoute = ToolsGstCalculatorRouteImport.update({
+  id: '/tools/gst-calculator',
+  path: '/tools/gst-calculator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsHashtagGeneratorRoute = ToolsHashtagGeneratorRouteImport.update({
+  id: '/tools/hashtag-generator',
+  path: '/tools/hashtag-generator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsImageQrGeneratorRoute = ToolsImageQrGeneratorRouteImport.update({
+  id: '/tools/image-qr-generator',
+  path: '/tools/image-qr-generator',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ToolsIncomeCalculatorRoute = ToolsIncomeCalculatorRouteImport.update({
@@ -198,9 +554,20 @@ const ToolsIncomeCalculatorRoute = ToolsIncomeCalculatorRouteImport.update({
   path: '/tools/income-calculator',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ToolsInstagramQrGeneratorRoute =
+  ToolsInstagramQrGeneratorRouteImport.update({
+    id: '/tools/instagram-qr-generator',
+    path: '/tools/instagram-qr-generator',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ToolsInvoiceGeneratorRoute = ToolsInvoiceGeneratorRouteImport.update({
   id: '/tools/invoice-generator',
   path: '/tools/invoice-generator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsLineQrGeneratorRoute = ToolsLineQrGeneratorRouteImport.update({
+  id: '/tools/line-qr-generator',
+  path: '/tools/line-qr-generator',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ToolsLinkInBioQrGeneratorRoute =
@@ -209,6 +576,71 @@ const ToolsLinkInBioQrGeneratorRoute =
     path: '/tools/link-in-bio-qr-generator',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ToolsLinkedinQrGeneratorRoute =
+  ToolsLinkedinQrGeneratorRouteImport.update({
+    id: '/tools/linkedin-qr-generator',
+    path: '/tools/linkedin-qr-generator',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ToolsLinktreeQrGeneratorRoute =
+  ToolsLinktreeQrGeneratorRouteImport.update({
+    id: '/tools/linktree-qr-generator',
+    path: '/tools/linktree-qr-generator',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ToolsLocationQrGeneratorRoute =
+  ToolsLocationQrGeneratorRouteImport.update({
+    id: '/tools/location-qr-generator',
+    path: '/tools/location-qr-generator',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ToolsMecardQrGeneratorRoute = ToolsMecardQrGeneratorRouteImport.update({
+  id: '/tools/mecard-qr-generator',
+  path: '/tools/mecard-qr-generator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsMenuQrGeneratorRoute = ToolsMenuQrGeneratorRouteImport.update({
+  id: '/tools/menu-qr-generator',
+  path: '/tools/menu-qr-generator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsMp3AudioQrGeneratorRoute =
+  ToolsMp3AudioQrGeneratorRouteImport.update({
+    id: '/tools/mp3-audio-qr-generator',
+    path: '/tools/mp3-audio-qr-generator',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ToolsNotionQrGeneratorRoute = ToolsNotionQrGeneratorRouteImport.update({
+  id: '/tools/notion-qr-generator',
+  path: '/tools/notion-qr-generator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsPaypalQrGeneratorRoute = ToolsPaypalQrGeneratorRouteImport.update({
+  id: '/tools/paypal-qr-generator',
+  path: '/tools/paypal-qr-generator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsPdfQrGeneratorRoute = ToolsPdfQrGeneratorRouteImport.update({
+  id: '/tools/pdf-qr-generator',
+  path: '/tools/pdf-qr-generator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsPhoneQrGeneratorRoute = ToolsPhoneQrGeneratorRouteImport.update({
+  id: '/tools/phone-qr-generator',
+  path: '/tools/phone-qr-generator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsPinterestQrGeneratorRoute =
+  ToolsPinterestQrGeneratorRouteImport.update({
+    id: '/tools/pinterest-qr-generator',
+    path: '/tools/pinterest-qr-generator',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ToolsPixQrGeneratorRoute = ToolsPixQrGeneratorRouteImport.update({
+  id: '/tools/pix-qr-generator',
+  path: '/tools/pix-qr-generator',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ToolsQrCodeScannerRoute = ToolsQrCodeScannerRouteImport.update({
   id: '/tools/qr-code-scanner',
   path: '/tools/qr-code-scanner',
@@ -219,6 +651,16 @@ const ToolsQrGeneratorRoute = ToolsQrGeneratorRouteImport.update({
   path: '/tools/qr-generator',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ToolsQrPosterMakerRoute = ToolsQrPosterMakerRouteImport.update({
+  id: '/tools/qr-poster-maker',
+  path: '/tools/qr-poster-maker',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsQrSafetyCheckerRoute = ToolsQrSafetyCheckerRouteImport.update({
+  id: '/tools/qr-safety-checker',
+  path: '/tools/qr-safety-checker',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ToolsRateCalculatorRoute = ToolsRateCalculatorRouteImport.update({
   id: '/tools/rate-calculator',
   path: '/tools/rate-calculator',
@@ -227,6 +669,89 @@ const ToolsRateCalculatorRoute = ToolsRateCalculatorRouteImport.update({
 const ToolsRazorpayCheckoutRoute = ToolsRazorpayCheckoutRouteImport.update({
   id: '/tools/razorpay-checkout',
   path: '/tools/razorpay-checkout',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsRazorpayQrGeneratorRoute =
+  ToolsRazorpayQrGeneratorRouteImport.update({
+    id: '/tools/razorpay-qr-generator',
+    path: '/tools/razorpay-qr-generator',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ToolsRedditQrGeneratorRoute = ToolsRedditQrGeneratorRouteImport.update({
+  id: '/tools/reddit-qr-generator',
+  path: '/tools/reddit-qr-generator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsRickrollQrGeneratorRoute =
+  ToolsRickrollQrGeneratorRouteImport.update({
+    id: '/tools/rickroll-qr-generator',
+    path: '/tools/rickroll-qr-generator',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ToolsSecretMessageQrGeneratorRoute =
+  ToolsSecretMessageQrGeneratorRouteImport.update({
+    id: '/tools/secret-message-qr-generator',
+    path: '/tools/secret-message-qr-generator',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ToolsShopifyStoreQrGeneratorRoute =
+  ToolsShopifyStoreQrGeneratorRouteImport.update({
+    id: '/tools/shopify-store-qr-generator',
+    path: '/tools/shopify-store-qr-generator',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ToolsSmsQrGeneratorRoute = ToolsSmsQrGeneratorRouteImport.update({
+  id: '/tools/sms-qr-generator',
+  path: '/tools/sms-qr-generator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsSnapchatQrGeneratorRoute =
+  ToolsSnapchatQrGeneratorRouteImport.update({
+    id: '/tools/snapchat-qr-generator',
+    path: '/tools/snapchat-qr-generator',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ToolsSocialQrGeneratorRoute = ToolsSocialQrGeneratorRouteImport.update({
+  id: '/tools/social-qr-generator',
+  path: '/tools/social-qr-generator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsSoundcloudQrGeneratorRoute =
+  ToolsSoundcloudQrGeneratorRouteImport.update({
+    id: '/tools/soundcloud-qr-generator',
+    path: '/tools/soundcloud-qr-generator',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ToolsSpotifyQrGeneratorRoute = ToolsSpotifyQrGeneratorRouteImport.update({
+  id: '/tools/spotify-qr-generator',
+  path: '/tools/spotify-qr-generator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsTelegramQrGeneratorRoute =
+  ToolsTelegramQrGeneratorRouteImport.update({
+    id: '/tools/telegram-qr-generator',
+    path: '/tools/telegram-qr-generator',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ToolsTextQrGeneratorRoute = ToolsTextQrGeneratorRouteImport.update({
+  id: '/tools/text-qr-generator',
+  path: '/tools/text-qr-generator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsTiktokQrGeneratorRoute = ToolsTiktokQrGeneratorRouteImport.update({
+  id: '/tools/tiktok-qr-generator',
+  path: '/tools/tiktok-qr-generator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsTripadvisorQrGeneratorRoute =
+  ToolsTripadvisorQrGeneratorRouteImport.update({
+    id: '/tools/tripadvisor-qr-generator',
+    path: '/tools/tripadvisor-qr-generator',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ToolsTwitchQrGeneratorRoute = ToolsTwitchQrGeneratorRouteImport.update({
+  id: '/tools/twitch-qr-generator',
+  path: '/tools/twitch-qr-generator',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ToolsUpiQrGeneratorRoute = ToolsUpiQrGeneratorRouteImport.update({
@@ -260,6 +785,41 @@ const ToolsWifiQrGeneratorRoute = ToolsWifiQrGeneratorRouteImport.update({
   path: '/tools/wifi-qr-generator',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ToolsXQrGeneratorRoute = ToolsXQrGeneratorRouteImport.update({
+  id: '/tools/x-qr-generator',
+  path: '/tools/x-qr-generator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsYoutubeQrGeneratorRoute = ToolsYoutubeQrGeneratorRouteImport.update({
+  id: '/tools/youtube-qr-generator',
+  path: '/tools/youtube-qr-generator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsZomatoQrGeneratorRoute = ToolsZomatoQrGeneratorRouteImport.update({
+  id: '/tools/zomato-qr-generator',
+  path: '/tools/zomato-qr-generator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsZoomQrGeneratorRoute = ToolsZoomQrGeneratorRouteImport.update({
+  id: '/tools/zoom-qr-generator',
+  path: '/tools/zoom-qr-generator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UsernameMenuSlugRoute = UsernameMenuSlugRouteImport.update({
+  id: '/$slug',
+  path: '/$slug',
+  getParentRoute: () => UsernameMenuRoute,
+} as any)
+const UsernameOffersSlugRoute = UsernameOffersSlugRouteImport.update({
+  id: '/$slug',
+  path: '/$slug',
+  getParentRoute: () => UsernameOffersRoute,
+} as any)
+const UsernameServicesSlugRoute = UsernameServicesSlugRouteImport.update({
+  id: '/$slug',
+  path: '/$slug',
+  getParentRoute: () => UsernameServicesRoute,
+} as any)
 const UsernameStoreSlugRoute = UsernameStoreSlugRouteImport.update({
   id: '/$username_/store/$slug',
   path: '/$username/store/$slug',
@@ -274,6 +834,12 @@ const AuthenticatedAdminAnnouncementsRoute =
   AuthenticatedAdminAnnouncementsRouteImport.update({
     id: '/announcements',
     path: '/announcements',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
+const AuthenticatedAdminIntegrationsRoute =
+  AuthenticatedAdminIntegrationsRouteImport.update({
+    id: '/integrations',
+    path: '/integrations',
     getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
 const AuthenticatedAdminModerationRoute =
@@ -291,6 +857,12 @@ const AuthenticatedAdminProfilesRoute =
   AuthenticatedAdminProfilesRouteImport.update({
     id: '/profiles',
     path: '/profiles',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
+const AuthenticatedAdminQrInventoryRoute =
+  AuthenticatedAdminQrInventoryRouteImport.update({
+    id: '/qr-inventory',
+    path: '/qr-inventory',
     getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
 const AuthenticatedAdminSettingsRoute =
@@ -331,6 +903,18 @@ const AuthenticatedDashboardBlocksRoute =
   AuthenticatedDashboardBlocksRouteImport.update({
     id: '/blocks',
     path: '/blocks',
+    getParentRoute: () => AuthenticatedDashboardRouteRoute,
+  } as any)
+const AuthenticatedDashboardDynamicQrRoute =
+  AuthenticatedDashboardDynamicQrRouteImport.update({
+    id: '/dynamic-qr',
+    path: '/dynamic-qr',
+    getParentRoute: () => AuthenticatedDashboardRouteRoute,
+  } as any)
+const AuthenticatedDashboardHostedRoute =
+  AuthenticatedDashboardHostedRouteImport.update({
+    id: '/hosted',
+    path: '/hosted',
     getParentRoute: () => AuthenticatedDashboardRouteRoute,
   } as any)
 const AuthenticatedDashboardLeadsRoute =
@@ -384,6 +968,7 @@ export interface FileRoutesByFullPath {
   '/cookie-policy': typeof CookiePolicyRoute
   '/features': typeof FeaturesRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/help': typeof HelpRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
   '/refund-policy': typeof RefundPolicyRoute
@@ -393,38 +978,128 @@ export interface FileRoutesByFullPath {
   '/terms': typeof TermsRoute
   '/admin': typeof AuthenticatedAdminRouteRouteWithChildren
   '/dashboard': typeof AuthenticatedDashboardRouteRouteWithChildren
+  '/$username/book': typeof UsernameBookRoute
+  '/$username/contact': typeof UsernameContactRoute
+  '/$username/event': typeof UsernameEventRoute
+  '/$username/feedback': typeof UsernameFeedbackRoute
   '/$username/media-kit': typeof UsernameMediaKitRoute
+  '/$username/menu': typeof UsernameMenuRouteWithChildren
+  '/$username/offers': typeof UsernameOffersRouteWithChildren
+  '/$username/pay': typeof UsernamePayRoute
+  '/$username/services': typeof UsernameServicesRouteWithChildren
+  '/$username/wifi': typeof UsernameWifiRoute
   '/moderator': typeof AuthenticatedModeratorRoute
   '/d/$token': typeof DTokenRoute
+  '/guides/$slug': typeof GuidesSlugRoute
+  '/q/$code': typeof QCodeRoute
   '/r/$code': typeof RCodeRoute
   '/s/$code': typeof SCodeRoute
+  '/tools/airbnb-qr-generator': typeof ToolsAirbnbQrGeneratorRoute
+  '/tools/amazon-storefront-qr-generator': typeof ToolsAmazonStorefrontQrGeneratorRoute
+  '/tools/app-download-qr-generator': typeof ToolsAppDownloadQrGeneratorRoute
+  '/tools/app-store-qr-generator': typeof ToolsAppStoreQrGeneratorRoute
+  '/tools/apple-music-qr-generator': typeof ToolsAppleMusicQrGeneratorRoute
   '/tools/bio-generator': typeof ToolsBioGeneratorRoute
+  '/tools/booking-com-qr-generator': typeof ToolsBookingComQrGeneratorRoute
+  '/tools/booking-form-qr-generator': typeof ToolsBookingFormQrGeneratorRoute
+  '/tools/bulk-qr-generator': typeof ToolsBulkQrGeneratorRoute
+  '/tools/business-card-qr-generator': typeof ToolsBusinessCardQrGeneratorRoute
+  '/tools/calendly-qr-generator': typeof ToolsCalendlyQrGeneratorRoute
+  '/tools/canva-qr-generator': typeof ToolsCanvaQrGeneratorRoute
+  '/tools/coupon-qr-generator': typeof ToolsCouponQrGeneratorRoute
+  '/tools/crypto-wallet-qr-generator': typeof ToolsCryptoWalletQrGeneratorRoute
   '/tools/custom-qr-generator': typeof ToolsCustomQrGeneratorRoute
+  '/tools/discord-qr-generator': typeof ToolsDiscordQrGeneratorRoute
+  '/tools/discount-calculator': typeof ToolsDiscountCalculatorRoute
+  '/tools/email-qr-generator': typeof ToolsEmailQrGeneratorRoute
+  '/tools/emi-calculator': typeof ToolsEmiCalculatorRoute
+  '/tools/etsy-qr-generator': typeof ToolsEtsyQrGeneratorRoute
+  '/tools/event-qr-generator': typeof ToolsEventQrGeneratorRoute
+  '/tools/facebook-qr-generator': typeof ToolsFacebookQrGeneratorRoute
+  '/tools/facetime-qr-generator': typeof ToolsFacetimeQrGeneratorRoute
+  '/tools/feedback-qr-generator': typeof ToolsFeedbackQrGeneratorRoute
+  '/tools/github-qr-generator': typeof ToolsGithubQrGeneratorRoute
+  '/tools/gmail-qr-generator': typeof ToolsGmailQrGeneratorRoute
+  '/tools/google-docs-qr-generator': typeof ToolsGoogleDocsQrGeneratorRoute
+  '/tools/google-drive-qr-generator': typeof ToolsGoogleDriveQrGeneratorRoute
+  '/tools/google-forms-qr-generator': typeof ToolsGoogleFormsQrGeneratorRoute
+  '/tools/google-maps-qr-generator': typeof ToolsGoogleMapsQrGeneratorRoute
+  '/tools/google-meet-qr-generator': typeof ToolsGoogleMeetQrGeneratorRoute
+  '/tools/google-play-qr-generator': typeof ToolsGooglePlayQrGeneratorRoute
+  '/tools/google-review-qr-generator': typeof ToolsGoogleReviewQrGeneratorRoute
+  '/tools/google-slides-qr-generator': typeof ToolsGoogleSlidesQrGeneratorRoute
+  '/tools/gst-calculator': typeof ToolsGstCalculatorRoute
+  '/tools/hashtag-generator': typeof ToolsHashtagGeneratorRoute
+  '/tools/image-qr-generator': typeof ToolsImageQrGeneratorRoute
   '/tools/income-calculator': typeof ToolsIncomeCalculatorRoute
+  '/tools/instagram-qr-generator': typeof ToolsInstagramQrGeneratorRoute
   '/tools/invoice-generator': typeof ToolsInvoiceGeneratorRoute
+  '/tools/line-qr-generator': typeof ToolsLineQrGeneratorRoute
   '/tools/link-in-bio-qr-generator': typeof ToolsLinkInBioQrGeneratorRoute
+  '/tools/linkedin-qr-generator': typeof ToolsLinkedinQrGeneratorRoute
+  '/tools/linktree-qr-generator': typeof ToolsLinktreeQrGeneratorRoute
+  '/tools/location-qr-generator': typeof ToolsLocationQrGeneratorRoute
+  '/tools/mecard-qr-generator': typeof ToolsMecardQrGeneratorRoute
+  '/tools/menu-qr-generator': typeof ToolsMenuQrGeneratorRoute
+  '/tools/mp3-audio-qr-generator': typeof ToolsMp3AudioQrGeneratorRoute
+  '/tools/notion-qr-generator': typeof ToolsNotionQrGeneratorRoute
+  '/tools/paypal-qr-generator': typeof ToolsPaypalQrGeneratorRoute
+  '/tools/pdf-qr-generator': typeof ToolsPdfQrGeneratorRoute
+  '/tools/phone-qr-generator': typeof ToolsPhoneQrGeneratorRoute
+  '/tools/pinterest-qr-generator': typeof ToolsPinterestQrGeneratorRoute
+  '/tools/pix-qr-generator': typeof ToolsPixQrGeneratorRoute
   '/tools/qr-code-scanner': typeof ToolsQrCodeScannerRoute
   '/tools/qr-generator': typeof ToolsQrGeneratorRoute
+  '/tools/qr-poster-maker': typeof ToolsQrPosterMakerRoute
+  '/tools/qr-safety-checker': typeof ToolsQrSafetyCheckerRoute
   '/tools/rate-calculator': typeof ToolsRateCalculatorRoute
   '/tools/razorpay-checkout': typeof ToolsRazorpayCheckoutRoute
+  '/tools/razorpay-qr-generator': typeof ToolsRazorpayQrGeneratorRoute
+  '/tools/reddit-qr-generator': typeof ToolsRedditQrGeneratorRoute
+  '/tools/rickroll-qr-generator': typeof ToolsRickrollQrGeneratorRoute
+  '/tools/secret-message-qr-generator': typeof ToolsSecretMessageQrGeneratorRoute
+  '/tools/shopify-store-qr-generator': typeof ToolsShopifyStoreQrGeneratorRoute
+  '/tools/sms-qr-generator': typeof ToolsSmsQrGeneratorRoute
+  '/tools/snapchat-qr-generator': typeof ToolsSnapchatQrGeneratorRoute
+  '/tools/social-qr-generator': typeof ToolsSocialQrGeneratorRoute
+  '/tools/soundcloud-qr-generator': typeof ToolsSoundcloudQrGeneratorRoute
+  '/tools/spotify-qr-generator': typeof ToolsSpotifyQrGeneratorRoute
+  '/tools/telegram-qr-generator': typeof ToolsTelegramQrGeneratorRoute
+  '/tools/text-qr-generator': typeof ToolsTextQrGeneratorRoute
+  '/tools/tiktok-qr-generator': typeof ToolsTiktokQrGeneratorRoute
+  '/tools/tripadvisor-qr-generator': typeof ToolsTripadvisorQrGeneratorRoute
+  '/tools/twitch-qr-generator': typeof ToolsTwitchQrGeneratorRoute
   '/tools/upi-qr-generator': typeof ToolsUpiQrGeneratorRoute
   '/tools/url-qr-generator': typeof ToolsUrlQrGeneratorRoute
   '/tools/utm-builder': typeof ToolsUtmBuilderRoute
   '/tools/vcard-qr-generator': typeof ToolsVcardQrGeneratorRoute
   '/tools/whatsapp-qr-generator': typeof ToolsWhatsappQrGeneratorRoute
   '/tools/wifi-qr-generator': typeof ToolsWifiQrGeneratorRoute
+  '/tools/x-qr-generator': typeof ToolsXQrGeneratorRoute
+  '/tools/youtube-qr-generator': typeof ToolsYoutubeQrGeneratorRoute
+  '/tools/zomato-qr-generator': typeof ToolsZomatoQrGeneratorRoute
+  '/tools/zoom-qr-generator': typeof ToolsZoomQrGeneratorRoute
+  '/guides/': typeof GuidesIndexRoute
+  '/q/': typeof QIndexRoute
   '/tools/': typeof ToolsIndexRoute
+  '/$username/menu/$slug': typeof UsernameMenuSlugRoute
+  '/$username/offers/$slug': typeof UsernameOffersSlugRoute
+  '/$username/services/$slug': typeof UsernameServicesSlugRoute
   '/$username/store/$slug': typeof UsernameStoreSlugRoute
   '/admin/announcements': typeof AuthenticatedAdminAnnouncementsRoute
+  '/admin/integrations': typeof AuthenticatedAdminIntegrationsRoute
   '/admin/moderation': typeof AuthenticatedAdminModerationRoute
   '/admin/plans': typeof AuthenticatedAdminPlansRoute
   '/admin/profiles': typeof AuthenticatedAdminProfilesRoute
+  '/admin/qr-inventory': typeof AuthenticatedAdminQrInventoryRoute
   '/admin/settings': typeof AuthenticatedAdminSettingsRoute
   '/admin/store': typeof AuthenticatedAdminStoreRoute
   '/admin/support': typeof AuthenticatedAdminSupportRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/dashboard/analytics': typeof AuthenticatedDashboardAnalyticsRoute
   '/dashboard/blocks': typeof AuthenticatedDashboardBlocksRoute
+  '/dashboard/dynamic-qr': typeof AuthenticatedDashboardDynamicQrRoute
+  '/dashboard/hosted': typeof AuthenticatedDashboardHostedRoute
   '/dashboard/leads': typeof AuthenticatedDashboardLeadsRoute
   '/dashboard/media-kit': typeof AuthenticatedDashboardMediaKitRoute
   '/dashboard/profile': typeof AuthenticatedDashboardProfileRoute
@@ -443,6 +1118,7 @@ export interface FileRoutesByTo {
   '/cookie-policy': typeof CookiePolicyRoute
   '/features': typeof FeaturesRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/help': typeof HelpRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
   '/refund-policy': typeof RefundPolicyRoute
@@ -450,38 +1126,128 @@ export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/terms': typeof TermsRoute
+  '/$username/book': typeof UsernameBookRoute
+  '/$username/contact': typeof UsernameContactRoute
+  '/$username/event': typeof UsernameEventRoute
+  '/$username/feedback': typeof UsernameFeedbackRoute
   '/$username/media-kit': typeof UsernameMediaKitRoute
+  '/$username/menu': typeof UsernameMenuRouteWithChildren
+  '/$username/offers': typeof UsernameOffersRouteWithChildren
+  '/$username/pay': typeof UsernamePayRoute
+  '/$username/services': typeof UsernameServicesRouteWithChildren
+  '/$username/wifi': typeof UsernameWifiRoute
   '/moderator': typeof AuthenticatedModeratorRoute
   '/d/$token': typeof DTokenRoute
+  '/guides/$slug': typeof GuidesSlugRoute
+  '/q/$code': typeof QCodeRoute
   '/r/$code': typeof RCodeRoute
   '/s/$code': typeof SCodeRoute
+  '/tools/airbnb-qr-generator': typeof ToolsAirbnbQrGeneratorRoute
+  '/tools/amazon-storefront-qr-generator': typeof ToolsAmazonStorefrontQrGeneratorRoute
+  '/tools/app-download-qr-generator': typeof ToolsAppDownloadQrGeneratorRoute
+  '/tools/app-store-qr-generator': typeof ToolsAppStoreQrGeneratorRoute
+  '/tools/apple-music-qr-generator': typeof ToolsAppleMusicQrGeneratorRoute
   '/tools/bio-generator': typeof ToolsBioGeneratorRoute
+  '/tools/booking-com-qr-generator': typeof ToolsBookingComQrGeneratorRoute
+  '/tools/booking-form-qr-generator': typeof ToolsBookingFormQrGeneratorRoute
+  '/tools/bulk-qr-generator': typeof ToolsBulkQrGeneratorRoute
+  '/tools/business-card-qr-generator': typeof ToolsBusinessCardQrGeneratorRoute
+  '/tools/calendly-qr-generator': typeof ToolsCalendlyQrGeneratorRoute
+  '/tools/canva-qr-generator': typeof ToolsCanvaQrGeneratorRoute
+  '/tools/coupon-qr-generator': typeof ToolsCouponQrGeneratorRoute
+  '/tools/crypto-wallet-qr-generator': typeof ToolsCryptoWalletQrGeneratorRoute
   '/tools/custom-qr-generator': typeof ToolsCustomQrGeneratorRoute
+  '/tools/discord-qr-generator': typeof ToolsDiscordQrGeneratorRoute
+  '/tools/discount-calculator': typeof ToolsDiscountCalculatorRoute
+  '/tools/email-qr-generator': typeof ToolsEmailQrGeneratorRoute
+  '/tools/emi-calculator': typeof ToolsEmiCalculatorRoute
+  '/tools/etsy-qr-generator': typeof ToolsEtsyQrGeneratorRoute
+  '/tools/event-qr-generator': typeof ToolsEventQrGeneratorRoute
+  '/tools/facebook-qr-generator': typeof ToolsFacebookQrGeneratorRoute
+  '/tools/facetime-qr-generator': typeof ToolsFacetimeQrGeneratorRoute
+  '/tools/feedback-qr-generator': typeof ToolsFeedbackQrGeneratorRoute
+  '/tools/github-qr-generator': typeof ToolsGithubQrGeneratorRoute
+  '/tools/gmail-qr-generator': typeof ToolsGmailQrGeneratorRoute
+  '/tools/google-docs-qr-generator': typeof ToolsGoogleDocsQrGeneratorRoute
+  '/tools/google-drive-qr-generator': typeof ToolsGoogleDriveQrGeneratorRoute
+  '/tools/google-forms-qr-generator': typeof ToolsGoogleFormsQrGeneratorRoute
+  '/tools/google-maps-qr-generator': typeof ToolsGoogleMapsQrGeneratorRoute
+  '/tools/google-meet-qr-generator': typeof ToolsGoogleMeetQrGeneratorRoute
+  '/tools/google-play-qr-generator': typeof ToolsGooglePlayQrGeneratorRoute
+  '/tools/google-review-qr-generator': typeof ToolsGoogleReviewQrGeneratorRoute
+  '/tools/google-slides-qr-generator': typeof ToolsGoogleSlidesQrGeneratorRoute
+  '/tools/gst-calculator': typeof ToolsGstCalculatorRoute
+  '/tools/hashtag-generator': typeof ToolsHashtagGeneratorRoute
+  '/tools/image-qr-generator': typeof ToolsImageQrGeneratorRoute
   '/tools/income-calculator': typeof ToolsIncomeCalculatorRoute
+  '/tools/instagram-qr-generator': typeof ToolsInstagramQrGeneratorRoute
   '/tools/invoice-generator': typeof ToolsInvoiceGeneratorRoute
+  '/tools/line-qr-generator': typeof ToolsLineQrGeneratorRoute
   '/tools/link-in-bio-qr-generator': typeof ToolsLinkInBioQrGeneratorRoute
+  '/tools/linkedin-qr-generator': typeof ToolsLinkedinQrGeneratorRoute
+  '/tools/linktree-qr-generator': typeof ToolsLinktreeQrGeneratorRoute
+  '/tools/location-qr-generator': typeof ToolsLocationQrGeneratorRoute
+  '/tools/mecard-qr-generator': typeof ToolsMecardQrGeneratorRoute
+  '/tools/menu-qr-generator': typeof ToolsMenuQrGeneratorRoute
+  '/tools/mp3-audio-qr-generator': typeof ToolsMp3AudioQrGeneratorRoute
+  '/tools/notion-qr-generator': typeof ToolsNotionQrGeneratorRoute
+  '/tools/paypal-qr-generator': typeof ToolsPaypalQrGeneratorRoute
+  '/tools/pdf-qr-generator': typeof ToolsPdfQrGeneratorRoute
+  '/tools/phone-qr-generator': typeof ToolsPhoneQrGeneratorRoute
+  '/tools/pinterest-qr-generator': typeof ToolsPinterestQrGeneratorRoute
+  '/tools/pix-qr-generator': typeof ToolsPixQrGeneratorRoute
   '/tools/qr-code-scanner': typeof ToolsQrCodeScannerRoute
   '/tools/qr-generator': typeof ToolsQrGeneratorRoute
+  '/tools/qr-poster-maker': typeof ToolsQrPosterMakerRoute
+  '/tools/qr-safety-checker': typeof ToolsQrSafetyCheckerRoute
   '/tools/rate-calculator': typeof ToolsRateCalculatorRoute
   '/tools/razorpay-checkout': typeof ToolsRazorpayCheckoutRoute
+  '/tools/razorpay-qr-generator': typeof ToolsRazorpayQrGeneratorRoute
+  '/tools/reddit-qr-generator': typeof ToolsRedditQrGeneratorRoute
+  '/tools/rickroll-qr-generator': typeof ToolsRickrollQrGeneratorRoute
+  '/tools/secret-message-qr-generator': typeof ToolsSecretMessageQrGeneratorRoute
+  '/tools/shopify-store-qr-generator': typeof ToolsShopifyStoreQrGeneratorRoute
+  '/tools/sms-qr-generator': typeof ToolsSmsQrGeneratorRoute
+  '/tools/snapchat-qr-generator': typeof ToolsSnapchatQrGeneratorRoute
+  '/tools/social-qr-generator': typeof ToolsSocialQrGeneratorRoute
+  '/tools/soundcloud-qr-generator': typeof ToolsSoundcloudQrGeneratorRoute
+  '/tools/spotify-qr-generator': typeof ToolsSpotifyQrGeneratorRoute
+  '/tools/telegram-qr-generator': typeof ToolsTelegramQrGeneratorRoute
+  '/tools/text-qr-generator': typeof ToolsTextQrGeneratorRoute
+  '/tools/tiktok-qr-generator': typeof ToolsTiktokQrGeneratorRoute
+  '/tools/tripadvisor-qr-generator': typeof ToolsTripadvisorQrGeneratorRoute
+  '/tools/twitch-qr-generator': typeof ToolsTwitchQrGeneratorRoute
   '/tools/upi-qr-generator': typeof ToolsUpiQrGeneratorRoute
   '/tools/url-qr-generator': typeof ToolsUrlQrGeneratorRoute
   '/tools/utm-builder': typeof ToolsUtmBuilderRoute
   '/tools/vcard-qr-generator': typeof ToolsVcardQrGeneratorRoute
   '/tools/whatsapp-qr-generator': typeof ToolsWhatsappQrGeneratorRoute
   '/tools/wifi-qr-generator': typeof ToolsWifiQrGeneratorRoute
+  '/tools/x-qr-generator': typeof ToolsXQrGeneratorRoute
+  '/tools/youtube-qr-generator': typeof ToolsYoutubeQrGeneratorRoute
+  '/tools/zomato-qr-generator': typeof ToolsZomatoQrGeneratorRoute
+  '/tools/zoom-qr-generator': typeof ToolsZoomQrGeneratorRoute
+  '/guides': typeof GuidesIndexRoute
+  '/q': typeof QIndexRoute
   '/tools': typeof ToolsIndexRoute
+  '/$username/menu/$slug': typeof UsernameMenuSlugRoute
+  '/$username/offers/$slug': typeof UsernameOffersSlugRoute
+  '/$username/services/$slug': typeof UsernameServicesSlugRoute
   '/$username/store/$slug': typeof UsernameStoreSlugRoute
   '/admin/announcements': typeof AuthenticatedAdminAnnouncementsRoute
+  '/admin/integrations': typeof AuthenticatedAdminIntegrationsRoute
   '/admin/moderation': typeof AuthenticatedAdminModerationRoute
   '/admin/plans': typeof AuthenticatedAdminPlansRoute
   '/admin/profiles': typeof AuthenticatedAdminProfilesRoute
+  '/admin/qr-inventory': typeof AuthenticatedAdminQrInventoryRoute
   '/admin/settings': typeof AuthenticatedAdminSettingsRoute
   '/admin/store': typeof AuthenticatedAdminStoreRoute
   '/admin/support': typeof AuthenticatedAdminSupportRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/dashboard/analytics': typeof AuthenticatedDashboardAnalyticsRoute
   '/dashboard/blocks': typeof AuthenticatedDashboardBlocksRoute
+  '/dashboard/dynamic-qr': typeof AuthenticatedDashboardDynamicQrRoute
+  '/dashboard/hosted': typeof AuthenticatedDashboardHostedRoute
   '/dashboard/leads': typeof AuthenticatedDashboardLeadsRoute
   '/dashboard/media-kit': typeof AuthenticatedDashboardMediaKitRoute
   '/dashboard/profile': typeof AuthenticatedDashboardProfileRoute
@@ -502,6 +1268,7 @@ export interface FileRoutesById {
   '/cookie-policy': typeof CookiePolicyRoute
   '/features': typeof FeaturesRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/help': typeof HelpRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
   '/refund-policy': typeof RefundPolicyRoute
@@ -511,38 +1278,128 @@ export interface FileRoutesById {
   '/terms': typeof TermsRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteRouteWithChildren
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRouteRouteWithChildren
+  '/$username_/book': typeof UsernameBookRoute
+  '/$username_/contact': typeof UsernameContactRoute
+  '/$username_/event': typeof UsernameEventRoute
+  '/$username_/feedback': typeof UsernameFeedbackRoute
   '/$username_/media-kit': typeof UsernameMediaKitRoute
+  '/$username_/menu': typeof UsernameMenuRouteWithChildren
+  '/$username_/offers': typeof UsernameOffersRouteWithChildren
+  '/$username_/pay': typeof UsernamePayRoute
+  '/$username_/services': typeof UsernameServicesRouteWithChildren
+  '/$username_/wifi': typeof UsernameWifiRoute
   '/_authenticated/moderator': typeof AuthenticatedModeratorRoute
   '/d/$token': typeof DTokenRoute
+  '/guides/$slug': typeof GuidesSlugRoute
+  '/q/$code': typeof QCodeRoute
   '/r/$code': typeof RCodeRoute
   '/s/$code': typeof SCodeRoute
+  '/tools/airbnb-qr-generator': typeof ToolsAirbnbQrGeneratorRoute
+  '/tools/amazon-storefront-qr-generator': typeof ToolsAmazonStorefrontQrGeneratorRoute
+  '/tools/app-download-qr-generator': typeof ToolsAppDownloadQrGeneratorRoute
+  '/tools/app-store-qr-generator': typeof ToolsAppStoreQrGeneratorRoute
+  '/tools/apple-music-qr-generator': typeof ToolsAppleMusicQrGeneratorRoute
   '/tools/bio-generator': typeof ToolsBioGeneratorRoute
+  '/tools/booking-com-qr-generator': typeof ToolsBookingComQrGeneratorRoute
+  '/tools/booking-form-qr-generator': typeof ToolsBookingFormQrGeneratorRoute
+  '/tools/bulk-qr-generator': typeof ToolsBulkQrGeneratorRoute
+  '/tools/business-card-qr-generator': typeof ToolsBusinessCardQrGeneratorRoute
+  '/tools/calendly-qr-generator': typeof ToolsCalendlyQrGeneratorRoute
+  '/tools/canva-qr-generator': typeof ToolsCanvaQrGeneratorRoute
+  '/tools/coupon-qr-generator': typeof ToolsCouponQrGeneratorRoute
+  '/tools/crypto-wallet-qr-generator': typeof ToolsCryptoWalletQrGeneratorRoute
   '/tools/custom-qr-generator': typeof ToolsCustomQrGeneratorRoute
+  '/tools/discord-qr-generator': typeof ToolsDiscordQrGeneratorRoute
+  '/tools/discount-calculator': typeof ToolsDiscountCalculatorRoute
+  '/tools/email-qr-generator': typeof ToolsEmailQrGeneratorRoute
+  '/tools/emi-calculator': typeof ToolsEmiCalculatorRoute
+  '/tools/etsy-qr-generator': typeof ToolsEtsyQrGeneratorRoute
+  '/tools/event-qr-generator': typeof ToolsEventQrGeneratorRoute
+  '/tools/facebook-qr-generator': typeof ToolsFacebookQrGeneratorRoute
+  '/tools/facetime-qr-generator': typeof ToolsFacetimeQrGeneratorRoute
+  '/tools/feedback-qr-generator': typeof ToolsFeedbackQrGeneratorRoute
+  '/tools/github-qr-generator': typeof ToolsGithubQrGeneratorRoute
+  '/tools/gmail-qr-generator': typeof ToolsGmailQrGeneratorRoute
+  '/tools/google-docs-qr-generator': typeof ToolsGoogleDocsQrGeneratorRoute
+  '/tools/google-drive-qr-generator': typeof ToolsGoogleDriveQrGeneratorRoute
+  '/tools/google-forms-qr-generator': typeof ToolsGoogleFormsQrGeneratorRoute
+  '/tools/google-maps-qr-generator': typeof ToolsGoogleMapsQrGeneratorRoute
+  '/tools/google-meet-qr-generator': typeof ToolsGoogleMeetQrGeneratorRoute
+  '/tools/google-play-qr-generator': typeof ToolsGooglePlayQrGeneratorRoute
+  '/tools/google-review-qr-generator': typeof ToolsGoogleReviewQrGeneratorRoute
+  '/tools/google-slides-qr-generator': typeof ToolsGoogleSlidesQrGeneratorRoute
+  '/tools/gst-calculator': typeof ToolsGstCalculatorRoute
+  '/tools/hashtag-generator': typeof ToolsHashtagGeneratorRoute
+  '/tools/image-qr-generator': typeof ToolsImageQrGeneratorRoute
   '/tools/income-calculator': typeof ToolsIncomeCalculatorRoute
+  '/tools/instagram-qr-generator': typeof ToolsInstagramQrGeneratorRoute
   '/tools/invoice-generator': typeof ToolsInvoiceGeneratorRoute
+  '/tools/line-qr-generator': typeof ToolsLineQrGeneratorRoute
   '/tools/link-in-bio-qr-generator': typeof ToolsLinkInBioQrGeneratorRoute
+  '/tools/linkedin-qr-generator': typeof ToolsLinkedinQrGeneratorRoute
+  '/tools/linktree-qr-generator': typeof ToolsLinktreeQrGeneratorRoute
+  '/tools/location-qr-generator': typeof ToolsLocationQrGeneratorRoute
+  '/tools/mecard-qr-generator': typeof ToolsMecardQrGeneratorRoute
+  '/tools/menu-qr-generator': typeof ToolsMenuQrGeneratorRoute
+  '/tools/mp3-audio-qr-generator': typeof ToolsMp3AudioQrGeneratorRoute
+  '/tools/notion-qr-generator': typeof ToolsNotionQrGeneratorRoute
+  '/tools/paypal-qr-generator': typeof ToolsPaypalQrGeneratorRoute
+  '/tools/pdf-qr-generator': typeof ToolsPdfQrGeneratorRoute
+  '/tools/phone-qr-generator': typeof ToolsPhoneQrGeneratorRoute
+  '/tools/pinterest-qr-generator': typeof ToolsPinterestQrGeneratorRoute
+  '/tools/pix-qr-generator': typeof ToolsPixQrGeneratorRoute
   '/tools/qr-code-scanner': typeof ToolsQrCodeScannerRoute
   '/tools/qr-generator': typeof ToolsQrGeneratorRoute
+  '/tools/qr-poster-maker': typeof ToolsQrPosterMakerRoute
+  '/tools/qr-safety-checker': typeof ToolsQrSafetyCheckerRoute
   '/tools/rate-calculator': typeof ToolsRateCalculatorRoute
   '/tools/razorpay-checkout': typeof ToolsRazorpayCheckoutRoute
+  '/tools/razorpay-qr-generator': typeof ToolsRazorpayQrGeneratorRoute
+  '/tools/reddit-qr-generator': typeof ToolsRedditQrGeneratorRoute
+  '/tools/rickroll-qr-generator': typeof ToolsRickrollQrGeneratorRoute
+  '/tools/secret-message-qr-generator': typeof ToolsSecretMessageQrGeneratorRoute
+  '/tools/shopify-store-qr-generator': typeof ToolsShopifyStoreQrGeneratorRoute
+  '/tools/sms-qr-generator': typeof ToolsSmsQrGeneratorRoute
+  '/tools/snapchat-qr-generator': typeof ToolsSnapchatQrGeneratorRoute
+  '/tools/social-qr-generator': typeof ToolsSocialQrGeneratorRoute
+  '/tools/soundcloud-qr-generator': typeof ToolsSoundcloudQrGeneratorRoute
+  '/tools/spotify-qr-generator': typeof ToolsSpotifyQrGeneratorRoute
+  '/tools/telegram-qr-generator': typeof ToolsTelegramQrGeneratorRoute
+  '/tools/text-qr-generator': typeof ToolsTextQrGeneratorRoute
+  '/tools/tiktok-qr-generator': typeof ToolsTiktokQrGeneratorRoute
+  '/tools/tripadvisor-qr-generator': typeof ToolsTripadvisorQrGeneratorRoute
+  '/tools/twitch-qr-generator': typeof ToolsTwitchQrGeneratorRoute
   '/tools/upi-qr-generator': typeof ToolsUpiQrGeneratorRoute
   '/tools/url-qr-generator': typeof ToolsUrlQrGeneratorRoute
   '/tools/utm-builder': typeof ToolsUtmBuilderRoute
   '/tools/vcard-qr-generator': typeof ToolsVcardQrGeneratorRoute
   '/tools/whatsapp-qr-generator': typeof ToolsWhatsappQrGeneratorRoute
   '/tools/wifi-qr-generator': typeof ToolsWifiQrGeneratorRoute
+  '/tools/x-qr-generator': typeof ToolsXQrGeneratorRoute
+  '/tools/youtube-qr-generator': typeof ToolsYoutubeQrGeneratorRoute
+  '/tools/zomato-qr-generator': typeof ToolsZomatoQrGeneratorRoute
+  '/tools/zoom-qr-generator': typeof ToolsZoomQrGeneratorRoute
+  '/guides/': typeof GuidesIndexRoute
+  '/q/': typeof QIndexRoute
   '/tools/': typeof ToolsIndexRoute
+  '/$username_/menu/$slug': typeof UsernameMenuSlugRoute
+  '/$username_/offers/$slug': typeof UsernameOffersSlugRoute
+  '/$username_/services/$slug': typeof UsernameServicesSlugRoute
   '/$username_/store/$slug': typeof UsernameStoreSlugRoute
   '/_authenticated/admin/announcements': typeof AuthenticatedAdminAnnouncementsRoute
+  '/_authenticated/admin/integrations': typeof AuthenticatedAdminIntegrationsRoute
   '/_authenticated/admin/moderation': typeof AuthenticatedAdminModerationRoute
   '/_authenticated/admin/plans': typeof AuthenticatedAdminPlansRoute
   '/_authenticated/admin/profiles': typeof AuthenticatedAdminProfilesRoute
+  '/_authenticated/admin/qr-inventory': typeof AuthenticatedAdminQrInventoryRoute
   '/_authenticated/admin/settings': typeof AuthenticatedAdminSettingsRoute
   '/_authenticated/admin/store': typeof AuthenticatedAdminStoreRoute
   '/_authenticated/admin/support': typeof AuthenticatedAdminSupportRoute
   '/_authenticated/admin/users': typeof AuthenticatedAdminUsersRoute
   '/_authenticated/dashboard/analytics': typeof AuthenticatedDashboardAnalyticsRoute
   '/_authenticated/dashboard/blocks': typeof AuthenticatedDashboardBlocksRoute
+  '/_authenticated/dashboard/dynamic-qr': typeof AuthenticatedDashboardDynamicQrRoute
+  '/_authenticated/dashboard/hosted': typeof AuthenticatedDashboardHostedRoute
   '/_authenticated/dashboard/leads': typeof AuthenticatedDashboardLeadsRoute
   '/_authenticated/dashboard/media-kit': typeof AuthenticatedDashboardMediaKitRoute
   '/_authenticated/dashboard/profile': typeof AuthenticatedDashboardProfileRoute
@@ -563,6 +1420,7 @@ export interface FileRouteTypes {
     | '/cookie-policy'
     | '/features'
     | '/forgot-password'
+    | '/help'
     | '/pricing'
     | '/privacy'
     | '/refund-policy'
@@ -572,38 +1430,128 @@ export interface FileRouteTypes {
     | '/terms'
     | '/admin'
     | '/dashboard'
+    | '/$username/book'
+    | '/$username/contact'
+    | '/$username/event'
+    | '/$username/feedback'
     | '/$username/media-kit'
+    | '/$username/menu'
+    | '/$username/offers'
+    | '/$username/pay'
+    | '/$username/services'
+    | '/$username/wifi'
     | '/moderator'
     | '/d/$token'
+    | '/guides/$slug'
+    | '/q/$code'
     | '/r/$code'
     | '/s/$code'
+    | '/tools/airbnb-qr-generator'
+    | '/tools/amazon-storefront-qr-generator'
+    | '/tools/app-download-qr-generator'
+    | '/tools/app-store-qr-generator'
+    | '/tools/apple-music-qr-generator'
     | '/tools/bio-generator'
+    | '/tools/booking-com-qr-generator'
+    | '/tools/booking-form-qr-generator'
+    | '/tools/bulk-qr-generator'
+    | '/tools/business-card-qr-generator'
+    | '/tools/calendly-qr-generator'
+    | '/tools/canva-qr-generator'
+    | '/tools/coupon-qr-generator'
+    | '/tools/crypto-wallet-qr-generator'
     | '/tools/custom-qr-generator'
+    | '/tools/discord-qr-generator'
+    | '/tools/discount-calculator'
+    | '/tools/email-qr-generator'
+    | '/tools/emi-calculator'
+    | '/tools/etsy-qr-generator'
+    | '/tools/event-qr-generator'
+    | '/tools/facebook-qr-generator'
+    | '/tools/facetime-qr-generator'
+    | '/tools/feedback-qr-generator'
+    | '/tools/github-qr-generator'
+    | '/tools/gmail-qr-generator'
+    | '/tools/google-docs-qr-generator'
+    | '/tools/google-drive-qr-generator'
+    | '/tools/google-forms-qr-generator'
+    | '/tools/google-maps-qr-generator'
+    | '/tools/google-meet-qr-generator'
+    | '/tools/google-play-qr-generator'
+    | '/tools/google-review-qr-generator'
+    | '/tools/google-slides-qr-generator'
+    | '/tools/gst-calculator'
+    | '/tools/hashtag-generator'
+    | '/tools/image-qr-generator'
     | '/tools/income-calculator'
+    | '/tools/instagram-qr-generator'
     | '/tools/invoice-generator'
+    | '/tools/line-qr-generator'
     | '/tools/link-in-bio-qr-generator'
+    | '/tools/linkedin-qr-generator'
+    | '/tools/linktree-qr-generator'
+    | '/tools/location-qr-generator'
+    | '/tools/mecard-qr-generator'
+    | '/tools/menu-qr-generator'
+    | '/tools/mp3-audio-qr-generator'
+    | '/tools/notion-qr-generator'
+    | '/tools/paypal-qr-generator'
+    | '/tools/pdf-qr-generator'
+    | '/tools/phone-qr-generator'
+    | '/tools/pinterest-qr-generator'
+    | '/tools/pix-qr-generator'
     | '/tools/qr-code-scanner'
     | '/tools/qr-generator'
+    | '/tools/qr-poster-maker'
+    | '/tools/qr-safety-checker'
     | '/tools/rate-calculator'
     | '/tools/razorpay-checkout'
+    | '/tools/razorpay-qr-generator'
+    | '/tools/reddit-qr-generator'
+    | '/tools/rickroll-qr-generator'
+    | '/tools/secret-message-qr-generator'
+    | '/tools/shopify-store-qr-generator'
+    | '/tools/sms-qr-generator'
+    | '/tools/snapchat-qr-generator'
+    | '/tools/social-qr-generator'
+    | '/tools/soundcloud-qr-generator'
+    | '/tools/spotify-qr-generator'
+    | '/tools/telegram-qr-generator'
+    | '/tools/text-qr-generator'
+    | '/tools/tiktok-qr-generator'
+    | '/tools/tripadvisor-qr-generator'
+    | '/tools/twitch-qr-generator'
     | '/tools/upi-qr-generator'
     | '/tools/url-qr-generator'
     | '/tools/utm-builder'
     | '/tools/vcard-qr-generator'
     | '/tools/whatsapp-qr-generator'
     | '/tools/wifi-qr-generator'
+    | '/tools/x-qr-generator'
+    | '/tools/youtube-qr-generator'
+    | '/tools/zomato-qr-generator'
+    | '/tools/zoom-qr-generator'
+    | '/guides/'
+    | '/q/'
     | '/tools/'
+    | '/$username/menu/$slug'
+    | '/$username/offers/$slug'
+    | '/$username/services/$slug'
     | '/$username/store/$slug'
     | '/admin/announcements'
+    | '/admin/integrations'
     | '/admin/moderation'
     | '/admin/plans'
     | '/admin/profiles'
+    | '/admin/qr-inventory'
     | '/admin/settings'
     | '/admin/store'
     | '/admin/support'
     | '/admin/users'
     | '/dashboard/analytics'
     | '/dashboard/blocks'
+    | '/dashboard/dynamic-qr'
+    | '/dashboard/hosted'
     | '/dashboard/leads'
     | '/dashboard/media-kit'
     | '/dashboard/profile'
@@ -622,6 +1570,7 @@ export interface FileRouteTypes {
     | '/cookie-policy'
     | '/features'
     | '/forgot-password'
+    | '/help'
     | '/pricing'
     | '/privacy'
     | '/refund-policy'
@@ -629,38 +1578,128 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/sign-up'
     | '/terms'
+    | '/$username/book'
+    | '/$username/contact'
+    | '/$username/event'
+    | '/$username/feedback'
     | '/$username/media-kit'
+    | '/$username/menu'
+    | '/$username/offers'
+    | '/$username/pay'
+    | '/$username/services'
+    | '/$username/wifi'
     | '/moderator'
     | '/d/$token'
+    | '/guides/$slug'
+    | '/q/$code'
     | '/r/$code'
     | '/s/$code'
+    | '/tools/airbnb-qr-generator'
+    | '/tools/amazon-storefront-qr-generator'
+    | '/tools/app-download-qr-generator'
+    | '/tools/app-store-qr-generator'
+    | '/tools/apple-music-qr-generator'
     | '/tools/bio-generator'
+    | '/tools/booking-com-qr-generator'
+    | '/tools/booking-form-qr-generator'
+    | '/tools/bulk-qr-generator'
+    | '/tools/business-card-qr-generator'
+    | '/tools/calendly-qr-generator'
+    | '/tools/canva-qr-generator'
+    | '/tools/coupon-qr-generator'
+    | '/tools/crypto-wallet-qr-generator'
     | '/tools/custom-qr-generator'
+    | '/tools/discord-qr-generator'
+    | '/tools/discount-calculator'
+    | '/tools/email-qr-generator'
+    | '/tools/emi-calculator'
+    | '/tools/etsy-qr-generator'
+    | '/tools/event-qr-generator'
+    | '/tools/facebook-qr-generator'
+    | '/tools/facetime-qr-generator'
+    | '/tools/feedback-qr-generator'
+    | '/tools/github-qr-generator'
+    | '/tools/gmail-qr-generator'
+    | '/tools/google-docs-qr-generator'
+    | '/tools/google-drive-qr-generator'
+    | '/tools/google-forms-qr-generator'
+    | '/tools/google-maps-qr-generator'
+    | '/tools/google-meet-qr-generator'
+    | '/tools/google-play-qr-generator'
+    | '/tools/google-review-qr-generator'
+    | '/tools/google-slides-qr-generator'
+    | '/tools/gst-calculator'
+    | '/tools/hashtag-generator'
+    | '/tools/image-qr-generator'
     | '/tools/income-calculator'
+    | '/tools/instagram-qr-generator'
     | '/tools/invoice-generator'
+    | '/tools/line-qr-generator'
     | '/tools/link-in-bio-qr-generator'
+    | '/tools/linkedin-qr-generator'
+    | '/tools/linktree-qr-generator'
+    | '/tools/location-qr-generator'
+    | '/tools/mecard-qr-generator'
+    | '/tools/menu-qr-generator'
+    | '/tools/mp3-audio-qr-generator'
+    | '/tools/notion-qr-generator'
+    | '/tools/paypal-qr-generator'
+    | '/tools/pdf-qr-generator'
+    | '/tools/phone-qr-generator'
+    | '/tools/pinterest-qr-generator'
+    | '/tools/pix-qr-generator'
     | '/tools/qr-code-scanner'
     | '/tools/qr-generator'
+    | '/tools/qr-poster-maker'
+    | '/tools/qr-safety-checker'
     | '/tools/rate-calculator'
     | '/tools/razorpay-checkout'
+    | '/tools/razorpay-qr-generator'
+    | '/tools/reddit-qr-generator'
+    | '/tools/rickroll-qr-generator'
+    | '/tools/secret-message-qr-generator'
+    | '/tools/shopify-store-qr-generator'
+    | '/tools/sms-qr-generator'
+    | '/tools/snapchat-qr-generator'
+    | '/tools/social-qr-generator'
+    | '/tools/soundcloud-qr-generator'
+    | '/tools/spotify-qr-generator'
+    | '/tools/telegram-qr-generator'
+    | '/tools/text-qr-generator'
+    | '/tools/tiktok-qr-generator'
+    | '/tools/tripadvisor-qr-generator'
+    | '/tools/twitch-qr-generator'
     | '/tools/upi-qr-generator'
     | '/tools/url-qr-generator'
     | '/tools/utm-builder'
     | '/tools/vcard-qr-generator'
     | '/tools/whatsapp-qr-generator'
     | '/tools/wifi-qr-generator'
+    | '/tools/x-qr-generator'
+    | '/tools/youtube-qr-generator'
+    | '/tools/zomato-qr-generator'
+    | '/tools/zoom-qr-generator'
+    | '/guides'
+    | '/q'
     | '/tools'
+    | '/$username/menu/$slug'
+    | '/$username/offers/$slug'
+    | '/$username/services/$slug'
     | '/$username/store/$slug'
     | '/admin/announcements'
+    | '/admin/integrations'
     | '/admin/moderation'
     | '/admin/plans'
     | '/admin/profiles'
+    | '/admin/qr-inventory'
     | '/admin/settings'
     | '/admin/store'
     | '/admin/support'
     | '/admin/users'
     | '/dashboard/analytics'
     | '/dashboard/blocks'
+    | '/dashboard/dynamic-qr'
+    | '/dashboard/hosted'
     | '/dashboard/leads'
     | '/dashboard/media-kit'
     | '/dashboard/profile'
@@ -680,6 +1719,7 @@ export interface FileRouteTypes {
     | '/cookie-policy'
     | '/features'
     | '/forgot-password'
+    | '/help'
     | '/pricing'
     | '/privacy'
     | '/refund-policy'
@@ -689,38 +1729,128 @@ export interface FileRouteTypes {
     | '/terms'
     | '/_authenticated/admin'
     | '/_authenticated/dashboard'
+    | '/$username_/book'
+    | '/$username_/contact'
+    | '/$username_/event'
+    | '/$username_/feedback'
     | '/$username_/media-kit'
+    | '/$username_/menu'
+    | '/$username_/offers'
+    | '/$username_/pay'
+    | '/$username_/services'
+    | '/$username_/wifi'
     | '/_authenticated/moderator'
     | '/d/$token'
+    | '/guides/$slug'
+    | '/q/$code'
     | '/r/$code'
     | '/s/$code'
+    | '/tools/airbnb-qr-generator'
+    | '/tools/amazon-storefront-qr-generator'
+    | '/tools/app-download-qr-generator'
+    | '/tools/app-store-qr-generator'
+    | '/tools/apple-music-qr-generator'
     | '/tools/bio-generator'
+    | '/tools/booking-com-qr-generator'
+    | '/tools/booking-form-qr-generator'
+    | '/tools/bulk-qr-generator'
+    | '/tools/business-card-qr-generator'
+    | '/tools/calendly-qr-generator'
+    | '/tools/canva-qr-generator'
+    | '/tools/coupon-qr-generator'
+    | '/tools/crypto-wallet-qr-generator'
     | '/tools/custom-qr-generator'
+    | '/tools/discord-qr-generator'
+    | '/tools/discount-calculator'
+    | '/tools/email-qr-generator'
+    | '/tools/emi-calculator'
+    | '/tools/etsy-qr-generator'
+    | '/tools/event-qr-generator'
+    | '/tools/facebook-qr-generator'
+    | '/tools/facetime-qr-generator'
+    | '/tools/feedback-qr-generator'
+    | '/tools/github-qr-generator'
+    | '/tools/gmail-qr-generator'
+    | '/tools/google-docs-qr-generator'
+    | '/tools/google-drive-qr-generator'
+    | '/tools/google-forms-qr-generator'
+    | '/tools/google-maps-qr-generator'
+    | '/tools/google-meet-qr-generator'
+    | '/tools/google-play-qr-generator'
+    | '/tools/google-review-qr-generator'
+    | '/tools/google-slides-qr-generator'
+    | '/tools/gst-calculator'
+    | '/tools/hashtag-generator'
+    | '/tools/image-qr-generator'
     | '/tools/income-calculator'
+    | '/tools/instagram-qr-generator'
     | '/tools/invoice-generator'
+    | '/tools/line-qr-generator'
     | '/tools/link-in-bio-qr-generator'
+    | '/tools/linkedin-qr-generator'
+    | '/tools/linktree-qr-generator'
+    | '/tools/location-qr-generator'
+    | '/tools/mecard-qr-generator'
+    | '/tools/menu-qr-generator'
+    | '/tools/mp3-audio-qr-generator'
+    | '/tools/notion-qr-generator'
+    | '/tools/paypal-qr-generator'
+    | '/tools/pdf-qr-generator'
+    | '/tools/phone-qr-generator'
+    | '/tools/pinterest-qr-generator'
+    | '/tools/pix-qr-generator'
     | '/tools/qr-code-scanner'
     | '/tools/qr-generator'
+    | '/tools/qr-poster-maker'
+    | '/tools/qr-safety-checker'
     | '/tools/rate-calculator'
     | '/tools/razorpay-checkout'
+    | '/tools/razorpay-qr-generator'
+    | '/tools/reddit-qr-generator'
+    | '/tools/rickroll-qr-generator'
+    | '/tools/secret-message-qr-generator'
+    | '/tools/shopify-store-qr-generator'
+    | '/tools/sms-qr-generator'
+    | '/tools/snapchat-qr-generator'
+    | '/tools/social-qr-generator'
+    | '/tools/soundcloud-qr-generator'
+    | '/tools/spotify-qr-generator'
+    | '/tools/telegram-qr-generator'
+    | '/tools/text-qr-generator'
+    | '/tools/tiktok-qr-generator'
+    | '/tools/tripadvisor-qr-generator'
+    | '/tools/twitch-qr-generator'
     | '/tools/upi-qr-generator'
     | '/tools/url-qr-generator'
     | '/tools/utm-builder'
     | '/tools/vcard-qr-generator'
     | '/tools/whatsapp-qr-generator'
     | '/tools/wifi-qr-generator'
+    | '/tools/x-qr-generator'
+    | '/tools/youtube-qr-generator'
+    | '/tools/zomato-qr-generator'
+    | '/tools/zoom-qr-generator'
+    | '/guides/'
+    | '/q/'
     | '/tools/'
+    | '/$username_/menu/$slug'
+    | '/$username_/offers/$slug'
+    | '/$username_/services/$slug'
     | '/$username_/store/$slug'
     | '/_authenticated/admin/announcements'
+    | '/_authenticated/admin/integrations'
     | '/_authenticated/admin/moderation'
     | '/_authenticated/admin/plans'
     | '/_authenticated/admin/profiles'
+    | '/_authenticated/admin/qr-inventory'
     | '/_authenticated/admin/settings'
     | '/_authenticated/admin/store'
     | '/_authenticated/admin/support'
     | '/_authenticated/admin/users'
     | '/_authenticated/dashboard/analytics'
     | '/_authenticated/dashboard/blocks'
+    | '/_authenticated/dashboard/dynamic-qr'
+    | '/_authenticated/dashboard/hosted'
     | '/_authenticated/dashboard/leads'
     | '/_authenticated/dashboard/media-kit'
     | '/_authenticated/dashboard/profile'
@@ -741,6 +1871,7 @@ export interface RootRouteChildren {
   CookiePolicyRoute: typeof CookiePolicyRoute
   FeaturesRoute: typeof FeaturesRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
+  HelpRoute: typeof HelpRoute
   PricingRoute: typeof PricingRoute
   PrivacyRoute: typeof PrivacyRoute
   RefundPolicyRoute: typeof RefundPolicyRoute
@@ -748,25 +1879,108 @@ export interface RootRouteChildren {
   SignInRoute: typeof SignInRoute
   SignUpRoute: typeof SignUpRoute
   TermsRoute: typeof TermsRoute
+  UsernameBookRoute: typeof UsernameBookRoute
+  UsernameContactRoute: typeof UsernameContactRoute
+  UsernameEventRoute: typeof UsernameEventRoute
+  UsernameFeedbackRoute: typeof UsernameFeedbackRoute
   UsernameMediaKitRoute: typeof UsernameMediaKitRoute
+  UsernameMenuRoute: typeof UsernameMenuRouteWithChildren
+  UsernameOffersRoute: typeof UsernameOffersRouteWithChildren
+  UsernamePayRoute: typeof UsernamePayRoute
+  UsernameServicesRoute: typeof UsernameServicesRouteWithChildren
+  UsernameWifiRoute: typeof UsernameWifiRoute
   DTokenRoute: typeof DTokenRoute
+  GuidesSlugRoute: typeof GuidesSlugRoute
+  QCodeRoute: typeof QCodeRoute
   RCodeRoute: typeof RCodeRoute
   SCodeRoute: typeof SCodeRoute
+  ToolsAirbnbQrGeneratorRoute: typeof ToolsAirbnbQrGeneratorRoute
+  ToolsAmazonStorefrontQrGeneratorRoute: typeof ToolsAmazonStorefrontQrGeneratorRoute
+  ToolsAppDownloadQrGeneratorRoute: typeof ToolsAppDownloadQrGeneratorRoute
+  ToolsAppStoreQrGeneratorRoute: typeof ToolsAppStoreQrGeneratorRoute
+  ToolsAppleMusicQrGeneratorRoute: typeof ToolsAppleMusicQrGeneratorRoute
   ToolsBioGeneratorRoute: typeof ToolsBioGeneratorRoute
+  ToolsBookingComQrGeneratorRoute: typeof ToolsBookingComQrGeneratorRoute
+  ToolsBookingFormQrGeneratorRoute: typeof ToolsBookingFormQrGeneratorRoute
+  ToolsBulkQrGeneratorRoute: typeof ToolsBulkQrGeneratorRoute
+  ToolsBusinessCardQrGeneratorRoute: typeof ToolsBusinessCardQrGeneratorRoute
+  ToolsCalendlyQrGeneratorRoute: typeof ToolsCalendlyQrGeneratorRoute
+  ToolsCanvaQrGeneratorRoute: typeof ToolsCanvaQrGeneratorRoute
+  ToolsCouponQrGeneratorRoute: typeof ToolsCouponQrGeneratorRoute
+  ToolsCryptoWalletQrGeneratorRoute: typeof ToolsCryptoWalletQrGeneratorRoute
   ToolsCustomQrGeneratorRoute: typeof ToolsCustomQrGeneratorRoute
+  ToolsDiscordQrGeneratorRoute: typeof ToolsDiscordQrGeneratorRoute
+  ToolsDiscountCalculatorRoute: typeof ToolsDiscountCalculatorRoute
+  ToolsEmailQrGeneratorRoute: typeof ToolsEmailQrGeneratorRoute
+  ToolsEmiCalculatorRoute: typeof ToolsEmiCalculatorRoute
+  ToolsEtsyQrGeneratorRoute: typeof ToolsEtsyQrGeneratorRoute
+  ToolsEventQrGeneratorRoute: typeof ToolsEventQrGeneratorRoute
+  ToolsFacebookQrGeneratorRoute: typeof ToolsFacebookQrGeneratorRoute
+  ToolsFacetimeQrGeneratorRoute: typeof ToolsFacetimeQrGeneratorRoute
+  ToolsFeedbackQrGeneratorRoute: typeof ToolsFeedbackQrGeneratorRoute
+  ToolsGithubQrGeneratorRoute: typeof ToolsGithubQrGeneratorRoute
+  ToolsGmailQrGeneratorRoute: typeof ToolsGmailQrGeneratorRoute
+  ToolsGoogleDocsQrGeneratorRoute: typeof ToolsGoogleDocsQrGeneratorRoute
+  ToolsGoogleDriveQrGeneratorRoute: typeof ToolsGoogleDriveQrGeneratorRoute
+  ToolsGoogleFormsQrGeneratorRoute: typeof ToolsGoogleFormsQrGeneratorRoute
+  ToolsGoogleMapsQrGeneratorRoute: typeof ToolsGoogleMapsQrGeneratorRoute
+  ToolsGoogleMeetQrGeneratorRoute: typeof ToolsGoogleMeetQrGeneratorRoute
+  ToolsGooglePlayQrGeneratorRoute: typeof ToolsGooglePlayQrGeneratorRoute
+  ToolsGoogleReviewQrGeneratorRoute: typeof ToolsGoogleReviewQrGeneratorRoute
+  ToolsGoogleSlidesQrGeneratorRoute: typeof ToolsGoogleSlidesQrGeneratorRoute
+  ToolsGstCalculatorRoute: typeof ToolsGstCalculatorRoute
+  ToolsHashtagGeneratorRoute: typeof ToolsHashtagGeneratorRoute
+  ToolsImageQrGeneratorRoute: typeof ToolsImageQrGeneratorRoute
   ToolsIncomeCalculatorRoute: typeof ToolsIncomeCalculatorRoute
+  ToolsInstagramQrGeneratorRoute: typeof ToolsInstagramQrGeneratorRoute
   ToolsInvoiceGeneratorRoute: typeof ToolsInvoiceGeneratorRoute
+  ToolsLineQrGeneratorRoute: typeof ToolsLineQrGeneratorRoute
   ToolsLinkInBioQrGeneratorRoute: typeof ToolsLinkInBioQrGeneratorRoute
+  ToolsLinkedinQrGeneratorRoute: typeof ToolsLinkedinQrGeneratorRoute
+  ToolsLinktreeQrGeneratorRoute: typeof ToolsLinktreeQrGeneratorRoute
+  ToolsLocationQrGeneratorRoute: typeof ToolsLocationQrGeneratorRoute
+  ToolsMecardQrGeneratorRoute: typeof ToolsMecardQrGeneratorRoute
+  ToolsMenuQrGeneratorRoute: typeof ToolsMenuQrGeneratorRoute
+  ToolsMp3AudioQrGeneratorRoute: typeof ToolsMp3AudioQrGeneratorRoute
+  ToolsNotionQrGeneratorRoute: typeof ToolsNotionQrGeneratorRoute
+  ToolsPaypalQrGeneratorRoute: typeof ToolsPaypalQrGeneratorRoute
+  ToolsPdfQrGeneratorRoute: typeof ToolsPdfQrGeneratorRoute
+  ToolsPhoneQrGeneratorRoute: typeof ToolsPhoneQrGeneratorRoute
+  ToolsPinterestQrGeneratorRoute: typeof ToolsPinterestQrGeneratorRoute
+  ToolsPixQrGeneratorRoute: typeof ToolsPixQrGeneratorRoute
   ToolsQrCodeScannerRoute: typeof ToolsQrCodeScannerRoute
   ToolsQrGeneratorRoute: typeof ToolsQrGeneratorRoute
+  ToolsQrPosterMakerRoute: typeof ToolsQrPosterMakerRoute
+  ToolsQrSafetyCheckerRoute: typeof ToolsQrSafetyCheckerRoute
   ToolsRateCalculatorRoute: typeof ToolsRateCalculatorRoute
   ToolsRazorpayCheckoutRoute: typeof ToolsRazorpayCheckoutRoute
+  ToolsRazorpayQrGeneratorRoute: typeof ToolsRazorpayQrGeneratorRoute
+  ToolsRedditQrGeneratorRoute: typeof ToolsRedditQrGeneratorRoute
+  ToolsRickrollQrGeneratorRoute: typeof ToolsRickrollQrGeneratorRoute
+  ToolsSecretMessageQrGeneratorRoute: typeof ToolsSecretMessageQrGeneratorRoute
+  ToolsShopifyStoreQrGeneratorRoute: typeof ToolsShopifyStoreQrGeneratorRoute
+  ToolsSmsQrGeneratorRoute: typeof ToolsSmsQrGeneratorRoute
+  ToolsSnapchatQrGeneratorRoute: typeof ToolsSnapchatQrGeneratorRoute
+  ToolsSocialQrGeneratorRoute: typeof ToolsSocialQrGeneratorRoute
+  ToolsSoundcloudQrGeneratorRoute: typeof ToolsSoundcloudQrGeneratorRoute
+  ToolsSpotifyQrGeneratorRoute: typeof ToolsSpotifyQrGeneratorRoute
+  ToolsTelegramQrGeneratorRoute: typeof ToolsTelegramQrGeneratorRoute
+  ToolsTextQrGeneratorRoute: typeof ToolsTextQrGeneratorRoute
+  ToolsTiktokQrGeneratorRoute: typeof ToolsTiktokQrGeneratorRoute
+  ToolsTripadvisorQrGeneratorRoute: typeof ToolsTripadvisorQrGeneratorRoute
+  ToolsTwitchQrGeneratorRoute: typeof ToolsTwitchQrGeneratorRoute
   ToolsUpiQrGeneratorRoute: typeof ToolsUpiQrGeneratorRoute
   ToolsUrlQrGeneratorRoute: typeof ToolsUrlQrGeneratorRoute
   ToolsUtmBuilderRoute: typeof ToolsUtmBuilderRoute
   ToolsVcardQrGeneratorRoute: typeof ToolsVcardQrGeneratorRoute
   ToolsWhatsappQrGeneratorRoute: typeof ToolsWhatsappQrGeneratorRoute
   ToolsWifiQrGeneratorRoute: typeof ToolsWifiQrGeneratorRoute
+  ToolsXQrGeneratorRoute: typeof ToolsXQrGeneratorRoute
+  ToolsYoutubeQrGeneratorRoute: typeof ToolsYoutubeQrGeneratorRoute
+  ToolsZomatoQrGeneratorRoute: typeof ToolsZomatoQrGeneratorRoute
+  ToolsZoomQrGeneratorRoute: typeof ToolsZoomQrGeneratorRoute
+  GuidesIndexRoute: typeof GuidesIndexRoute
+  QIndexRoute: typeof QIndexRoute
   ToolsIndexRoute: typeof ToolsIndexRoute
   UsernameStoreSlugRoute: typeof UsernameStoreSlugRoute
 }
@@ -829,6 +2043,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ForgotPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/help': {
+      id: '/help'
+      path: '/help'
+      fullPath: '/help'
+      preLoaderRoute: typeof HelpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/pricing': {
       id: '/pricing'
       path: '/pricing'
@@ -878,11 +2099,74 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/$username_/book': {
+      id: '/$username_/book'
+      path: '/$username/book'
+      fullPath: '/$username/book'
+      preLoaderRoute: typeof UsernameBookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/$username_/contact': {
+      id: '/$username_/contact'
+      path: '/$username/contact'
+      fullPath: '/$username/contact'
+      preLoaderRoute: typeof UsernameContactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/$username_/event': {
+      id: '/$username_/event'
+      path: '/$username/event'
+      fullPath: '/$username/event'
+      preLoaderRoute: typeof UsernameEventRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/$username_/feedback': {
+      id: '/$username_/feedback'
+      path: '/$username/feedback'
+      fullPath: '/$username/feedback'
+      preLoaderRoute: typeof UsernameFeedbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/$username_/media-kit': {
       id: '/$username_/media-kit'
       path: '/$username/media-kit'
       fullPath: '/$username/media-kit'
       preLoaderRoute: typeof UsernameMediaKitRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/$username_/menu': {
+      id: '/$username_/menu'
+      path: '/$username/menu'
+      fullPath: '/$username/menu'
+      preLoaderRoute: typeof UsernameMenuRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/$username_/offers': {
+      id: '/$username_/offers'
+      path: '/$username/offers'
+      fullPath: '/$username/offers'
+      preLoaderRoute: typeof UsernameOffersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/$username_/pay': {
+      id: '/$username_/pay'
+      path: '/$username/pay'
+      fullPath: '/$username/pay'
+      preLoaderRoute: typeof UsernamePayRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/$username_/services': {
+      id: '/$username_/services'
+      path: '/$username/services'
+      fullPath: '/$username/services'
+      preLoaderRoute: typeof UsernameServicesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/$username_/wifi': {
+      id: '/$username_/wifi'
+      path: '/$username/wifi'
+      fullPath: '/$username/wifi'
+      preLoaderRoute: typeof UsernameWifiRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/admin': {
@@ -913,6 +2197,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/guides/': {
+      id: '/guides/'
+      path: '/guides'
+      fullPath: '/guides/'
+      preLoaderRoute: typeof GuidesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/guides/$slug': {
+      id: '/guides/$slug'
+      path: '/guides/$slug'
+      fullPath: '/guides/$slug'
+      preLoaderRoute: typeof GuidesSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/q/': {
+      id: '/q/'
+      path: '/q'
+      fullPath: '/q/'
+      preLoaderRoute: typeof QIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/q/$code': {
+      id: '/q/$code'
+      path: '/q/$code'
+      fullPath: '/q/$code'
+      preLoaderRoute: typeof QCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/r/$code': {
       id: '/r/$code'
       path: '/r/$code'
@@ -934,11 +2246,102 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ToolsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tools/airbnb-qr-generator': {
+      id: '/tools/airbnb-qr-generator'
+      path: '/tools/airbnb-qr-generator'
+      fullPath: '/tools/airbnb-qr-generator'
+      preLoaderRoute: typeof ToolsAirbnbQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/amazon-storefront-qr-generator': {
+      id: '/tools/amazon-storefront-qr-generator'
+      path: '/tools/amazon-storefront-qr-generator'
+      fullPath: '/tools/amazon-storefront-qr-generator'
+      preLoaderRoute: typeof ToolsAmazonStorefrontQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/app-download-qr-generator': {
+      id: '/tools/app-download-qr-generator'
+      path: '/tools/app-download-qr-generator'
+      fullPath: '/tools/app-download-qr-generator'
+      preLoaderRoute: typeof ToolsAppDownloadQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/app-store-qr-generator': {
+      id: '/tools/app-store-qr-generator'
+      path: '/tools/app-store-qr-generator'
+      fullPath: '/tools/app-store-qr-generator'
+      preLoaderRoute: typeof ToolsAppStoreQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/apple-music-qr-generator': {
+      id: '/tools/apple-music-qr-generator'
+      path: '/tools/apple-music-qr-generator'
+      fullPath: '/tools/apple-music-qr-generator'
+      preLoaderRoute: typeof ToolsAppleMusicQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tools/bio-generator': {
       id: '/tools/bio-generator'
       path: '/tools/bio-generator'
       fullPath: '/tools/bio-generator'
       preLoaderRoute: typeof ToolsBioGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/booking-com-qr-generator': {
+      id: '/tools/booking-com-qr-generator'
+      path: '/tools/booking-com-qr-generator'
+      fullPath: '/tools/booking-com-qr-generator'
+      preLoaderRoute: typeof ToolsBookingComQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/booking-form-qr-generator': {
+      id: '/tools/booking-form-qr-generator'
+      path: '/tools/booking-form-qr-generator'
+      fullPath: '/tools/booking-form-qr-generator'
+      preLoaderRoute: typeof ToolsBookingFormQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/bulk-qr-generator': {
+      id: '/tools/bulk-qr-generator'
+      path: '/tools/bulk-qr-generator'
+      fullPath: '/tools/bulk-qr-generator'
+      preLoaderRoute: typeof ToolsBulkQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/business-card-qr-generator': {
+      id: '/tools/business-card-qr-generator'
+      path: '/tools/business-card-qr-generator'
+      fullPath: '/tools/business-card-qr-generator'
+      preLoaderRoute: typeof ToolsBusinessCardQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/calendly-qr-generator': {
+      id: '/tools/calendly-qr-generator'
+      path: '/tools/calendly-qr-generator'
+      fullPath: '/tools/calendly-qr-generator'
+      preLoaderRoute: typeof ToolsCalendlyQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/canva-qr-generator': {
+      id: '/tools/canva-qr-generator'
+      path: '/tools/canva-qr-generator'
+      fullPath: '/tools/canva-qr-generator'
+      preLoaderRoute: typeof ToolsCanvaQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/coupon-qr-generator': {
+      id: '/tools/coupon-qr-generator'
+      path: '/tools/coupon-qr-generator'
+      fullPath: '/tools/coupon-qr-generator'
+      preLoaderRoute: typeof ToolsCouponQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/crypto-wallet-qr-generator': {
+      id: '/tools/crypto-wallet-qr-generator'
+      path: '/tools/crypto-wallet-qr-generator'
+      fullPath: '/tools/crypto-wallet-qr-generator'
+      preLoaderRoute: typeof ToolsCryptoWalletQrGeneratorRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/tools/custom-qr-generator': {
@@ -948,11 +2351,172 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ToolsCustomQrGeneratorRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tools/discord-qr-generator': {
+      id: '/tools/discord-qr-generator'
+      path: '/tools/discord-qr-generator'
+      fullPath: '/tools/discord-qr-generator'
+      preLoaderRoute: typeof ToolsDiscordQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/discount-calculator': {
+      id: '/tools/discount-calculator'
+      path: '/tools/discount-calculator'
+      fullPath: '/tools/discount-calculator'
+      preLoaderRoute: typeof ToolsDiscountCalculatorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/email-qr-generator': {
+      id: '/tools/email-qr-generator'
+      path: '/tools/email-qr-generator'
+      fullPath: '/tools/email-qr-generator'
+      preLoaderRoute: typeof ToolsEmailQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/emi-calculator': {
+      id: '/tools/emi-calculator'
+      path: '/tools/emi-calculator'
+      fullPath: '/tools/emi-calculator'
+      preLoaderRoute: typeof ToolsEmiCalculatorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/etsy-qr-generator': {
+      id: '/tools/etsy-qr-generator'
+      path: '/tools/etsy-qr-generator'
+      fullPath: '/tools/etsy-qr-generator'
+      preLoaderRoute: typeof ToolsEtsyQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/event-qr-generator': {
+      id: '/tools/event-qr-generator'
+      path: '/tools/event-qr-generator'
+      fullPath: '/tools/event-qr-generator'
+      preLoaderRoute: typeof ToolsEventQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/facebook-qr-generator': {
+      id: '/tools/facebook-qr-generator'
+      path: '/tools/facebook-qr-generator'
+      fullPath: '/tools/facebook-qr-generator'
+      preLoaderRoute: typeof ToolsFacebookQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/facetime-qr-generator': {
+      id: '/tools/facetime-qr-generator'
+      path: '/tools/facetime-qr-generator'
+      fullPath: '/tools/facetime-qr-generator'
+      preLoaderRoute: typeof ToolsFacetimeQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/feedback-qr-generator': {
+      id: '/tools/feedback-qr-generator'
+      path: '/tools/feedback-qr-generator'
+      fullPath: '/tools/feedback-qr-generator'
+      preLoaderRoute: typeof ToolsFeedbackQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/github-qr-generator': {
+      id: '/tools/github-qr-generator'
+      path: '/tools/github-qr-generator'
+      fullPath: '/tools/github-qr-generator'
+      preLoaderRoute: typeof ToolsGithubQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/gmail-qr-generator': {
+      id: '/tools/gmail-qr-generator'
+      path: '/tools/gmail-qr-generator'
+      fullPath: '/tools/gmail-qr-generator'
+      preLoaderRoute: typeof ToolsGmailQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/google-docs-qr-generator': {
+      id: '/tools/google-docs-qr-generator'
+      path: '/tools/google-docs-qr-generator'
+      fullPath: '/tools/google-docs-qr-generator'
+      preLoaderRoute: typeof ToolsGoogleDocsQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/google-drive-qr-generator': {
+      id: '/tools/google-drive-qr-generator'
+      path: '/tools/google-drive-qr-generator'
+      fullPath: '/tools/google-drive-qr-generator'
+      preLoaderRoute: typeof ToolsGoogleDriveQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/google-forms-qr-generator': {
+      id: '/tools/google-forms-qr-generator'
+      path: '/tools/google-forms-qr-generator'
+      fullPath: '/tools/google-forms-qr-generator'
+      preLoaderRoute: typeof ToolsGoogleFormsQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/google-maps-qr-generator': {
+      id: '/tools/google-maps-qr-generator'
+      path: '/tools/google-maps-qr-generator'
+      fullPath: '/tools/google-maps-qr-generator'
+      preLoaderRoute: typeof ToolsGoogleMapsQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/google-meet-qr-generator': {
+      id: '/tools/google-meet-qr-generator'
+      path: '/tools/google-meet-qr-generator'
+      fullPath: '/tools/google-meet-qr-generator'
+      preLoaderRoute: typeof ToolsGoogleMeetQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/google-play-qr-generator': {
+      id: '/tools/google-play-qr-generator'
+      path: '/tools/google-play-qr-generator'
+      fullPath: '/tools/google-play-qr-generator'
+      preLoaderRoute: typeof ToolsGooglePlayQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/google-review-qr-generator': {
+      id: '/tools/google-review-qr-generator'
+      path: '/tools/google-review-qr-generator'
+      fullPath: '/tools/google-review-qr-generator'
+      preLoaderRoute: typeof ToolsGoogleReviewQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/google-slides-qr-generator': {
+      id: '/tools/google-slides-qr-generator'
+      path: '/tools/google-slides-qr-generator'
+      fullPath: '/tools/google-slides-qr-generator'
+      preLoaderRoute: typeof ToolsGoogleSlidesQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/gst-calculator': {
+      id: '/tools/gst-calculator'
+      path: '/tools/gst-calculator'
+      fullPath: '/tools/gst-calculator'
+      preLoaderRoute: typeof ToolsGstCalculatorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/hashtag-generator': {
+      id: '/tools/hashtag-generator'
+      path: '/tools/hashtag-generator'
+      fullPath: '/tools/hashtag-generator'
+      preLoaderRoute: typeof ToolsHashtagGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/image-qr-generator': {
+      id: '/tools/image-qr-generator'
+      path: '/tools/image-qr-generator'
+      fullPath: '/tools/image-qr-generator'
+      preLoaderRoute: typeof ToolsImageQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tools/income-calculator': {
       id: '/tools/income-calculator'
       path: '/tools/income-calculator'
       fullPath: '/tools/income-calculator'
       preLoaderRoute: typeof ToolsIncomeCalculatorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/instagram-qr-generator': {
+      id: '/tools/instagram-qr-generator'
+      path: '/tools/instagram-qr-generator'
+      fullPath: '/tools/instagram-qr-generator'
+      preLoaderRoute: typeof ToolsInstagramQrGeneratorRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/tools/invoice-generator': {
@@ -962,11 +2526,102 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ToolsInvoiceGeneratorRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tools/line-qr-generator': {
+      id: '/tools/line-qr-generator'
+      path: '/tools/line-qr-generator'
+      fullPath: '/tools/line-qr-generator'
+      preLoaderRoute: typeof ToolsLineQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tools/link-in-bio-qr-generator': {
       id: '/tools/link-in-bio-qr-generator'
       path: '/tools/link-in-bio-qr-generator'
       fullPath: '/tools/link-in-bio-qr-generator'
       preLoaderRoute: typeof ToolsLinkInBioQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/linkedin-qr-generator': {
+      id: '/tools/linkedin-qr-generator'
+      path: '/tools/linkedin-qr-generator'
+      fullPath: '/tools/linkedin-qr-generator'
+      preLoaderRoute: typeof ToolsLinkedinQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/linktree-qr-generator': {
+      id: '/tools/linktree-qr-generator'
+      path: '/tools/linktree-qr-generator'
+      fullPath: '/tools/linktree-qr-generator'
+      preLoaderRoute: typeof ToolsLinktreeQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/location-qr-generator': {
+      id: '/tools/location-qr-generator'
+      path: '/tools/location-qr-generator'
+      fullPath: '/tools/location-qr-generator'
+      preLoaderRoute: typeof ToolsLocationQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/mecard-qr-generator': {
+      id: '/tools/mecard-qr-generator'
+      path: '/tools/mecard-qr-generator'
+      fullPath: '/tools/mecard-qr-generator'
+      preLoaderRoute: typeof ToolsMecardQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/menu-qr-generator': {
+      id: '/tools/menu-qr-generator'
+      path: '/tools/menu-qr-generator'
+      fullPath: '/tools/menu-qr-generator'
+      preLoaderRoute: typeof ToolsMenuQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/mp3-audio-qr-generator': {
+      id: '/tools/mp3-audio-qr-generator'
+      path: '/tools/mp3-audio-qr-generator'
+      fullPath: '/tools/mp3-audio-qr-generator'
+      preLoaderRoute: typeof ToolsMp3AudioQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/notion-qr-generator': {
+      id: '/tools/notion-qr-generator'
+      path: '/tools/notion-qr-generator'
+      fullPath: '/tools/notion-qr-generator'
+      preLoaderRoute: typeof ToolsNotionQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/paypal-qr-generator': {
+      id: '/tools/paypal-qr-generator'
+      path: '/tools/paypal-qr-generator'
+      fullPath: '/tools/paypal-qr-generator'
+      preLoaderRoute: typeof ToolsPaypalQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/pdf-qr-generator': {
+      id: '/tools/pdf-qr-generator'
+      path: '/tools/pdf-qr-generator'
+      fullPath: '/tools/pdf-qr-generator'
+      preLoaderRoute: typeof ToolsPdfQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/phone-qr-generator': {
+      id: '/tools/phone-qr-generator'
+      path: '/tools/phone-qr-generator'
+      fullPath: '/tools/phone-qr-generator'
+      preLoaderRoute: typeof ToolsPhoneQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/pinterest-qr-generator': {
+      id: '/tools/pinterest-qr-generator'
+      path: '/tools/pinterest-qr-generator'
+      fullPath: '/tools/pinterest-qr-generator'
+      preLoaderRoute: typeof ToolsPinterestQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/pix-qr-generator': {
+      id: '/tools/pix-qr-generator'
+      path: '/tools/pix-qr-generator'
+      fullPath: '/tools/pix-qr-generator'
+      preLoaderRoute: typeof ToolsPixQrGeneratorRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/tools/qr-code-scanner': {
@@ -983,6 +2638,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ToolsQrGeneratorRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tools/qr-poster-maker': {
+      id: '/tools/qr-poster-maker'
+      path: '/tools/qr-poster-maker'
+      fullPath: '/tools/qr-poster-maker'
+      preLoaderRoute: typeof ToolsQrPosterMakerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/qr-safety-checker': {
+      id: '/tools/qr-safety-checker'
+      path: '/tools/qr-safety-checker'
+      fullPath: '/tools/qr-safety-checker'
+      preLoaderRoute: typeof ToolsQrSafetyCheckerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tools/rate-calculator': {
       id: '/tools/rate-calculator'
       path: '/tools/rate-calculator'
@@ -995,6 +2664,111 @@ declare module '@tanstack/react-router' {
       path: '/tools/razorpay-checkout'
       fullPath: '/tools/razorpay-checkout'
       preLoaderRoute: typeof ToolsRazorpayCheckoutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/razorpay-qr-generator': {
+      id: '/tools/razorpay-qr-generator'
+      path: '/tools/razorpay-qr-generator'
+      fullPath: '/tools/razorpay-qr-generator'
+      preLoaderRoute: typeof ToolsRazorpayQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/reddit-qr-generator': {
+      id: '/tools/reddit-qr-generator'
+      path: '/tools/reddit-qr-generator'
+      fullPath: '/tools/reddit-qr-generator'
+      preLoaderRoute: typeof ToolsRedditQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/rickroll-qr-generator': {
+      id: '/tools/rickroll-qr-generator'
+      path: '/tools/rickroll-qr-generator'
+      fullPath: '/tools/rickroll-qr-generator'
+      preLoaderRoute: typeof ToolsRickrollQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/secret-message-qr-generator': {
+      id: '/tools/secret-message-qr-generator'
+      path: '/tools/secret-message-qr-generator'
+      fullPath: '/tools/secret-message-qr-generator'
+      preLoaderRoute: typeof ToolsSecretMessageQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/shopify-store-qr-generator': {
+      id: '/tools/shopify-store-qr-generator'
+      path: '/tools/shopify-store-qr-generator'
+      fullPath: '/tools/shopify-store-qr-generator'
+      preLoaderRoute: typeof ToolsShopifyStoreQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/sms-qr-generator': {
+      id: '/tools/sms-qr-generator'
+      path: '/tools/sms-qr-generator'
+      fullPath: '/tools/sms-qr-generator'
+      preLoaderRoute: typeof ToolsSmsQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/snapchat-qr-generator': {
+      id: '/tools/snapchat-qr-generator'
+      path: '/tools/snapchat-qr-generator'
+      fullPath: '/tools/snapchat-qr-generator'
+      preLoaderRoute: typeof ToolsSnapchatQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/social-qr-generator': {
+      id: '/tools/social-qr-generator'
+      path: '/tools/social-qr-generator'
+      fullPath: '/tools/social-qr-generator'
+      preLoaderRoute: typeof ToolsSocialQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/soundcloud-qr-generator': {
+      id: '/tools/soundcloud-qr-generator'
+      path: '/tools/soundcloud-qr-generator'
+      fullPath: '/tools/soundcloud-qr-generator'
+      preLoaderRoute: typeof ToolsSoundcloudQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/spotify-qr-generator': {
+      id: '/tools/spotify-qr-generator'
+      path: '/tools/spotify-qr-generator'
+      fullPath: '/tools/spotify-qr-generator'
+      preLoaderRoute: typeof ToolsSpotifyQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/telegram-qr-generator': {
+      id: '/tools/telegram-qr-generator'
+      path: '/tools/telegram-qr-generator'
+      fullPath: '/tools/telegram-qr-generator'
+      preLoaderRoute: typeof ToolsTelegramQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/text-qr-generator': {
+      id: '/tools/text-qr-generator'
+      path: '/tools/text-qr-generator'
+      fullPath: '/tools/text-qr-generator'
+      preLoaderRoute: typeof ToolsTextQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/tiktok-qr-generator': {
+      id: '/tools/tiktok-qr-generator'
+      path: '/tools/tiktok-qr-generator'
+      fullPath: '/tools/tiktok-qr-generator'
+      preLoaderRoute: typeof ToolsTiktokQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/tripadvisor-qr-generator': {
+      id: '/tools/tripadvisor-qr-generator'
+      path: '/tools/tripadvisor-qr-generator'
+      fullPath: '/tools/tripadvisor-qr-generator'
+      preLoaderRoute: typeof ToolsTripadvisorQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/twitch-qr-generator': {
+      id: '/tools/twitch-qr-generator'
+      path: '/tools/twitch-qr-generator'
+      fullPath: '/tools/twitch-qr-generator'
+      preLoaderRoute: typeof ToolsTwitchQrGeneratorRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/tools/upi-qr-generator': {
@@ -1039,6 +2813,55 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ToolsWifiQrGeneratorRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tools/x-qr-generator': {
+      id: '/tools/x-qr-generator'
+      path: '/tools/x-qr-generator'
+      fullPath: '/tools/x-qr-generator'
+      preLoaderRoute: typeof ToolsXQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/youtube-qr-generator': {
+      id: '/tools/youtube-qr-generator'
+      path: '/tools/youtube-qr-generator'
+      fullPath: '/tools/youtube-qr-generator'
+      preLoaderRoute: typeof ToolsYoutubeQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/zomato-qr-generator': {
+      id: '/tools/zomato-qr-generator'
+      path: '/tools/zomato-qr-generator'
+      fullPath: '/tools/zomato-qr-generator'
+      preLoaderRoute: typeof ToolsZomatoQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/zoom-qr-generator': {
+      id: '/tools/zoom-qr-generator'
+      path: '/tools/zoom-qr-generator'
+      fullPath: '/tools/zoom-qr-generator'
+      preLoaderRoute: typeof ToolsZoomQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/$username_/menu/$slug': {
+      id: '/$username_/menu/$slug'
+      path: '/$slug'
+      fullPath: '/$username/menu/$slug'
+      preLoaderRoute: typeof UsernameMenuSlugRouteImport
+      parentRoute: typeof UsernameMenuRoute
+    }
+    '/$username_/offers/$slug': {
+      id: '/$username_/offers/$slug'
+      path: '/$slug'
+      fullPath: '/$username/offers/$slug'
+      preLoaderRoute: typeof UsernameOffersSlugRouteImport
+      parentRoute: typeof UsernameOffersRoute
+    }
+    '/$username_/services/$slug': {
+      id: '/$username_/services/$slug'
+      path: '/$slug'
+      fullPath: '/$username/services/$slug'
+      preLoaderRoute: typeof UsernameServicesSlugRouteImport
+      parentRoute: typeof UsernameServicesRoute
+    }
     '/$username_/store/$slug': {
       id: '/$username_/store/$slug'
       path: '/$username/store/$slug'
@@ -1060,6 +2883,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminAnnouncementsRouteImport
       parentRoute: typeof AuthenticatedAdminRouteRoute
     }
+    '/_authenticated/admin/integrations': {
+      id: '/_authenticated/admin/integrations'
+      path: '/integrations'
+      fullPath: '/admin/integrations'
+      preLoaderRoute: typeof AuthenticatedAdminIntegrationsRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
     '/_authenticated/admin/moderation': {
       id: '/_authenticated/admin/moderation'
       path: '/moderation'
@@ -1079,6 +2909,13 @@ declare module '@tanstack/react-router' {
       path: '/profiles'
       fullPath: '/admin/profiles'
       preLoaderRoute: typeof AuthenticatedAdminProfilesRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
+    '/_authenticated/admin/qr-inventory': {
+      id: '/_authenticated/admin/qr-inventory'
+      path: '/qr-inventory'
+      fullPath: '/admin/qr-inventory'
+      preLoaderRoute: typeof AuthenticatedAdminQrInventoryRouteImport
       parentRoute: typeof AuthenticatedAdminRouteRoute
     }
     '/_authenticated/admin/settings': {
@@ -1128,6 +2965,20 @@ declare module '@tanstack/react-router' {
       path: '/blocks'
       fullPath: '/dashboard/blocks'
       preLoaderRoute: typeof AuthenticatedDashboardBlocksRouteImport
+      parentRoute: typeof AuthenticatedDashboardRouteRoute
+    }
+    '/_authenticated/dashboard/dynamic-qr': {
+      id: '/_authenticated/dashboard/dynamic-qr'
+      path: '/dynamic-qr'
+      fullPath: '/dashboard/dynamic-qr'
+      preLoaderRoute: typeof AuthenticatedDashboardDynamicQrRouteImport
+      parentRoute: typeof AuthenticatedDashboardRouteRoute
+    }
+    '/_authenticated/dashboard/hosted': {
+      id: '/_authenticated/dashboard/hosted'
+      path: '/hosted'
+      fullPath: '/dashboard/hosted'
+      preLoaderRoute: typeof AuthenticatedDashboardHostedRouteImport
       parentRoute: typeof AuthenticatedDashboardRouteRoute
     }
     '/_authenticated/dashboard/leads': {
@@ -1184,9 +3035,11 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedAdminRouteRouteChildren {
   AuthenticatedAdminAnnouncementsRoute: typeof AuthenticatedAdminAnnouncementsRoute
+  AuthenticatedAdminIntegrationsRoute: typeof AuthenticatedAdminIntegrationsRoute
   AuthenticatedAdminModerationRoute: typeof AuthenticatedAdminModerationRoute
   AuthenticatedAdminPlansRoute: typeof AuthenticatedAdminPlansRoute
   AuthenticatedAdminProfilesRoute: typeof AuthenticatedAdminProfilesRoute
+  AuthenticatedAdminQrInventoryRoute: typeof AuthenticatedAdminQrInventoryRoute
   AuthenticatedAdminSettingsRoute: typeof AuthenticatedAdminSettingsRoute
   AuthenticatedAdminStoreRoute: typeof AuthenticatedAdminStoreRoute
   AuthenticatedAdminSupportRoute: typeof AuthenticatedAdminSupportRoute
@@ -1197,9 +3050,11 @@ interface AuthenticatedAdminRouteRouteChildren {
 const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren =
   {
     AuthenticatedAdminAnnouncementsRoute: AuthenticatedAdminAnnouncementsRoute,
+    AuthenticatedAdminIntegrationsRoute: AuthenticatedAdminIntegrationsRoute,
     AuthenticatedAdminModerationRoute: AuthenticatedAdminModerationRoute,
     AuthenticatedAdminPlansRoute: AuthenticatedAdminPlansRoute,
     AuthenticatedAdminProfilesRoute: AuthenticatedAdminProfilesRoute,
+    AuthenticatedAdminQrInventoryRoute: AuthenticatedAdminQrInventoryRoute,
     AuthenticatedAdminSettingsRoute: AuthenticatedAdminSettingsRoute,
     AuthenticatedAdminStoreRoute: AuthenticatedAdminStoreRoute,
     AuthenticatedAdminSupportRoute: AuthenticatedAdminSupportRoute,
@@ -1215,6 +3070,8 @@ const AuthenticatedAdminRouteRouteWithChildren =
 interface AuthenticatedDashboardRouteRouteChildren {
   AuthenticatedDashboardAnalyticsRoute: typeof AuthenticatedDashboardAnalyticsRoute
   AuthenticatedDashboardBlocksRoute: typeof AuthenticatedDashboardBlocksRoute
+  AuthenticatedDashboardDynamicQrRoute: typeof AuthenticatedDashboardDynamicQrRoute
+  AuthenticatedDashboardHostedRoute: typeof AuthenticatedDashboardHostedRoute
   AuthenticatedDashboardLeadsRoute: typeof AuthenticatedDashboardLeadsRoute
   AuthenticatedDashboardMediaKitRoute: typeof AuthenticatedDashboardMediaKitRoute
   AuthenticatedDashboardProfileRoute: typeof AuthenticatedDashboardProfileRoute
@@ -1229,6 +3086,8 @@ const AuthenticatedDashboardRouteRouteChildren: AuthenticatedDashboardRouteRoute
   {
     AuthenticatedDashboardAnalyticsRoute: AuthenticatedDashboardAnalyticsRoute,
     AuthenticatedDashboardBlocksRoute: AuthenticatedDashboardBlocksRoute,
+    AuthenticatedDashboardDynamicQrRoute: AuthenticatedDashboardDynamicQrRoute,
+    AuthenticatedDashboardHostedRoute: AuthenticatedDashboardHostedRoute,
     AuthenticatedDashboardLeadsRoute: AuthenticatedDashboardLeadsRoute,
     AuthenticatedDashboardMediaKitRoute: AuthenticatedDashboardMediaKitRoute,
     AuthenticatedDashboardProfileRoute: AuthenticatedDashboardProfileRoute,
@@ -1260,6 +3119,41 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
 const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
+interface UsernameMenuRouteChildren {
+  UsernameMenuSlugRoute: typeof UsernameMenuSlugRoute
+}
+
+const UsernameMenuRouteChildren: UsernameMenuRouteChildren = {
+  UsernameMenuSlugRoute: UsernameMenuSlugRoute,
+}
+
+const UsernameMenuRouteWithChildren = UsernameMenuRoute._addFileChildren(
+  UsernameMenuRouteChildren,
+)
+
+interface UsernameOffersRouteChildren {
+  UsernameOffersSlugRoute: typeof UsernameOffersSlugRoute
+}
+
+const UsernameOffersRouteChildren: UsernameOffersRouteChildren = {
+  UsernameOffersSlugRoute: UsernameOffersSlugRoute,
+}
+
+const UsernameOffersRouteWithChildren = UsernameOffersRoute._addFileChildren(
+  UsernameOffersRouteChildren,
+)
+
+interface UsernameServicesRouteChildren {
+  UsernameServicesSlugRoute: typeof UsernameServicesSlugRoute
+}
+
+const UsernameServicesRouteChildren: UsernameServicesRouteChildren = {
+  UsernameServicesSlugRoute: UsernameServicesSlugRoute,
+}
+
+const UsernameServicesRouteWithChildren =
+  UsernameServicesRoute._addFileChildren(UsernameServicesRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
@@ -1269,6 +3163,7 @@ const rootRouteChildren: RootRouteChildren = {
   CookiePolicyRoute: CookiePolicyRoute,
   FeaturesRoute: FeaturesRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
+  HelpRoute: HelpRoute,
   PricingRoute: PricingRoute,
   PrivacyRoute: PrivacyRoute,
   RefundPolicyRoute: RefundPolicyRoute,
@@ -1276,25 +3171,108 @@ const rootRouteChildren: RootRouteChildren = {
   SignInRoute: SignInRoute,
   SignUpRoute: SignUpRoute,
   TermsRoute: TermsRoute,
+  UsernameBookRoute: UsernameBookRoute,
+  UsernameContactRoute: UsernameContactRoute,
+  UsernameEventRoute: UsernameEventRoute,
+  UsernameFeedbackRoute: UsernameFeedbackRoute,
   UsernameMediaKitRoute: UsernameMediaKitRoute,
+  UsernameMenuRoute: UsernameMenuRouteWithChildren,
+  UsernameOffersRoute: UsernameOffersRouteWithChildren,
+  UsernamePayRoute: UsernamePayRoute,
+  UsernameServicesRoute: UsernameServicesRouteWithChildren,
+  UsernameWifiRoute: UsernameWifiRoute,
   DTokenRoute: DTokenRoute,
+  GuidesSlugRoute: GuidesSlugRoute,
+  QCodeRoute: QCodeRoute,
   RCodeRoute: RCodeRoute,
   SCodeRoute: SCodeRoute,
+  ToolsAirbnbQrGeneratorRoute: ToolsAirbnbQrGeneratorRoute,
+  ToolsAmazonStorefrontQrGeneratorRoute: ToolsAmazonStorefrontQrGeneratorRoute,
+  ToolsAppDownloadQrGeneratorRoute: ToolsAppDownloadQrGeneratorRoute,
+  ToolsAppStoreQrGeneratorRoute: ToolsAppStoreQrGeneratorRoute,
+  ToolsAppleMusicQrGeneratorRoute: ToolsAppleMusicQrGeneratorRoute,
   ToolsBioGeneratorRoute: ToolsBioGeneratorRoute,
+  ToolsBookingComQrGeneratorRoute: ToolsBookingComQrGeneratorRoute,
+  ToolsBookingFormQrGeneratorRoute: ToolsBookingFormQrGeneratorRoute,
+  ToolsBulkQrGeneratorRoute: ToolsBulkQrGeneratorRoute,
+  ToolsBusinessCardQrGeneratorRoute: ToolsBusinessCardQrGeneratorRoute,
+  ToolsCalendlyQrGeneratorRoute: ToolsCalendlyQrGeneratorRoute,
+  ToolsCanvaQrGeneratorRoute: ToolsCanvaQrGeneratorRoute,
+  ToolsCouponQrGeneratorRoute: ToolsCouponQrGeneratorRoute,
+  ToolsCryptoWalletQrGeneratorRoute: ToolsCryptoWalletQrGeneratorRoute,
   ToolsCustomQrGeneratorRoute: ToolsCustomQrGeneratorRoute,
+  ToolsDiscordQrGeneratorRoute: ToolsDiscordQrGeneratorRoute,
+  ToolsDiscountCalculatorRoute: ToolsDiscountCalculatorRoute,
+  ToolsEmailQrGeneratorRoute: ToolsEmailQrGeneratorRoute,
+  ToolsEmiCalculatorRoute: ToolsEmiCalculatorRoute,
+  ToolsEtsyQrGeneratorRoute: ToolsEtsyQrGeneratorRoute,
+  ToolsEventQrGeneratorRoute: ToolsEventQrGeneratorRoute,
+  ToolsFacebookQrGeneratorRoute: ToolsFacebookQrGeneratorRoute,
+  ToolsFacetimeQrGeneratorRoute: ToolsFacetimeQrGeneratorRoute,
+  ToolsFeedbackQrGeneratorRoute: ToolsFeedbackQrGeneratorRoute,
+  ToolsGithubQrGeneratorRoute: ToolsGithubQrGeneratorRoute,
+  ToolsGmailQrGeneratorRoute: ToolsGmailQrGeneratorRoute,
+  ToolsGoogleDocsQrGeneratorRoute: ToolsGoogleDocsQrGeneratorRoute,
+  ToolsGoogleDriveQrGeneratorRoute: ToolsGoogleDriveQrGeneratorRoute,
+  ToolsGoogleFormsQrGeneratorRoute: ToolsGoogleFormsQrGeneratorRoute,
+  ToolsGoogleMapsQrGeneratorRoute: ToolsGoogleMapsQrGeneratorRoute,
+  ToolsGoogleMeetQrGeneratorRoute: ToolsGoogleMeetQrGeneratorRoute,
+  ToolsGooglePlayQrGeneratorRoute: ToolsGooglePlayQrGeneratorRoute,
+  ToolsGoogleReviewQrGeneratorRoute: ToolsGoogleReviewQrGeneratorRoute,
+  ToolsGoogleSlidesQrGeneratorRoute: ToolsGoogleSlidesQrGeneratorRoute,
+  ToolsGstCalculatorRoute: ToolsGstCalculatorRoute,
+  ToolsHashtagGeneratorRoute: ToolsHashtagGeneratorRoute,
+  ToolsImageQrGeneratorRoute: ToolsImageQrGeneratorRoute,
   ToolsIncomeCalculatorRoute: ToolsIncomeCalculatorRoute,
+  ToolsInstagramQrGeneratorRoute: ToolsInstagramQrGeneratorRoute,
   ToolsInvoiceGeneratorRoute: ToolsInvoiceGeneratorRoute,
+  ToolsLineQrGeneratorRoute: ToolsLineQrGeneratorRoute,
   ToolsLinkInBioQrGeneratorRoute: ToolsLinkInBioQrGeneratorRoute,
+  ToolsLinkedinQrGeneratorRoute: ToolsLinkedinQrGeneratorRoute,
+  ToolsLinktreeQrGeneratorRoute: ToolsLinktreeQrGeneratorRoute,
+  ToolsLocationQrGeneratorRoute: ToolsLocationQrGeneratorRoute,
+  ToolsMecardQrGeneratorRoute: ToolsMecardQrGeneratorRoute,
+  ToolsMenuQrGeneratorRoute: ToolsMenuQrGeneratorRoute,
+  ToolsMp3AudioQrGeneratorRoute: ToolsMp3AudioQrGeneratorRoute,
+  ToolsNotionQrGeneratorRoute: ToolsNotionQrGeneratorRoute,
+  ToolsPaypalQrGeneratorRoute: ToolsPaypalQrGeneratorRoute,
+  ToolsPdfQrGeneratorRoute: ToolsPdfQrGeneratorRoute,
+  ToolsPhoneQrGeneratorRoute: ToolsPhoneQrGeneratorRoute,
+  ToolsPinterestQrGeneratorRoute: ToolsPinterestQrGeneratorRoute,
+  ToolsPixQrGeneratorRoute: ToolsPixQrGeneratorRoute,
   ToolsQrCodeScannerRoute: ToolsQrCodeScannerRoute,
   ToolsQrGeneratorRoute: ToolsQrGeneratorRoute,
+  ToolsQrPosterMakerRoute: ToolsQrPosterMakerRoute,
+  ToolsQrSafetyCheckerRoute: ToolsQrSafetyCheckerRoute,
   ToolsRateCalculatorRoute: ToolsRateCalculatorRoute,
   ToolsRazorpayCheckoutRoute: ToolsRazorpayCheckoutRoute,
+  ToolsRazorpayQrGeneratorRoute: ToolsRazorpayQrGeneratorRoute,
+  ToolsRedditQrGeneratorRoute: ToolsRedditQrGeneratorRoute,
+  ToolsRickrollQrGeneratorRoute: ToolsRickrollQrGeneratorRoute,
+  ToolsSecretMessageQrGeneratorRoute: ToolsSecretMessageQrGeneratorRoute,
+  ToolsShopifyStoreQrGeneratorRoute: ToolsShopifyStoreQrGeneratorRoute,
+  ToolsSmsQrGeneratorRoute: ToolsSmsQrGeneratorRoute,
+  ToolsSnapchatQrGeneratorRoute: ToolsSnapchatQrGeneratorRoute,
+  ToolsSocialQrGeneratorRoute: ToolsSocialQrGeneratorRoute,
+  ToolsSoundcloudQrGeneratorRoute: ToolsSoundcloudQrGeneratorRoute,
+  ToolsSpotifyQrGeneratorRoute: ToolsSpotifyQrGeneratorRoute,
+  ToolsTelegramQrGeneratorRoute: ToolsTelegramQrGeneratorRoute,
+  ToolsTextQrGeneratorRoute: ToolsTextQrGeneratorRoute,
+  ToolsTiktokQrGeneratorRoute: ToolsTiktokQrGeneratorRoute,
+  ToolsTripadvisorQrGeneratorRoute: ToolsTripadvisorQrGeneratorRoute,
+  ToolsTwitchQrGeneratorRoute: ToolsTwitchQrGeneratorRoute,
   ToolsUpiQrGeneratorRoute: ToolsUpiQrGeneratorRoute,
   ToolsUrlQrGeneratorRoute: ToolsUrlQrGeneratorRoute,
   ToolsUtmBuilderRoute: ToolsUtmBuilderRoute,
   ToolsVcardQrGeneratorRoute: ToolsVcardQrGeneratorRoute,
   ToolsWhatsappQrGeneratorRoute: ToolsWhatsappQrGeneratorRoute,
   ToolsWifiQrGeneratorRoute: ToolsWifiQrGeneratorRoute,
+  ToolsXQrGeneratorRoute: ToolsXQrGeneratorRoute,
+  ToolsYoutubeQrGeneratorRoute: ToolsYoutubeQrGeneratorRoute,
+  ToolsZomatoQrGeneratorRoute: ToolsZomatoQrGeneratorRoute,
+  ToolsZoomQrGeneratorRoute: ToolsZoomQrGeneratorRoute,
+  GuidesIndexRoute: GuidesIndexRoute,
+  QIndexRoute: QIndexRoute,
   ToolsIndexRoute: ToolsIndexRoute,
   UsernameStoreSlugRoute: UsernameStoreSlugRoute,
 }

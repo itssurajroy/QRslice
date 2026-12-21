@@ -11,48 +11,33 @@ import {
   ShieldCheck,
   TrendingUp,
   Activity,
-  ShoppingBag,
-  Mail,
   Eye,
   MousePointerClick,
   Users as UsersIcon,
   Layers,
-  Sparkles,
   Server,
   AlertTriangle,
   RefreshCw,
   CheckCircle2,
   XCircle,
   CreditCard,
-  Calendar,
-  FileText,
   UserCheck,
   Ban,
   Globe,
   Plus,
   Trash2,
-  Lock,
-  Bell,
-  HelpCircle,
   Tag,
   ShieldAlert,
   Check,
-  CheckSquare,
-  Square,
   UserPlus,
   UserMinus,
-  EyeOff,
-  Clock,
   Key,
   AlertCircle,
-  Trash,
   Percent,
-  Copy,
-  Sliders,
   Shield,
-  RotateCcw,
-  FileCheck,
   Database,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 
 export { ModerationView } from "./ModerationView";
@@ -84,6 +69,69 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 
 const number = (n: number) => n.toLocaleString("en-IN");
 const currency = (n: number) => `₹${n.toLocaleString("en-IN")}`;
+// A stat the payload did not include is unknown, not zero: show a dash.
+const statNumber = (stats: Record<string, number>, key: string) =>
+  typeof stats[key] === "number" ? number(stats[key]) : "—";
+const statCurrency = (stats: Record<string, number>, key: string) =>
+  typeof stats[key] === "number" ? currency(stats[key]) : "—";
+
+// Client-side pagination shared by the Users and Profiles tables.
+const ADMIN_PAGE_SIZE = 20;
+
+function PaginationControls({
+  page,
+  total,
+  label,
+  onPageChange,
+}: {
+  page: number;
+  total: number;
+  label: string;
+  onPageChange: (page: number) => void;
+}) {
+  const totalPages = Math.max(1, Math.ceil(total / ADMIN_PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const start = total === 0 ? 0 : (safePage - 1) * ADMIN_PAGE_SIZE + 1;
+  const end = Math.min(total, safePage * ADMIN_PAGE_SIZE);
+  return (
+    <nav
+      aria-label={`${label} pages`}
+      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-violet-200/70 bg-[#EEEAFE]/60 px-4 py-3 text-xs shadow-sm"
+    >
+      <span className="font-medium tabular-nums text-[#17142B]">
+        Showing {number(start)}–{number(end)} of {number(total)} {label}
+      </span>
+      <div className="flex items-center gap-2">
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={safePage <= 1}
+          onClick={() => onPageChange(safePage - 1)}
+          className="min-h-11 gap-1 rounded-xl border-violet-200 bg-white px-3 text-xs font-semibold text-[#4328D9] shadow-sm transition hover:border-violet-300 hover:bg-[#EEEAFE] hover:text-[#4328D9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5738F5] focus-visible:ring-offset-2 disabled:opacity-50"
+        >
+          <ChevronLeft className="h-3.5 w-3.5" aria-hidden /> Previous
+        </Button>
+        <span
+          aria-live="polite"
+          className="min-w-20 text-center font-semibold tabular-nums text-[#17142B]"
+        >
+          Page {number(safePage)} of {number(totalPages)}
+        </span>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={safePage >= totalPages}
+          onClick={() => onPageChange(safePage + 1)}
+          className="min-h-11 gap-1 rounded-xl border-violet-200 bg-white px-3 text-xs font-semibold text-[#4328D9] shadow-sm transition hover:border-violet-300 hover:bg-[#EEEAFE] hover:text-[#4328D9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5738F5] focus-visible:ring-offset-2 disabled:opacity-50"
+        >
+          Next <ChevronRight className="h-3.5 w-3.5" aria-hidden />
+        </Button>
+      </div>
+    </nav>
+  );
+}
 
 const LazyAdminEngagementChart = lazy(async () => {
   const {
@@ -104,41 +152,41 @@ const LazyAdminEngagementChart = lazy(async () => {
       return (
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E7EB" />
+            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E7E2FA" />
             <XAxis
               dataKey="date"
               tickLine={false}
               axisLine={false}
-              tick={{ fontSize: 12, fill: "#6B7280" }}
+              tick={{ fontSize: 12, fill: "#57536E" }}
             />
             <YAxis
               tickLine={false}
               axisLine={false}
-              tick={{ fontSize: 12, fill: "#6B7280" }}
+              tick={{ fontSize: 12, fill: "#57536E" }}
               allowDecimals={false}
             />
             <RechartsTooltip
               contentStyle={{
                 backgroundColor: "#ffffff",
                 borderRadius: "12px",
-                border: "1px solid #E5E7EB",
+                border: "1px solid #E7E2FA",
                 boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)",
               }}
             />
             <Area
               type="monotone"
               dataKey="views"
-              stroke="#7C3AED"
+              stroke="#5738F5"
               strokeWidth={2}
-              fill="#EDE9FE"
+              fill="#EEEAFE"
               fillOpacity={0.6}
             />
             <Area
               type="monotone"
               dataKey="clicks"
-              stroke="#0EA5E9"
+              stroke="#A21CAF"
               strokeWidth={2}
-              fill="#E0F2FE"
+              fill="#FAE8FF"
               fillOpacity={0.6}
             />
           </AreaChart>
@@ -167,27 +215,27 @@ const LazyAdminSignupsChart = lazy(async () => {
       return (
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} margin={{ top: 0, right: 0, left: -25, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E7EB" />
+            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E7E2FA" />
             <XAxis
               dataKey="date"
               tickLine={false}
               axisLine={false}
-              tick={{ fontSize: 11, fill: "#6B7280" }}
+              tick={{ fontSize: 12, fill: "#57536E" }}
             />
             <YAxis
               tickLine={false}
               axisLine={false}
-              tick={{ fontSize: 11, fill: "#6B7280" }}
+              tick={{ fontSize: 12, fill: "#57536E" }}
               allowDecimals={false}
             />
             <RechartsTooltip
               contentStyle={{
                 backgroundColor: "#ffffff",
                 borderRadius: "8px",
-                border: "1px solid #E5E7EB",
+                border: "1px solid #E7E2FA",
               }}
             />
-            <Bar dataKey="count" fill="#7C3AED" radius={[4, 4, 0, 0]} />
+            <Bar dataKey="count" fill="#5738F5" radius={[4, 4, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
       );
@@ -198,7 +246,8 @@ const LazyAdminSignupsChart = lazy(async () => {
 function Breakdown() {
   const { data } = useSuspenseQuery(adminQuery);
   const counts = planCounts(data);
-  const total = counts.reduce((acc, c) => acc + c.count, 0) || 1;
+  const totalUsers = counts.reduce((acc, c) => acc + c.count, 0);
+  const total = totalUsers || 1;
 
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -214,10 +263,10 @@ function Breakdown() {
               <Badge
                 variant={plan === "business" ? "default" : plan === "pro" ? "secondary" : "outline"}
               >
-                {percentage}% of users
+                {totalUsers === 0 ? "— of users" : `${percentage}% of users`}
               </Badge>
             </div>
-            <p className="mt-3 text-3xl font-extrabold text-foreground">{number(count)}</p>
+            <p className="mt-3 text-3xl font-bold tabular-nums text-foreground">{number(count)}</p>
             <p className="mt-1 text-xs text-muted-foreground">
               {plan === "free"
                 ? "Standard limits (1 link page)"
@@ -242,7 +291,7 @@ function useAction() {
       await action({ data });
       await qc.invalidateQueries({ queryKey: ["admin-data"] });
       await qc.invalidateQueries({ queryKey: ["my-profile"] });
-      toast.success("Action applied successfully.");
+      toast.success("Done.");
     } catch (e) {
       toast.error(
         e instanceof Error && e.message.includes("owner")
@@ -264,20 +313,36 @@ export function Overview() {
 
   const handleRefresh = async () => {
     setRefreshing(true);
-    await qc.invalidateQueries({ queryKey: ["admin-data"] });
-    setTimeout(() => {
-      setRefreshing(false);
+    try {
+      await qc.invalidateQueries({ queryKey: ["admin-data"] });
       toast.success("Metrics updated");
-    }, 400);
+    } catch {
+      toast.error("Could not refresh metrics. Please try again.");
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   const stats = data.stats as Record<string, number>;
-  const totalViews = stats["views"] ?? 0;
-  const totalClicks = stats["clicks"] ?? 0;
-  const ctr = totalViews > 0 ? ((totalClicks / totalViews) * 100).toFixed(1) : "0.0";
-  const totalUsers = stats["users"] ?? 0;
-  const paidCount = data.users.filter((u) => userPlan(data, u.id) !== "free").length;
-  const paidRatio = totalUsers > 0 ? ((paidCount / totalUsers) * 100).toFixed(1) : "0.0";
+  const totalViews = typeof stats["views"] === "number" ? stats["views"] : null;
+  const totalClicks = typeof stats["clicks"] === "number" ? stats["clicks"] : null;
+  const ctr =
+    totalViews !== null && totalClicks !== null && totalViews > 0
+      ? ((totalClicks / totalViews) * 100).toFixed(1)
+      : null;
+  // Single source of truth: every count below is derived from the same
+  // adminQuery payload the tables render, so cards cannot drift apart.
+  // planCounts/userPlan in src/lib/admin.ts own plan membership.
+  const overviewPlanCounts = planCounts(data);
+  const totalUsers = data.users.length;
+  const totalProfiles = data.profiles.length;
+  const paidCount = overviewPlanCounts
+    .filter((c) => c.plan !== "free")
+    .reduce((acc, c) => acc + c.count, 0);
+  const activeSubscribers = (data.subscriptions ?? []).filter(
+    (sub) => sub.status === "active",
+  ).length;
+  const paidRatio = totalUsers > 0 ? ((paidCount / totalUsers) * 100).toFixed(1) : null;
 
   // Build daily timeline from real telemetry (A2: zero-fill, no fabricated 1.0 fallbacks)
   const chartData = useMemo(() => {
@@ -317,7 +382,7 @@ export function Overview() {
       {/* Top Banner & Quick Controls (A6b: remove 'Real-time' claim) */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight">Mission Control</h2>
+          <h2 className="text-2xl font-bold tracking-tight">Overview</h2>
           <p className="text-sm text-muted-foreground">
             Platform telemetry, creator engagement, and platform health.
           </p>
@@ -335,29 +400,26 @@ export function Overview() {
           </Button>
           <Button
             size="sm"
-            className="gap-2 bg-violet-600 text-white hover:bg-violet-700"
+            className="gap-2 bg-[#5738F5] text-white hover:bg-[#4328D9]"
             onClick={() => {
               const rows: (string | number)[][] = [
                 ["Metric", "Value"],
                 ["Total Users", totalUsers],
                 ["Paid Users", paidCount],
-                ["Total Profiles", stats["profiles"] ?? 0],
-                ["Total Views", totalViews],
-                ["Total Clicks", totalClicks],
-                ["Platform CTR (%)", ctr],
-                ["Daily Active Users (DAU)", stats["dau"] ?? 1],
-                ["Signups (30d)", stats["signups30d"] ?? totalUsers],
-                ["Total Products", stats["products"] ?? 0],
-                ["Total Orders", stats["orders"] ?? 0],
-                ["Total Revenue INR", stats["totalRevenueInr"] ?? 0],
-                ["Monthly Recurring Revenue (MRR)", stats["mrr"] ?? 0],
-                ["Annual Run Rate (ARR)", stats["arr"] ?? 0],
+                ["Total Profiles", totalProfiles],
+                ["Total Views", totalViews ?? "—"],
+                ["Total Clicks", totalClicks ?? "—"],
+                ["Platform CTR (%)", ctr ?? "—"],
+                ["Daily Active Users (DAU)", stats["dau"] ?? "—"],
+                ["Signups (30d)", stats["signups30d"] ?? "—"],
+                ["Monthly Recurring Revenue (MRR)", stats["mrr"] ?? "—"],
+                ["Annual Run Rate (ARR)", stats["arr"] ?? "—"],
               ];
               downloadCsv(
                 `qrslice-platform-metrics-${new Date().toISOString().slice(0, 10)}.csv`,
                 rows,
               );
-              toast.success("Platform audit metrics exported to CSV");
+              toast.success("Metrics exported to CSV.");
             }}
           >
             <Download className="h-4 w-4" />
@@ -366,86 +428,88 @@ export function Overview() {
         </div>
       </div>
 
-      {/* KPI Cards: Platform Telemetry & Subscription Revenue */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
-        <div className="rounded-2xl border border-border bg-card p-5">
+      {/* Summary */}
+      <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 lg:grid-cols-3 min-[1800px]:grid-cols-6">
+        <div className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-sm font-medium">Monthly Recurring Revenue</span>
-            <CreditCard className="h-4 w-4 text-emerald-600" />
+            <CreditCard className="h-4 w-4 text-emerald-700" />
           </div>
-          <p className="mt-3 text-2xl sm:text-3xl font-extrabold text-emerald-600 break-words">
-            {currency(data.stats["mrr"] ?? 0)}
+          <p className="mt-3 break-words text-2xl font-bold tabular-nums sm:text-3xl text-emerald-700">
+            {statCurrency(stats, "mrr")}
           </p>
           <div className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
-            <span className="font-semibold text-foreground">
-              {number(data.stats["activeSubscribers"] ?? 0)}
-            </span>{" "}
+            <span className="font-semibold text-foreground">{number(activeSubscribers)}</span>{" "}
             active paid subscriptions
           </div>
         </div>
 
-        <div className="rounded-2xl border border-border bg-card p-5">
+        <div className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-sm font-medium">Annualized Run-Rate (ARR)</span>
-            <TrendingUp className="h-4 w-4 text-violet-600" />
+            <TrendingUp className="h-4 w-4 text-[#5738F5]" />
           </div>
-          <p className="mt-3 text-2xl sm:text-3xl font-extrabold text-violet-ink break-words">
-            {currency(data.stats["arr"] ?? 0)}
+          <p className="mt-3 break-words text-2xl font-bold tabular-nums sm:text-3xl text-violet-ink">
+            {statCurrency(stats, "arr")}
           </p>
           <div className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
             Projected ARR based on active recurring plans
           </div>
         </div>
 
-        <div className="rounded-2xl border border-border bg-card p-5">
+        <div className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
           <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-sm font-medium">Creator GMV</span>
-            <ShoppingBag className="h-4 w-4 text-amber-600" />
+            <span className="text-sm font-medium">Creator Pages</span>
+            <Globe className="h-4 w-4 text-[#5738F5]" />
           </div>
-          <p className="mt-3 text-2xl sm:text-3xl font-extrabold text-foreground break-words">
-            {currency(data.stats["totalRevenueInr"] ?? 0)}
+          <p className="mt-3 break-words text-2xl font-bold tabular-nums sm:text-3xl text-foreground">
+            {number(totalProfiles)}
           </p>
           <div className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
-            {number(data.stats["totalOrders"] ?? 0)} completed store orders
+            Public link-in-bio pages across all creators
           </div>
         </div>
 
         {/* Total Users (A6e: clarify paid conversion) */}
-        <div className="rounded-2xl border border-border bg-card p-5">
+        <div className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-sm font-medium">Total Registered Users</span>
-            <UsersIcon className="h-4 w-4 text-violet-600" />
+            <UsersIcon className="h-4 w-4 text-[#5738F5]" />
           </div>
-          <p className="mt-3 text-2xl sm:text-3xl font-extrabold text-foreground break-words">
+          <p className="mt-3 break-words text-2xl font-bold tabular-nums sm:text-3xl text-foreground">
             {number(totalUsers)}
           </p>
           <div className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
-            <span className="font-semibold text-emerald-600">{paidRatio}%</span> paid conversion
-            (paid users ÷ total users)
+            <span className="font-semibold text-emerald-700">
+              {paidRatio === null ? "—" : `${paidRatio}%`}
+            </span>{" "}
+            paid conversion (paid users ÷ total users)
           </div>
         </div>
 
-        <div className="rounded-2xl border border-border bg-card p-5">
+        <div className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-sm font-medium">Platform Traffic</span>
-            <Eye className="h-4 w-4 text-sky-600" />
+            <Eye className="h-4 w-4 text-sky-700" />
           </div>
-          <p className="mt-3 text-2xl sm:text-3xl font-extrabold text-foreground break-words">
-            {number(totalViews)}
+          <p className="mt-3 break-words text-2xl font-bold tabular-nums sm:text-3xl text-foreground">
+            {totalViews === null ? "—" : number(totalViews)}
           </p>
           <div className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
-            <span className="font-semibold text-sky-600">{number(totalClicks)}</span> total link
-            clicks
+            <span className="font-semibold text-sky-700">
+              {totalClicks === null ? "—" : number(totalClicks)}
+            </span>{" "}
+            total link clicks
           </div>
         </div>
 
-        <div className="rounded-2xl border border-border bg-card p-5">
+        <div className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-sm font-medium">Click-Through Rate</span>
-            <MousePointerClick className="h-4 w-4 text-emerald-600" />
+            <MousePointerClick className="h-4 w-4 text-emerald-700" />
           </div>
-          <p className="mt-3 text-2xl sm:text-3xl font-extrabold text-foreground break-words">
-            {ctr}%
+          <p className="mt-3 break-words text-2xl font-bold tabular-nums sm:text-3xl text-foreground">
+            {ctr === null ? "—" : `${ctr}%`}
           </p>
           <div className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
             Platform-wide visitor engagement
@@ -453,18 +517,18 @@ export function Overview() {
         </div>
       </div>
 
-      {/* Traffic Trend Chart (A2: Solid colors, no gradients, real daily counts) */}
-      <div className="rounded-2xl border border-border bg-card p-6">
+      {/* Traffic chart */}
+      <div className="rounded-2xl border border-border bg-card p-4 sm:p-6">
         <div className="mb-4 flex flex-col justify-between gap-1 sm:flex-row sm:items-center">
           <div>
-            <h3 className="text-lg font-bold">Platform Engagement Activity</h3>
+            <h3 className="text-lg font-bold">Activity</h3>
             <p className="text-xs text-muted-foreground">
               Daily profile views and link clicks over past 7 days
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-4 text-xs font-semibold">
             <span className="flex items-center gap-1.5 text-foreground">
-              <span className="h-3 w-3 rounded bg-violet-600" />
+              <span className="h-3 w-3 shrink-0 rounded bg-[#5738F5]" />
               Views ({number(chartData.reduce((acc, d) => acc + d.views, 0))})
             </span>
             <span className="flex items-center gap-1.5 text-foreground">
@@ -482,12 +546,12 @@ export function Overview() {
 
       {/* Platform Growth & Active Users Section (P1) */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div className="rounded-2xl border border-border bg-card p-6 flex flex-col justify-between">
+        <div className="rounded-2xl border border-border bg-card p-4 sm:p-6 flex flex-col justify-between">
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-base font-bold text-foreground">Active Platform Creators</h3>
+              <h3 className="text-base font-bold text-foreground">Active users</h3>
               <Badge variant="outline" className="border-emerald-300 text-emerald-700">
-                Live Telemetry
+                From admin data
               </Badge>
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
@@ -495,32 +559,32 @@ export function Overview() {
             </p>
             <div className="grid grid-cols-2 gap-4 mt-4">
               <div className="rounded-xl border border-border bg-pale/50 p-3">
-                <span className="text-[11px] font-semibold text-muted-foreground">
+                <span className="text-xs font-semibold text-muted-foreground">
                   Daily Active (DAU)
                 </span>
-                <p className="mt-1 text-2xl font-extrabold text-foreground">
-                  {number(stats["dau"] ?? 1)}
+                <p className="mt-1 text-2xl font-bold text-foreground">
+                  {statNumber(stats, "dau")}
                 </p>
-                <span className="text-[10px] text-muted-foreground">Past 24 hours</span>
+                <span className="text-[11px] text-muted-foreground">Past 24 hours</span>
               </div>
               <div className="rounded-xl border border-border bg-pale/50 p-3">
-                <span className="text-[11px] font-semibold text-muted-foreground">
+                <span className="text-xs font-semibold text-muted-foreground">
                   Monthly Active (MAU)
                 </span>
-                <p className="mt-1 text-2xl font-extrabold text-foreground">
-                  {number(stats["mau"] ?? totalUsers)}
+                <p className="mt-1 text-2xl font-bold text-foreground">
+                  {statNumber(stats, "mau")}
                 </p>
-                <span className="text-[10px] text-muted-foreground">Past 30 days</span>
+                <span className="text-[11px] text-muted-foreground">Past 30 days</span>
               </div>
             </div>
           </div>
           <div className="mt-4 border-t border-border pt-3 text-xs text-muted-foreground flex justify-between">
             <span>New accounts (last 30d):</span>
-            <strong className="text-foreground">{number(stats["signups30d"] ?? totalUsers)}</strong>
+            <strong className="text-foreground">{statNumber(stats, "signups30d")}</strong>
           </div>
         </div>
 
-        <div className="rounded-2xl border border-border bg-card p-6 lg:col-span-2">
+        <div className="rounded-2xl border border-border bg-card p-4 sm:p-6 lg:col-span-2">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-4 gap-2">
             <div>
               <h3 className="text-base font-bold text-foreground mb-0.5">
@@ -530,11 +594,16 @@ export function Overview() {
                 Daily signup rate across creator tiers (zero-filled)
               </p>
             </div>
-            <div className="flex items-center gap-1 rounded-lg border border-border p-1 bg-pale/50 self-start sm:self-auto">
+            <div
+              className="flex items-center gap-1 self-start rounded-xl border border-violet-200/70 bg-[#EEEAFE]/70 p-1 sm:self-auto"
+              role="group"
+              aria-label="Signup range"
+            >
               <Button
                 variant={signupsRange === "7d" ? "default" : "ghost"}
                 size="sm"
-                className={`h-7 px-2.5 text-xs ${signupsRange === "7d" ? "bg-violet-600 text-white" : ""}`}
+                aria-pressed={signupsRange === "7d"}
+                className={`min-h-11 min-w-20 px-3 text-xs font-semibold ${signupsRange === "7d" ? "bg-[#5738F5] text-white hover:bg-[#4328D9]" : "text-[#17142B]/70 hover:text-[#4328D9]"}`}
                 onClick={() => setSignupsRange("7d")}
               >
                 7 Days
@@ -542,7 +611,8 @@ export function Overview() {
               <Button
                 variant={signupsRange === "30d" ? "default" : "ghost"}
                 size="sm"
-                className={`h-7 px-2.5 text-xs ${signupsRange === "30d" ? "bg-violet-600 text-white" : ""}`}
+                aria-pressed={signupsRange === "30d"}
+                className={`min-h-11 min-w-20 px-3 text-xs font-semibold ${signupsRange === "30d" ? "bg-[#5738F5] text-white hover:bg-[#4328D9]" : "text-[#17142B]/70 hover:text-[#4328D9]"}`}
                 onClick={() => setSignupsRange("30d")}
               >
                 30 Days
@@ -558,10 +628,10 @@ export function Overview() {
       </div>
 
       {/* Traffic Sources Breakdown (P1) */}
-      <div className="rounded-2xl border border-border bg-card p-6">
+      <div className="rounded-2xl border border-border bg-card p-4 sm:p-6">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-base font-bold text-foreground">Traffic Channels Breakdown</h3>
+            <h3 className="text-base font-bold text-foreground">Traffic sources</h3>
             <p className="text-xs text-muted-foreground">
               Visitor origin distribution across all creator bio pages
             </p>
@@ -570,37 +640,34 @@ export function Overview() {
             Attribution
           </Badge>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {(
-            data.growthMetrics?.trafficSources ?? [
-              { source: "Direct / QR Scan", count: 0, percent: 40 },
-              { source: "Instagram / Social", count: 0, percent: 35 },
-              { source: "Organic Search", count: 0, percent: 15 },
-              { source: "Other Referrers", count: 0, percent: 10 },
-            ]
-          ).map((ts) => (
-            <div key={ts.source} className="rounded-xl border border-border p-4 bg-pale/30">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-semibold text-foreground">{ts.source}</span>
-                <span className="text-xs font-bold text-violet-700">{ts.percent}%</span>
+        {!data.growthMetrics?.trafficSources?.length ? (
+          <p className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
+            No traffic attribution has been recorded yet.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {data.growthMetrics.trafficSources.map((ts) => (
+              <div key={ts.source} className="rounded-xl border border-border p-4 bg-pale/30">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-semibold text-foreground">{ts.source}</span>
+                  <span className="text-xs font-bold text-violet-700">{ts.percent}%</span>
+                </div>
+                <div className="w-full bg-border rounded-full h-2 overflow-hidden mb-2">
+                  <div
+                    className="h-2 rounded-full bg-[#5738F5] transition-all"
+                    style={{ width: `${ts.percent}%` }}
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground">{number(ts.count)} recorded visits</p>
               </div>
-              <div className="w-full bg-border rounded-full h-2 overflow-hidden mb-2">
-                <div
-                  className="bg-violet-600 h-2 rounded-full transition-all"
-                  style={{ width: `${Math.max(ts.percent, 4)}%` }}
-                />
-              </div>
-              <p className="text-[11px] text-muted-foreground">
-                {number(ts.count)} recorded visits
-              </p>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Top 10 Creators by Views & Clicks (P1) */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="min-w-0 rounded-2xl border border-border bg-card p-6">
+        <div className="min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div>
               <h3 className="text-base font-bold text-foreground">Top Creators by Views</h3>
@@ -611,14 +678,24 @@ export function Overview() {
             </Badge>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full min-w-[520px] text-left text-xs">
               <thead className="border-b border-border bg-pale/50 text-muted-foreground">
                 <tr>
-                  <th className="p-2 font-semibold">#</th>
-                  <th className="p-2 font-semibold">Creator</th>
-                  <th className="p-2 font-semibold">Tier</th>
-                  <th className="p-2 font-semibold text-right">Views</th>
-                  <th className="p-2 font-semibold text-right">Clicks</th>
+                  <th scope="col" className="p-2 font-semibold">
+                    #
+                  </th>
+                  <th scope="col" className="p-2 font-semibold">
+                    Creator
+                  </th>
+                  <th scope="col" className="p-2 font-semibold">
+                    Tier
+                  </th>
+                  <th scope="col" className="p-2 font-semibold text-right">
+                    Views
+                  </th>
+                  <th scope="col" className="p-2 font-semibold text-right">
+                    Clicks
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -630,13 +707,13 @@ export function Overview() {
                         href={`/${c.username}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="hover:text-violet-600 hover:underline"
+                        className="rounded-sm hover:text-[#4328D9] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5738F5]"
                       >
                         @{c.username}
                       </a>
                     </td>
                     <td className="p-2">
-                      <Badge variant="secondary" className="text-[10px] uppercase font-bold">
+                      <Badge variant="secondary" className="text-xs uppercase font-bold">
                         {c.plan}
                       </Badge>
                     </td>
@@ -657,7 +734,7 @@ export function Overview() {
           </div>
         </div>
 
-        <div className="min-w-0 rounded-2xl border border-border bg-card p-6">
+        <div className="min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div>
               <h3 className="text-base font-bold text-foreground">Top Creators by Clicks</h3>
@@ -668,14 +745,24 @@ export function Overview() {
             </Badge>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full min-w-[520px] text-left text-xs">
               <thead className="border-b border-border bg-pale/50 text-muted-foreground">
                 <tr>
-                  <th className="p-2 font-semibold">#</th>
-                  <th className="p-2 font-semibold">Creator</th>
-                  <th className="p-2 font-semibold">Tier</th>
-                  <th className="p-2 font-semibold text-right">Clicks</th>
-                  <th className="p-2 font-semibold text-right">CTR</th>
+                  <th scope="col" className="p-2 font-semibold">
+                    #
+                  </th>
+                  <th scope="col" className="p-2 font-semibold">
+                    Creator
+                  </th>
+                  <th scope="col" className="p-2 font-semibold">
+                    Tier
+                  </th>
+                  <th scope="col" className="p-2 font-semibold text-right">
+                    Clicks
+                  </th>
+                  <th scope="col" className="p-2 font-semibold text-right">
+                    CTR
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -689,17 +776,19 @@ export function Overview() {
                           href={`/${c.username}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="hover:text-violet-600 hover:underline"
+                          className="rounded-sm hover:text-[#4328D9] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5738F5]"
                         >
                           @{c.username}
                         </a>
                       </td>
                       <td className="p-2">
-                        <Badge variant="secondary" className="text-[10px] uppercase font-bold">
+                        <Badge variant="secondary" className="text-xs uppercase font-bold">
                           {c.plan}
                         </Badge>
                       </td>
-                      <td className="p-2 text-right font-bold text-sky-600">{number(c.clicks)}</td>
+                      <td className="p-2 text-right font-bold tabular-nums text-[#4328D9]">
+                        {number(c.clicks)}
+                      </td>
                       <td className="p-2 text-right text-muted-foreground">{creatorCtr}%</td>
                     </tr>
                   );
@@ -720,7 +809,7 @@ export function Overview() {
 
       {/* Platform Top Clicked Links (M1) */}
       {(data.growthMetrics?.topLinks?.length ?? 0) > 0 && (
-        <div className="rounded-2xl border border-border bg-card p-6">
+        <div className="rounded-2xl border border-border bg-card p-4 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div>
               <h3 className="text-base font-bold text-foreground">
@@ -733,14 +822,24 @@ export function Overview() {
             <Badge variant="outline">{data.growthMetrics.topLinks.length} Tracked</Badge>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full min-w-[640px] text-left text-xs">
               <thead className="border-b border-border bg-pale/50 text-muted-foreground">
                 <tr>
-                  <th className="p-2.5 font-semibold">Rank</th>
-                  <th className="p-2.5 font-semibold">Creator Page</th>
-                  <th className="p-2.5 font-semibold">Link Title</th>
-                  <th className="p-2.5 font-semibold">Destination URL</th>
-                  <th className="p-2.5 font-semibold text-right">Recorded Clicks</th>
+                  <th scope="col" className="p-2.5 font-semibold">
+                    Rank
+                  </th>
+                  <th scope="col" className="p-2.5 font-semibold">
+                    Creator Page
+                  </th>
+                  <th scope="col" className="p-2.5 font-semibold">
+                    Link Title
+                  </th>
+                  <th scope="col" className="p-2.5 font-semibold">
+                    Destination URL
+                  </th>
+                  <th scope="col" className="p-2.5 font-semibold text-right">
+                    Recorded Clicks
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -749,10 +848,13 @@ export function Overview() {
                     <td className="p-2.5 font-bold text-muted-foreground">#{idx + 1}</td>
                     <td className="p-2.5 font-semibold text-foreground">@{link.username}</td>
                     <td className="p-2.5 text-foreground">{link.title}</td>
-                    <td className="p-2.5 font-mono text-[11px] text-muted-foreground max-w-xs truncate">
+                    <td
+                      className="p-2.5 font-mono text-xs text-muted-foreground max-w-xs truncate"
+                      title={link.url}
+                    >
                       {link.url}
                     </td>
-                    <td className="p-2.5 text-right font-bold text-sky-600">
+                    <td className="p-2.5 text-right font-bold tabular-nums text-[#4328D9]">
                       {number(link.clicks)}
                     </td>
                   </tr>
@@ -766,8 +868,11 @@ export function Overview() {
       {/* Plan Distribution */}
       <div>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-lg font-bold">Subscription Tier Distribution</h3>
-          <Link to="/admin/plans" className="text-xs font-semibold text-violet-600 hover:underline">
+          <h3 className="text-lg font-bold">Plans</h3>
+          <Link
+            to="/admin/plans"
+            className="inline-flex min-h-11 items-center rounded-lg px-2 text-xs font-semibold text-[#4328D9] hover:bg-[#EEEAFE] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5738F5]"
+          >
             Manage Plans →
           </Link>
         </div>
@@ -776,24 +881,24 @@ export function Overview() {
 
       {/* Quick Sections Tabs: Activity Feed & Creator Top Highlights */}
       <Tabs defaultValue="feed" className="w-full">
-        <TabsList className="bg-pale flex-wrap h-auto max-w-full justify-start">
-          <TabsTrigger value="feed" className="gap-2">
+        <TabsList className="h-auto max-w-full justify-start overflow-x-auto bg-[#EEEAFE]/80 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <TabsTrigger value="feed" className="min-h-11 shrink-0 gap-2 whitespace-nowrap">
             <Activity className="h-4 w-4" />
-            Live Platform Feed
+            Recent activity
           </TabsTrigger>
-          <TabsTrigger value="top-profiles" className="gap-2">
-            <Sparkles className="h-4 w-4" />
-            Top Performing Creators
+          <TabsTrigger value="top-profiles" className="min-h-11 shrink-0 gap-2 whitespace-nowrap">
+            <TrendingUp className="h-4 w-4" />
+            Top creators
           </TabsTrigger>
-          <TabsTrigger value="subscriptions" className="gap-2">
+          <TabsTrigger value="subscriptions" className="min-h-11 shrink-0 gap-2 whitespace-nowrap">
             <CreditCard className="h-4 w-4" />
             Active Paying Subscribers
           </TabsTrigger>
         </TabsList>
 
-        {/* Live Platform Feed (A4: Synthesized rich feed with real events & creators) */}
+        {/* Recent activity (A4: Synthesized rich feed with real events & creators) */}
         <TabsContent value="feed" className="mt-4">
-          <div className="rounded-2xl border border-border bg-card p-5">
+          <div className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
             <div className="divide-y divide-border">
               {data.recentEvents.slice(0, 8).map((ev) => (
                 <div
@@ -804,12 +909,12 @@ export function Overview() {
                     <span
                       className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
                         ev.type === "click"
-                          ? "bg-sky-50 text-sky-600"
+                          ? "bg-[#EEEAFE] text-[#4328D9]"
                           : ev.type === "signup"
-                            ? "bg-emerald-50 text-emerald-600"
+                            ? "bg-emerald-50 text-emerald-800"
                             : ev.type === "profile_created"
-                              ? "bg-amber-50 text-amber-600"
-                              : "bg-violet-50 text-violet-600"
+                              ? "bg-amber-50 text-amber-800"
+                              : "bg-[#EEEAFE] text-[#4328D9]"
                       }`}
                     >
                       {ev.type === "click" ? (
@@ -851,7 +956,7 @@ export function Overview() {
         </TabsContent>
 
         <TabsContent value="top-profiles" className="mt-4">
-          <div className="rounded-2xl border border-border bg-card p-5">
+          <div className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
             <div className="divide-y divide-border">
               {data.profiles
                 .slice()
@@ -867,7 +972,12 @@ export function Overview() {
                         #{idx + 1}
                       </span>
                       <div className="min-w-0">
-                        <p className="font-semibold text-foreground truncate">@{p.username}</p>
+                        <p
+                          className="font-semibold text-foreground truncate"
+                          title={`@${p.username}`}
+                        >
+                          @{p.username}
+                        </p>
                         <p className="text-xs text-muted-foreground truncate">
                           {p.display_name || "Creator"}
                         </p>
@@ -887,7 +997,7 @@ export function Overview() {
                         size="icon"
                         variant="ghost"
                         asChild
-                        className="h-7 w-7"
+                        className="h-11 w-11"
                         aria-label={`Open @${p.username} live page`}
                       >
                         <a
@@ -923,6 +1033,12 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
   const [flagFilter, setFlagFilter] = useState<
     "all" | "standard" | "vip" | "suspicious" | "partner"
   >("all");
+  const [usersPage, setUsersPage] = useState(1);
+  // Single-user plan changes ask first instead of applying on select.
+  const [planChangeDialog, setPlanChangeDialog] = useState<{
+    user: any | null;
+    plan: "free" | "pro" | "business";
+  }>({ user: null, plan: "free" });
 
   // P2: Bulk selection state
   const [selectedUserIds, setSelectedUserIds] = useState<Set<string>>(new Set());
@@ -984,6 +1100,13 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
     });
   }, [data, paidOnly, statusFilter, planFilter, flagFilter, search]);
 
+  const usersTotalPages = Math.max(1, Math.ceil(rows.length / ADMIN_PAGE_SIZE));
+  const safeUsersPage = Math.min(usersPage, usersTotalPages);
+  const pagedRows = rows.slice(
+    (safeUsersPage - 1) * ADMIN_PAGE_SIZE,
+    safeUsersPage * ADMIN_PAGE_SIZE,
+  );
+
   const toggleSelectAll = () => {
     if (selectedUserIds.size === rows.length) {
       setSelectedUserIds(new Set());
@@ -1028,7 +1151,7 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
           userPlan(data, u.id),
           u.flag || "standard",
           u.lastActive || "—",
-          u.signupSource || "organic",
+          u.signupSource || "—",
           userProfiles.map((p) => p.username).join(", ") || "none",
           totalViews,
           u.suspended ? "Suspended" : "Active",
@@ -1101,7 +1224,7 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
             variant="outline"
             size="sm"
             onClick={() => handleExportUsers(rows)}
-            className="gap-2"
+            className="min-h-11 gap-2 self-start sm:self-auto"
           >
             <Download className="h-4 w-4" />
             Export Users CSV ({rows.length})
@@ -1113,7 +1236,7 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
       {selectedUserIds.size > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-violet-200 bg-violet-50/80 p-4 shadow-sm">
           <div className="flex items-center gap-2">
-            <Badge className="bg-violet-600 text-white font-bold px-2.5 py-1">
+            <Badge className="bg-[#5738F5] px-2.5 py-1 font-bold tabular-nums text-white">
               {selectedUserIds.size} Selected
             </Badge>
             <span className="text-xs font-medium text-violet-900">
@@ -1124,7 +1247,7 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
             <Button
               size="sm"
               variant="outline"
-              className="h-8 text-xs bg-white text-foreground hover:bg-violet-100"
+              className="min-h-11 text-xs bg-white text-foreground hover:bg-violet-100"
               onClick={() => {
                 const selectedList = rows.filter((u) => selectedUserIds.has(u.id));
                 handleExportUsers(selectedList);
@@ -1135,16 +1258,16 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
             </Button>
             <Button
               size="sm"
-              className="h-8 text-xs bg-violet-600 text-white hover:bg-violet-700"
+              className="min-h-11 text-xs bg-[#5738F5] text-white hover:bg-[#4328D9]"
               onClick={() => setBulkPlanDialog({ open: true, plan: "pro" })}
             >
-              <Sparkles className="h-3.5 w-3.5 mr-1" />
+              <CreditCard className="h-3.5 w-3.5 mr-1" />
               Change Plan for Selected
             </Button>
             <Button
               size="sm"
               variant="ghost"
-              className="h-8 text-xs text-muted-foreground hover:text-foreground"
+              className="min-h-11 text-xs text-muted-foreground hover:text-foreground"
               onClick={() => setSelectedUserIds(new Set())}
             >
               Clear
@@ -1154,22 +1277,28 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
       )}
 
       {/* Filter and Search Bar */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-5">
-        <div className="relative sm:col-span-2">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-5">
+        <div className="relative md:col-span-2 xl:col-span-2">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             aria-label="Search users"
             placeholder="Search name, email, or handle..."
-            className="pl-9"
+            className="h-11 pl-9 text-sm"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setUsersPage(1);
+            }}
           />
         </div>
         <Select
           value={statusFilter}
-          onValueChange={(val: "all" | "active" | "suspended") => setStatusFilter(val)}
+          onValueChange={(val: "all" | "active" | "suspended") => {
+            setStatusFilter(val);
+            setUsersPage(1);
+          }}
         >
-          <SelectTrigger aria-label="Filter users by status">
+          <SelectTrigger aria-label="Filter users by status" className="h-11 w-full text-sm">
             <SelectValue placeholder="Status" />
           </SelectTrigger>
           <SelectContent>
@@ -1180,9 +1309,12 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
         </Select>
         <Select
           value={planFilter}
-          onValueChange={(val: "all" | "free" | "pro" | "business") => setPlanFilter(val)}
+          onValueChange={(val: "all" | "free" | "pro" | "business") => {
+            setPlanFilter(val);
+            setUsersPage(1);
+          }}
         >
-          <SelectTrigger aria-label="Filter users by plan">
+          <SelectTrigger aria-label="Filter users by plan" className="h-11 w-full text-sm">
             <SelectValue placeholder="Plan" />
           </SelectTrigger>
           <SelectContent>
@@ -1192,8 +1324,14 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
             <SelectItem value="business">Business</SelectItem>
           </SelectContent>
         </Select>
-        <Select value={flagFilter} onValueChange={(val: any) => setFlagFilter(val)}>
-          <SelectTrigger aria-label="Filter users by flag">
+        <Select
+          value={flagFilter}
+          onValueChange={(val: any) => {
+            setFlagFilter(val);
+            setUsersPage(1);
+          }}
+        >
+          <SelectTrigger aria-label="Filter users by flag" className="h-11 w-full text-sm">
             <SelectValue placeholder="Flags" />
           </SelectTrigger>
           <SelectContent>
@@ -1209,39 +1347,71 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
       {/* Users Table */}
       {!rows.length ? (
         <div className="rounded-2xl border border-dashed border-border py-12 text-center">
-          <p className="text-muted-foreground font-medium">
+          <p className="font-medium text-muted-foreground">
             {data.users.length === 0
               ? "No registered users in system yet."
               : paidOnly
                 ? "No Pro or Business users yet."
                 : "No matching accounts found for your query."}
           </p>
+          {data.users.length > 0 &&
+            (search || statusFilter !== "all" || planFilter !== "all" || flagFilter !== "all") && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="mt-4 min-h-11 rounded-xl border-violet-200 text-[#4328D9] hover:bg-[#EEEAFE]"
+                onClick={() => {
+                  setSearch("");
+                  setStatusFilter("all");
+                  setPlanFilter("all");
+                  setFlagFilter("all");
+                  setUsersPage(1);
+                }}
+              >
+                Clear search and filters
+              </Button>
+            )}
         </div>
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-border bg-card">
           <table className="w-full min-w-[1100px] text-left text-sm">
             <thead className="bg-pale text-muted-foreground">
               <tr>
-                <th className="p-4 w-10">
+                <th scope="col" className="p-4 w-10">
                   <input
                     type="checkbox"
-                    className="h-4 w-4 rounded border-border text-violet-600 focus:ring-violet-500 cursor-pointer"
+                    className="h-5 w-5 cursor-pointer rounded border-border accent-[#5738F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5738F5] focus-visible:ring-offset-2"
                     checked={rows.length > 0 && selectedUserIds.size === rows.length}
                     onChange={toggleSelectAll}
                     aria-label="Select all creators"
                   />
                 </th>
-                <th className="p-4 font-semibold">Creator / Account</th>
-                <th className="p-4 font-semibold">Pages</th>
-                <th className="p-4 font-semibold">Plan</th>
-                <th className="p-4 font-semibold">Activity & Source</th>
-                <th className="p-4 font-semibold">Traffic</th>
-                <th className="p-4 font-semibold">Status</th>
-                <th className="p-4 font-semibold">Actions</th>
+                <th scope="col" className="p-4 font-semibold">
+                  Creator / Account
+                </th>
+                <th scope="col" className="p-4 font-semibold">
+                  Pages
+                </th>
+                <th scope="col" className="p-4 font-semibold">
+                  Plan
+                </th>
+                <th scope="col" className="p-4 font-semibold">
+                  Activity & Source
+                </th>
+                <th scope="col" className="p-4 font-semibold">
+                  Traffic
+                </th>
+                <th scope="col" className="p-4 font-semibold">
+                  Status
+                </th>
+                <th scope="col" className="p-4 font-semibold">
+                  Actions
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {rows.map((u: any) => {
+              {pagedRows.map((u: any) => {
                 const profiles = data.profiles.filter((p) => p.user_id === u.id);
                 const primary = profiles[0];
                 const totalViews = profiles.reduce((n, p) => n + p.views, 0);
@@ -1256,7 +1426,7 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
                     <td className="p-4">
                       <input
                         type="checkbox"
-                        className="h-4 w-4 rounded border-border text-violet-600 focus:ring-violet-500 cursor-pointer"
+                        className="h-5 w-5 cursor-pointer rounded border-border accent-[#5738F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5738F5] focus-visible:ring-offset-2"
                         checked={isSelected}
                         onChange={() => toggleSelectUser(u.id)}
                         aria-label={`Select ${u.email}`}
@@ -1268,30 +1438,30 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
                           <button
                             type="button"
                             onClick={() => setDossierUser(u)}
-                            className="font-semibold text-foreground hover:text-violet-600 text-left hover:underline"
+                            className="rounded-sm text-left font-semibold text-foreground hover:text-[#4328D9] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5738F5]"
                             title="Click to view full dossier"
                           >
                             {u.name || primary?.display_name || "Creator"}
                           </button>
                           {u.flag === "vip" && (
-                            <Badge className="bg-amber-100 text-amber-800 border-amber-300 text-[10px]">
+                            <Badge className="bg-amber-100 text-amber-800 border-amber-300 text-xs">
                               VIP
                             </Badge>
                           )}
                           {u.flag === "partner" && (
-                            <Badge className="bg-sky-100 text-sky-800 border-sky-300 text-[10px]">
+                            <Badge className="bg-sky-100 text-sky-800 border-sky-300 text-xs">
                               Partner
                             </Badge>
                           )}
                           {u.flag === "suspicious" && (
-                            <Badge className="bg-rose-100 text-rose-800 border-rose-300 text-[10px]">
+                            <Badge className="bg-rose-100 text-rose-800 border-rose-300 text-xs">
                               Suspicious
                             </Badge>
                           )}
                           {u.role === "admin" && (
                             <Badge
                               variant="outline"
-                              className="border-violet-300 bg-violet-50 text-[10px] text-violet-700 font-bold"
+                              className="border-violet-300 bg-violet-50 text-xs text-violet-700 font-bold"
                             >
                               Staff Admin
                             </Badge>
@@ -1299,7 +1469,7 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
                           {u.role === "moderator" && (
                             <Badge
                               variant="outline"
-                              className="border-amber-300 bg-amber-50 text-[10px] text-amber-800 font-bold"
+                              className="border-amber-300 bg-amber-50 text-xs text-amber-800 font-bold"
                             >
                               Moderator
                             </Badge>
@@ -1326,14 +1496,17 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
                         value={plan}
                         disabled={busy || !primary}
                         onValueChange={(val) => {
-                          if (val === "free" || val === "pro" || val === "business") {
-                            void run({ action: "plan", userId: u.id, plan: val });
+                          if (
+                            (val === "free" || val === "pro" || val === "business") &&
+                            val !== plan
+                          ) {
+                            setPlanChangeDialog({ user: u, plan: val });
                           }
                         }}
                       >
                         <SelectTrigger
                           aria-label={`Change plan for ${u.email}`}
-                          className="w-28 text-xs font-semibold"
+                          className="h-11 w-28 text-xs font-semibold"
                         >
                           <SelectValue />
                         </SelectTrigger>
@@ -1354,13 +1527,13 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
                                   day: "numeric",
                                   month: "short",
                                 })
-                              : "Recently"}
+                              : "—"}
                           </span>
                         </div>
-                        <div className="text-[11px] text-muted-foreground flex items-center gap-1">
+                        <div className="text-xs text-muted-foreground flex items-center gap-1">
                           Source:{" "}
                           <span className="capitalize font-semibold text-foreground">
-                            {u.signupSource || "organic"}
+                            {u.signupSource || "—"}
                           </span>
                         </div>
                       </div>
@@ -1390,7 +1563,7 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
                         <Button
                           size="sm"
                           variant="ghost"
-                          className="h-8 px-2 text-xs font-semibold"
+                          className="min-h-11 px-2 text-xs font-semibold"
                           onClick={() => setDossierUser(u)}
                           title="View user dossier"
                         >
@@ -1399,7 +1572,7 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
                         <Button
                           size="sm"
                           variant="outline"
-                          className="h-8 px-2 text-xs"
+                          className="min-h-11 px-2 text-xs"
                           onClick={() =>
                             setNoteDialog({
                               open: true,
@@ -1417,7 +1590,7 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
                           <Button
                             size="sm"
                             variant="outline"
-                            className="h-8 px-2 text-xs"
+                            className="min-h-11 px-2 text-xs"
                             onClick={() => setPreviewUser(u)}
                             title="Read-only creator preview"
                           >
@@ -1430,7 +1603,7 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
                           <Button
                             size="sm"
                             variant="ghost"
-                            className="h-8 px-2 text-xs text-violet-700 hover:text-violet-800"
+                            className="min-h-11 px-2 text-xs text-violet-700 hover:text-violet-800"
                             onClick={() =>
                               setRoleDialog({
                                 open: true,
@@ -1447,7 +1620,7 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
                           <Button
                             size="sm"
                             variant="ghost"
-                            className="h-8 px-2 text-xs text-rose-700 hover:text-rose-800"
+                            className="min-h-11 px-2 text-xs text-rose-700 hover:text-rose-800"
                             onClick={() =>
                               setRoleDialog({
                                 open: true,
@@ -1467,7 +1640,7 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
                           <Button
                             size="sm"
                             variant={u.suspended ? "default" : "outline"}
-                            className="h-8 px-2 text-xs font-semibold"
+                            className="min-h-11 px-2 text-xs font-semibold"
                             disabled={busy}
                             onClick={() =>
                               setSuspendDialog({
@@ -1481,7 +1654,7 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
                             {u.suspended ? "Restore" : "Suspend"}
                           </Button>
                         ) : (
-                          <Badge variant="outline" className="text-[10px] text-muted-foreground">
+                          <Badge variant="outline" className="text-xs text-muted-foreground">
                             Protected
                           </Badge>
                         )}
@@ -1495,22 +1668,83 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
         </div>
       )}
 
+      {rows.length > 0 && (
+        <PaginationControls
+          page={safeUsersPage}
+          total={rows.length}
+          label="users"
+          onPageChange={setUsersPage}
+        />
+      )}
+
+      {/* Single-user plan change confirmation */}
+      <Dialog
+        open={!!planChangeDialog.user}
+        onOpenChange={(open) => !open && setPlanChangeDialog({ user: null, plan: "free" })}
+      >
+        <DialogContent className="w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto sm:rounded-2xl max-w-md rounded-2xl p-4 sm:p-6">
+          <DialogHeader className="text-left">
+            <DialogTitle className="flex items-center gap-2 pr-8 text-lg font-bold">
+              <CreditCard className="h-5 w-5 shrink-0 text-[#5738F5]" />
+              Change plan for this creator?
+            </DialogTitle>
+            <DialogDescription className="text-sm">
+              Set <strong className="text-foreground">{planChangeDialog.user?.email}</strong> to the{" "}
+              <strong className="capitalize text-foreground">{planChangeDialog.plan}</strong> plan (
+              {planChangeDialog.plan === "business"
+                ? "₹299/mo or ₹2,870/yr"
+                : planChangeDialog.plan === "pro"
+                  ? "₹149/mo or ₹1,430/yr"
+                  : "₹0"}
+              ). Their profile limits update immediately.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+            <Button
+              variant="outline"
+              size="sm"
+              className="min-h-11"
+              disabled={busy}
+              onClick={() => setPlanChangeDialog({ user: null, plan: "free" })}
+            >
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              className="min-h-11 bg-[#5738F5] text-white hover:bg-[#4328D9]"
+              disabled={busy || !planChangeDialog.user}
+              onClick={async () => {
+                if (!planChangeDialog.user) return;
+                await run({
+                  action: "plan",
+                  userId: planChangeDialog.user.id,
+                  plan: planChangeDialog.plan,
+                });
+                setPlanChangeDialog({ user: null, plan: "free" });
+              }}
+            >
+              Confirm Plan Change
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       {/* P2: Bulk Plan Change Confirmation Dialog */}
       <Dialog
         open={bulkPlanDialog.open}
         onOpenChange={(open) => !open && setBulkPlanDialog((b) => ({ ...b, open: false }))}
       >
-        <DialogContent className="max-w-md rounded-3xl p-6">
-          <DialogHeader>
+        <DialogContent className="w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto sm:rounded-2xl max-w-md rounded-2xl p-4 sm:p-6">
+          <DialogHeader className="text-left">
             <DialogTitle className="text-lg font-bold flex items-center gap-2">
-              <Sparkles className="h-5 w-5 text-violet-600" />
+              <CreditCard className="h-5 w-5 text-[#5738F5]" />
               Bulk Change Plan ({selectedUserIds.size} Users)
             </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground">
+            <DialogDescription className="text-sm text-muted-foreground">
               Modify the subscription entitlement tier for all selected accounts simultaneously.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 mt-2 text-xs">
+          <div className="mt-2 space-y-4 text-sm">
             <div>
               <label htmlFor="bulk-plan-select" className="font-semibold block mb-1">
                 Target Plan Tier:
@@ -1519,7 +1753,7 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
                 value={bulkPlanDialog.plan}
                 onValueChange={(val: any) => setBulkPlanDialog((b) => ({ ...b, plan: val }))}
               >
-                <SelectTrigger id="bulk-plan-select" className="w-full">
+                <SelectTrigger id="bulk-plan-select" className="h-11 w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -1533,11 +1767,11 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
                 </SelectContent>
               </Select>
             </div>
-            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-900 text-[11px]">
-              ⚠️ This will update all public profile limits for {selectedUserIds.size} creators and
-              log individual audit entries.
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-900 text-xs">
+              This will update all public profile limits for {selectedUserIds.size} creators and log
+              individual audit entries.
             </div>
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
               <Button
                 variant="outline"
                 size="sm"
@@ -1548,7 +1782,7 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
               </Button>
               <Button
                 size="sm"
-                className="bg-violet-600 text-white hover:bg-violet-700"
+                className="bg-[#5738F5] text-white hover:bg-[#4328D9]"
                 onClick={confirmBulkPlanAction}
                 disabled={busy}
               >
@@ -1564,17 +1798,17 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
         open={noteDialog.open}
         onOpenChange={(open) => !open && setNoteDialog((n) => ({ ...n, open: false }))}
       >
-        <DialogContent className="max-w-lg rounded-3xl p-6">
-          <DialogHeader>
+        <DialogContent className="w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto sm:rounded-2xl max-w-lg rounded-2xl p-4 sm:p-6">
+          <DialogHeader className="text-left">
             <DialogTitle className="text-lg font-bold flex items-center gap-2">
-              <Tag className="h-5 w-5 text-violet-600" />
+              <Tag className="h-5 w-5 text-[#5738F5]" />
               Creator Notes & Account Flagging
             </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground">
+            <DialogDescription className="text-sm text-muted-foreground">
               Internal staff tags and operational notes for {noteDialog.user?.email}.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 mt-2 text-xs">
+          <div className="mt-2 space-y-4 text-sm">
             <div>
               <label htmlFor="user-flag-select" className="font-semibold block mb-1">
                 Account Classification Flag:
@@ -1583,7 +1817,7 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
                 value={noteDialog.flag}
                 onValueChange={(val: any) => setNoteDialog((n) => ({ ...n, flag: val }))}
               >
-                <SelectTrigger id="user-flag-select" className="w-full">
+                <SelectTrigger id="user-flag-select" className="h-11 w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -1605,7 +1839,7 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
                       key={idx}
                       className="border-b border-border/50 pb-1.5 last:border-0 last:pb-0"
                     >
-                      <div className="flex justify-between text-[10px] text-muted-foreground">
+                      <div className="flex justify-between text-[11px] text-muted-foreground">
                         <span className="font-semibold text-foreground">
                           {nt.author || "Staff Admin"}
                         </span>
@@ -1634,7 +1868,7 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
               />
             </div>
 
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
               <Button
                 variant="outline"
                 size="sm"
@@ -1645,7 +1879,7 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
               </Button>
               <Button
                 size="sm"
-                className="bg-violet-600 text-white hover:bg-violet-700"
+                className="bg-[#5738F5] text-white hover:bg-[#4328D9]"
                 onClick={handleSaveNoteAndFlag}
                 disabled={busy}
               >
@@ -1661,17 +1895,17 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
         open={roleDialog.open}
         onOpenChange={(open) => !open && setRoleDialog((r) => ({ ...r, open: false }))}
       >
-        <DialogContent className="max-w-md rounded-3xl p-6">
-          <DialogHeader>
+        <DialogContent className="w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto sm:rounded-2xl max-w-md rounded-2xl p-4 sm:p-6">
+          <DialogHeader className="text-left">
             <DialogTitle className="text-lg font-bold flex items-center gap-2">
-              <ShieldAlert className="h-5 w-5 text-amber-600" />
+              <ShieldAlert className="h-5 w-5 text-amber-700" />
               Confirm Role Adjustment
             </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground">
+            <DialogDescription className="text-sm text-muted-foreground">
               Adjusting administrative privileges for {roleDialog.user?.email}.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 mt-2 text-xs">
+          <div className="mt-2 space-y-4 text-sm">
             <p className="text-muted-foreground">
               Assign access role for{" "}
               <strong className="text-foreground">{roleDialog.user?.email}</strong>:
@@ -1686,7 +1920,7 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
                   setRoleDialog((r) => ({ ...r, targetRole: val }))
                 }
               >
-                <SelectTrigger id="role-change-select" className="w-full">
+                <SelectTrigger id="role-change-select" className="h-11 w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -1696,14 +1930,14 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
                 </SelectContent>
               </Select>
             </div>
-            <div className="rounded-xl border border-border bg-pale/40 p-3 text-[11px] text-muted-foreground">
+            <div className="rounded-xl border border-border bg-pale/40 p-3 text-xs text-muted-foreground">
               {roleDialog.targetRole === "admin"
                 ? "Staff Administrators have full read and write access to all platform telemetry, user dossiers, moderation takedowns, and system diagnostics."
                 : roleDialog.targetRole === "moderator"
-                  ? "Trust & Safety Moderators can review reports, deactivate abusive pages/products, and add moderation notes, without billing or role permissions."
+                  ? "Trust & Safety Moderators can review reports, deactivate abusive pages, and add moderation notes, without billing or role permissions."
                   : "Standard Creators have access only to their own dashboard and creator pages."}
             </div>
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
               <Button
                 variant="outline"
                 size="sm"
@@ -1716,8 +1950,8 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
                 size="sm"
                 className={
                   roleDialog.targetRole === "admin"
-                    ? "bg-violet-600 text-white"
-                    : "bg-rose-600 text-white"
+                    ? "bg-[#5738F5] text-white"
+                    : "bg-rose-700 text-white"
                 }
                 onClick={confirmRoleChange}
                 disabled={busy}
@@ -1731,13 +1965,13 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
 
       {/* P2: Read-Only "Preview as Creator" Modal */}
       <Dialog open={!!previewUser} onOpenChange={(open) => !open && setPreviewUser(null)}>
-        <DialogContent className="max-w-xl rounded-3xl p-6">
-          <DialogHeader>
+        <DialogContent className="w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto sm:rounded-2xl max-w-xl rounded-2xl p-4 sm:p-6">
+          <DialogHeader className="text-left">
             <DialogTitle className="text-lg font-bold flex items-center gap-2">
-              <Eye className="h-5 w-5 text-violet-600" />
+              <Eye className="h-5 w-5 text-[#5738F5]" />
               Creator Live Page Preview (Read-Only)
             </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground">
+            <DialogDescription className="text-sm text-muted-foreground">
               Internal snapshot of creator content without executing visitor tracking or analytics
               counters.
             </DialogDescription>
@@ -1747,16 +1981,19 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
               const profiles = data.profiles.filter((p) => p.user_id === previewUser.id);
               const primary = profiles[0];
               return (
-                <div className="space-y-4 mt-2 text-xs">
+                <div className="mt-2 space-y-4 text-sm">
                   {primary ? (
                     <div className="rounded-2xl border border-border bg-pale/30 p-5 space-y-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-3 min-w-0">
                           <div className="h-12 w-12 shrink-0 rounded-full bg-violet-100 flex items-center justify-center font-bold text-violet-700 text-lg">
-                            {(primary.display_name || primary.username)[0].toUpperCase()}
+                            {(primary.display_name || primary.username).charAt(0).toUpperCase()}
                           </div>
                           <div className="min-w-0">
-                            <h4 className="font-bold text-base text-foreground truncate">
+                            <h4
+                              className="font-bold text-base text-foreground truncate"
+                              title={primary.display_name || `@${primary.username}`}
+                            >
                               {primary.display_name || `@${primary.username}`}
                             </h4>
                             <p className="text-xs text-muted-foreground font-mono truncate">
@@ -1769,28 +2006,22 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
                         </Badge>
                       </div>
 
-                      {primary.bio && (
-                        <p className="text-xs text-muted-foreground italic bg-card p-3 rounded-xl border border-border">
-                          "{primary.bio}"
-                        </p>
-                      )}
-
                       <div className="grid grid-cols-3 gap-2 text-center">
                         <div className="rounded-xl border border-border p-2 bg-card">
-                          <span className="text-[10px] text-muted-foreground">
+                          <span className="text-[11px] text-muted-foreground">
                             Configured Links
                           </span>
                           <p className="font-bold text-sm text-foreground">{primary.links || 0}</p>
                         </div>
                         <div className="rounded-xl border border-border p-2 bg-card">
-                          <span className="text-[10px] text-muted-foreground">Total Views</span>
+                          <span className="text-[11px] text-muted-foreground">Total Views</span>
                           <p className="font-bold text-sm text-foreground">
                             {number(primary.views)}
                           </p>
                         </div>
                         <div className="rounded-xl border border-border p-2 bg-card">
-                          <span className="text-[10px] text-muted-foreground">Total Clicks</span>
-                          <p className="font-bold text-sm text-sky-600">{number(primary.clicks)}</p>
+                          <span className="text-[11px] text-muted-foreground">Total Clicks</span>
+                          <p className="font-bold text-sm text-sky-700">{number(primary.clicks)}</p>
                         </div>
                       </div>
 
@@ -1800,7 +2031,7 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
                           <span className="font-mono text-xs text-violet-700 min-w-0 break-all">
                             qrslice.com/{primary.username}
                           </span>
-                          <Button size="sm" variant="ghost" className="h-7 text-xs" asChild>
+                          <Button size="sm" variant="ghost" className="h-11 text-sm" asChild>
                             <a
                               href={`/${primary.username}`}
                               target="_blank"
@@ -1831,13 +2062,13 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
 
       {/* User Dossier Modal (M2: detailed telemetry without incrementing visitor page views) */}
       <Dialog open={!!dossierUser} onOpenChange={(open) => !open && setDossierUser(null)}>
-        <DialogContent className="max-w-2xl rounded-3xl p-6">
-          <DialogHeader>
+        <DialogContent className="w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto sm:rounded-2xl max-w-2xl rounded-2xl p-4 sm:p-6">
+          <DialogHeader className="text-left">
             <DialogTitle className="text-xl font-bold flex items-center gap-2">
-              <UserCheck className="h-5 w-5 text-violet-600" />
+              <UserCheck className="h-5 w-5 text-[#5738F5]" />
               Creator Account Dossier
             </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground">
+            <DialogDescription className="text-sm text-muted-foreground">
               Internal account diagnostic record and profile footprint.
             </DialogDescription>
           </DialogHeader>
@@ -1847,15 +2078,12 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
               const userProfiles = data.profiles.filter((p) => p.user_id === dossierUser.id);
               const userTotalViews = userProfiles.reduce((acc, p) => acc + p.views, 0);
               const userTotalClicks = userProfiles.reduce((acc, p) => acc + p.clicks, 0);
-              const userProducts = data.products.filter((pr) =>
-                userProfiles.some((p) => p.id === pr.profile_id),
-              );
               const userLeads = data.leads.filter((ld) =>
                 userProfiles.some((p) => p.id === ld.profile_id),
               );
 
               return (
-                <div className="space-y-4 mt-2 text-xs">
+                <div className="mt-2 space-y-4 text-sm">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-2xl bg-pale/60 p-4 border border-border">
                     <div className="min-w-0">
                       <span className="text-muted-foreground">Full Name:</span>
@@ -1871,7 +2099,10 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
                     </div>
                     <div>
                       <span className="text-muted-foreground">User ID:</span>
-                      <p className="font-mono text-[11px] text-muted-foreground truncate">
+                      <p
+                        className="font-mono text-xs text-muted-foreground truncate"
+                        title={dossierUser.id}
+                      >
                         {dossierUser.id}
                       </p>
                     </div>
@@ -1889,9 +2120,9 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
                       <span className="text-muted-foreground">Account State:</span>
                       <p className="font-bold">
                         {dossierUser.suspended ? (
-                          <span className="text-rose-600">Suspended</span>
+                          <span className="text-rose-700">Suspended</span>
                         ) : (
-                          <span className="text-emerald-600">Active</span>
+                          <span className="text-emerald-700">Active</span>
                         )}
                       </p>
                     </div>
@@ -1910,17 +2141,17 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="font-bold text-foreground">@{p.username}</span>
-                              <Badge variant="outline" className="text-[10px] uppercase font-bold">
+                              <Badge variant="outline" className="text-xs uppercase font-bold">
                                 {p.plan}
                               </Badge>
                               <Badge
                                 variant={p.active ? "secondary" : "destructive"}
-                                className="text-[10px]"
+                                className="text-xs"
                               >
                                 {p.active ? "Public" : "Deactivated"}
                               </Badge>
                             </div>
-                            <p className="text-[11px] text-muted-foreground mt-0.5">
+                            <p className="text-xs text-muted-foreground mt-0.5">
                               Title: "{p.display_name || "Untitled"}" • {p.links || 0} links
                               configured
                             </p>
@@ -1935,7 +2166,7 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
                             <Button
                               size="icon"
                               variant="ghost"
-                              className="h-7 w-7"
+                              className="h-11 w-11"
                               aria-label={`Open @${p.username} live page`}
                               asChild
                             >
@@ -1957,34 +2188,26 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-border text-center">
+                  <div className="grid grid-cols-1 min-[480px]:grid-cols-3 gap-2 pt-2 border-t border-border text-center">
                     <div className="rounded-xl border border-border p-2">
                       <span className="text-muted-foreground">Lifetime Views</span>
-                      <p className="font-extrabold text-foreground text-base mt-1">
+                      <p className="font-bold text-foreground text-base mt-1">
                         {number(userTotalViews)}
                       </p>
                     </div>
                     <div className="rounded-xl border border-border p-2">
                       <span className="text-muted-foreground">Lifetime Clicks</span>
-                      <p className="font-extrabold text-sky-600 text-base mt-1">
+                      <p className="font-bold text-sky-700 text-base mt-1">
                         {number(userTotalClicks)}
                       </p>
                     </div>
                     <div className="rounded-xl border border-border p-2">
-                      <span className="text-muted-foreground">Store Items</span>
-                      <p className="font-extrabold text-foreground text-base mt-1">
-                        {userProducts.length}
-                      </p>
-                    </div>
-                    <div className="rounded-xl border border-border p-2">
                       <span className="text-muted-foreground">Leads Collected</span>
-                      <p className="font-extrabold text-foreground text-base mt-1">
-                        {userLeads.length}
-                      </p>
+                      <p className="font-bold text-foreground text-base mt-1">{userLeads.length}</p>
                     </div>
                   </div>
 
-                  <p className="text-[10px] text-muted-foreground text-center italic pt-1">
+                  <p className="text-[11px] text-muted-foreground text-center italic pt-1">
                     Note: Dossier inspection references cached administrative data and does not
                     record visitor page events.
                   </p>
@@ -1999,29 +2222,29 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
         open={suspendDialog.open}
         onOpenChange={(open) => !open && setSuspendDialog((s) => ({ ...s, open: false }))}
       >
-        <DialogContent className="max-w-md rounded-3xl p-6">
-          <DialogHeader>
+        <DialogContent className="w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto sm:rounded-2xl max-w-md rounded-2xl p-4 sm:p-6">
+          <DialogHeader className="text-left">
             <DialogTitle className="text-lg font-bold flex items-center gap-2">
               {suspendDialog.action === "suspend" ? (
                 <>
-                  <Ban className="h-5 w-5 text-rose-600" />
+                  <Ban className="h-5 w-5 text-rose-700" />
                   Confirm Account Suspension
                 </>
               ) : (
                 <>
-                  <UserCheck className="h-5 w-5 text-emerald-600" />
+                  <UserCheck className="h-5 w-5 text-emerald-700" />
                   Confirm Account Reinstatement
                 </>
               )}
             </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground">
+            <DialogDescription className="text-sm text-muted-foreground">
               {suspendDialog.action === "suspend"
                 ? `Suspending ${suspendDialog.user?.email} will revoke their active sessions and unpublish all connected profile links.`
                 : `Reinstating ${suspendDialog.user?.email} will restore login access and profile visibility.`}
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-4 mt-3 text-xs">
+          <div className="mt-3 space-y-4 text-sm">
             <div>
               <label htmlFor="suspend-reason" className="font-semibold text-foreground block mb-1">
                 Reason for action (logged in audit history):
@@ -2038,7 +2261,7 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
               />
             </div>
 
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
               <Button
                 variant="outline"
                 size="sm"
@@ -2070,6 +2293,7 @@ export function ProfilesView() {
   const { run, busy } = useAction();
   const [search, setSearch] = useState("");
   const [filterPlan, setFilterPlan] = useState<string>("all");
+  const [profilesPage, setProfilesPage] = useState(1);
 
   // Deactivate Profile Dialog (A5)
   const [deactivateDialog, setDeactivateDialog] = useState<{
@@ -2092,6 +2316,13 @@ export function ProfilesView() {
       return str.includes(search.toLowerCase());
     });
   }, [data, filterPlan, search]);
+
+  const profilesTotalPages = Math.max(1, Math.ceil(filteredProfiles.length / ADMIN_PAGE_SIZE));
+  const safeProfilesPage = Math.min(profilesPage, profilesTotalPages);
+  const pagedProfiles = filteredProfiles.slice(
+    (safeProfilesPage - 1) * ADMIN_PAGE_SIZE,
+    safeProfilesPage * ADMIN_PAGE_SIZE,
+  );
 
   const handleExportProfiles = () => {
     const csvRows: (string | number)[][] = [
@@ -2141,13 +2372,18 @@ export function ProfilesView() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight">Profile Inventory</h2>
+          <h2 className="text-2xl font-bold tracking-tight">Profiles</h2>
           <p className="text-sm text-muted-foreground">
             Manage creator landing pages, toggle public visibility, and analyze individual page
             performance.
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={handleExportProfiles} className="gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={handleExportProfiles}
+          className="min-h-11 gap-2 self-start sm:self-auto"
+        >
           <Download className="h-4 w-4" />
           Export Profiles CSV ({filteredProfiles.length})
         </Button>
@@ -2159,13 +2395,22 @@ export function ProfilesView() {
           <Input
             aria-label="Search profiles"
             placeholder="Search handle, display title, or owner email..."
-            className="pl-9"
+            className="h-11 pl-9 text-sm"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setProfilesPage(1);
+            }}
           />
         </div>
-        <Select value={filterPlan} onValueChange={setFilterPlan}>
-          <SelectTrigger aria-label="Filter profiles by plan">
+        <Select
+          value={filterPlan}
+          onValueChange={(val) => {
+            setFilterPlan(val);
+            setProfilesPage(1);
+          }}
+        >
+          <SelectTrigger aria-label="Filter profiles by plan" className="h-11 w-full text-sm">
             <SelectValue placeholder="Filter by Plan" />
           </SelectTrigger>
           <SelectContent>
@@ -2178,8 +2423,27 @@ export function ProfilesView() {
       </div>
 
       {!filteredProfiles.length ? (
-        <div className="rounded-2xl border border-dashed border-border py-12 text-center">
-          <p className="text-muted-foreground">No creator profiles match your query.</p>
+        <div className="rounded-2xl border border-dashed border-border px-4 py-10 text-center sm:py-12">
+          <p className="text-muted-foreground">
+            {data.profiles.length === 0
+              ? "No creator profiles yet."
+              : "No creator profiles match your query."}
+          </p>
+          {data.profiles.length > 0 && (search || filterPlan !== "all") && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="mt-4 min-h-11 rounded-xl border-violet-200 text-[#4328D9] hover:bg-[#EEEAFE]"
+              onClick={() => {
+                setSearch("");
+                setFilterPlan("all");
+                setProfilesPage(1);
+              }}
+            >
+              Clear search and filters
+            </Button>
+          )}
         </div>
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-border bg-card">
@@ -2194,14 +2458,14 @@ export function ProfilesView() {
                   "Status",
                   "Actions",
                 ].map((t) => (
-                  <th key={t} className="p-4 font-semibold">
+                  <th scope="col" key={t} className="p-4 font-semibold">
                     {t}
                   </th>
                 ))}
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {filteredProfiles.map((p) => {
+              {pagedProfiles.map((p) => {
                 const owner = data.users.find((u) => u.id === p.user_id);
                 return (
                   <tr key={p.id} className="transition-colors hover:bg-pale/50">
@@ -2228,11 +2492,11 @@ export function ProfilesView() {
                       <div className="flex items-center gap-3 text-xs">
                         <span className="flex items-center gap-1" title="Total Views">
                           <Eye className="h-3.5 w-3.5 text-muted-foreground" />
-                          <strong>{number(p.views)}</strong>
+                          <strong className="tabular-nums">{number(p.views)}</strong>
                         </span>
                         <span className="flex items-center gap-1" title="Link Clicks">
                           <MousePointerClick className="h-3.5 w-3.5 text-muted-foreground" />
-                          <strong>{number(p.clicks)}</strong>
+                          <strong className="tabular-nums">{number(p.clicks)}</strong>
                         </span>
                         <span
                           className="flex items-center gap-1 text-muted-foreground"
@@ -2258,7 +2522,7 @@ export function ProfilesView() {
                         <Button
                           size="icon"
                           variant="outline"
-                          className="h-8 w-8"
+                          className="h-11 w-11"
                           aria-label={`Open live @${p.username}`}
                           asChild
                         >
@@ -2276,7 +2540,7 @@ export function ProfilesView() {
                         <Button
                           size="sm"
                           variant="outline"
-                          className="h-8 text-xs font-semibold"
+                          className="min-h-11 text-xs font-semibold"
                           disabled={busy}
                           onClick={() =>
                             setDeactivateDialog({
@@ -2299,26 +2563,35 @@ export function ProfilesView() {
         </div>
       )}
 
+      {filteredProfiles.length > 0 && (
+        <PaginationControls
+          page={safeProfilesPage}
+          total={filteredProfiles.length}
+          label="profiles"
+          onPageChange={setProfilesPage}
+        />
+      )}
+
       {/* Deactivate / Reactivate Profile Dialog (A5) */}
       <Dialog
         open={deactivateDialog.open}
         onOpenChange={(open) => !open && setDeactivateDialog((s) => ({ ...s, open: false }))}
       >
-        <DialogContent className="max-w-md rounded-3xl p-6">
-          <DialogHeader>
+        <DialogContent className="w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto sm:rounded-2xl max-w-md rounded-2xl p-4 sm:p-6">
+          <DialogHeader className="text-left">
             <DialogTitle className="text-lg font-bold">
               {deactivateDialog.action === "deactivate"
                 ? `Deactivate profile @${deactivateDialog.profile?.username}?`
                 : `Reactivate profile @${deactivateDialog.profile?.username}?`}
             </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground">
+            <DialogDescription className="text-sm text-muted-foreground">
               {deactivateDialog.action === "deactivate"
                 ? `Deactivating this profile will unpublish qrslice.com/${deactivateDialog.profile?.username} immediately. Visitors will see a 404 page until reactivated.`
                 : `Reactivating this profile will restore public access to qrslice.com/${deactivateDialog.profile?.username}.`}
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-4 mt-3 text-xs">
+          <div className="mt-3 space-y-4 text-sm">
             <div>
               <label htmlFor="profile-reason" className="font-semibold text-foreground block mb-1">
                 Reason for state change (recorded in audit log):
@@ -2333,7 +2606,7 @@ export function ProfilesView() {
               />
             </div>
 
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
               <Button
                 variant="outline"
                 size="sm"
@@ -2368,18 +2641,22 @@ export function SubscriptionsManager({ hideKpiCards }: { hideKpiCards?: boolean 
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [selectedSub, setSelectedSub] = useState<any | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [subsPage, setSubsPage] = useState(1);
+  // Status changes (including cancellation) ask first.
+  const [subStatusDialog, setSubStatusDialog] = useState<{
+    sub: any | null;
+    status: string;
+  }>({ sub: null, status: "active" });
 
   // Real subscriptions from DB (no fake enterprise_direct synthesis)
   const allSubscriptions = useMemo(() => {
     return data.subscriptions ?? [];
   }, [data.subscriptions]);
 
-  const mrrMovement = data.mrrMovement ?? {
-    newMrr: 0,
-    churnedMrr: 0,
-    expansionMrr: 0,
-    netMrr: 0,
-  };
+  // Unknown movement is a dash, never a fabricated zero with a story.
+  const mrrMovement = data.mrrMovement ?? null;
+  const movementCurrency = (value: number | undefined) =>
+    typeof value === "number" ? currency(value) : "—";
 
   // Filter subscriptions
   const filtered = useMemo(() => {
@@ -2400,6 +2677,14 @@ export function SubscriptionsManager({ hideKpiCards }: { hideKpiCards?: boolean 
   }, [allSubscriptions, search, planFilter, statusFilter]);
 
   const activeSubscribersCount = allSubscriptions.filter((s) => s.status === "active").length;
+  const safeSubsPage = Math.min(
+    subsPage,
+    Math.max(1, Math.ceil(filtered.length / ADMIN_PAGE_SIZE)),
+  );
+  const pagedSubs = filtered.slice(
+    (safeSubsPage - 1) * ADMIN_PAGE_SIZE,
+    safeSubsPage * ADMIN_PAGE_SIZE,
+  );
 
   const exportSubscriptionsCsv = () => {
     const rows = [
@@ -2444,40 +2729,40 @@ export function SubscriptionsManager({ hideKpiCards }: { hideKpiCards?: boolean 
       {!hideKpiCards && (
         <div className="space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div className="rounded-2xl border border-border bg-card p-5">
+            <div className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
               <div className="flex items-center justify-between text-muted-foreground">
                 <span className="text-xs font-semibold uppercase tracking-wider">Active MRR</span>
-                <CreditCard className="h-4 w-4 text-emerald-600" />
+                <CreditCard className="h-4 w-4 text-emerald-700" />
               </div>
-              <p className="mt-3 text-3xl font-extrabold text-emerald-600">
-                {currency(data.stats["mrr"] ?? 0)}
+              <p className="mt-3 text-3xl font-bold text-emerald-700">
+                {statCurrency(data.stats, "mrr")}
               </p>
               <p className="mt-1 text-xs text-muted-foreground">Monthly Recurring Revenue</p>
             </div>
 
-            <div className="rounded-2xl border border-border bg-card p-5">
+            <div className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
               <div className="flex items-center justify-between text-muted-foreground">
                 <span className="text-xs font-semibold uppercase tracking-wider">
                   Annualized ARR
                 </span>
-                <TrendingUp className="h-4 w-4 text-violet-600" />
+                <TrendingUp className="h-4 w-4 text-[#5738F5]" />
               </div>
-              <p className="mt-3 text-3xl font-extrabold text-violet-ink">
-                {currency(data.stats["arr"] ?? 0)}
+              <p className="mt-3 text-3xl font-bold text-violet-ink">
+                {statCurrency(data.stats, "arr")}
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
                 Annual Recurring Revenue run-rate
               </p>
             </div>
 
-            <div className="rounded-2xl border border-border bg-card p-5">
+            <div className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
               <div className="flex items-center justify-between text-muted-foreground">
                 <span className="text-xs font-semibold uppercase tracking-wider">
                   Paying Subscribers
                 </span>
-                <UsersIcon className="h-4 w-4 text-violet-600" />
+                <UsersIcon className="h-4 w-4 text-[#5738F5]" />
               </div>
-              <p className="mt-3 text-3xl font-extrabold text-foreground">
+              <p className="mt-3 text-3xl font-bold text-foreground">
                 {number(activeSubscribersCount)}
               </p>
               <p className="mt-1 text-xs text-muted-foreground">Active recurring subscriptions</p>
@@ -2490,54 +2775,64 @@ export function SubscriptionsManager({ hideKpiCards }: { hideKpiCards?: boolean 
               <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                 New MRR
               </span>
-              <p className="mt-1 text-2xl font-extrabold text-emerald-600">
-                {currency(mrrMovement.newMrr)}
+              <p className="mt-1 text-2xl font-bold text-emerald-700">
+                {movementCurrency(mrrMovement?.newMrr)}
               </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                {mrrMovement.newMrr > 0
-                  ? "New active subscriptions (30d)"
-                  : "No new paid upgrades this cycle"}
+              <p className="text-xs text-muted-foreground mt-0.5">
+                {!mrrMovement
+                  ? "Movement data unavailable"
+                  : mrrMovement.newMrr > 0
+                    ? "New active subscriptions (30d)"
+                    : "No new paid upgrades this cycle"}
               </p>
             </div>
             <div>
               <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                 Churned MRR
               </span>
-              <p className="mt-1 text-2xl font-extrabold text-rose-600">
-                {currency(mrrMovement.churnedMrr)}
+              <p className="mt-1 text-2xl font-bold text-rose-700">
+                {movementCurrency(mrrMovement?.churnedMrr)}
               </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                {mrrMovement.churnedMrr > 0
-                  ? "Cancelled or expired (30d)"
-                  : "No cancellations recorded"}
+              <p className="text-xs text-muted-foreground mt-0.5">
+                {!mrrMovement
+                  ? "Movement data unavailable"
+                  : mrrMovement.churnedMrr > 0
+                    ? "Cancelled or expired (30d)"
+                    : "No cancellations recorded"}
               </p>
             </div>
             <div>
               <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                 Expansion MRR
               </span>
-              <p className="mt-1 text-2xl font-extrabold text-violet-600">
-                {currency(mrrMovement.expansionMrr)}
+              <p className="mt-1 text-2xl font-bold text-[#5738F5]">
+                {movementCurrency(mrrMovement?.expansionMrr)}
               </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                {mrrMovement.expansionMrr > 0
-                  ? "Plan tier upgrades (30d)"
-                  : "No tier upgrades recorded"}
+              <p className="text-xs text-muted-foreground mt-0.5">
+                {!mrrMovement
+                  ? "Movement data unavailable"
+                  : mrrMovement.expansionMrr > 0
+                    ? "Plan tier upgrades (30d)"
+                    : "No tier upgrades recorded"}
               </p>
             </div>
             <div>
               <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                 Net MRR Growth
               </span>
-              <p className="mt-1 text-2xl font-extrabold text-foreground">
-                {mrrMovement.netMrr < 0
-                  ? `-${currency(Math.abs(mrrMovement.netMrr))}`
-                  : currency(mrrMovement.netMrr)}
+              <p className="mt-1 text-2xl font-bold text-foreground">
+                {!mrrMovement
+                  ? "—"
+                  : mrrMovement.netMrr < 0
+                    ? `-${currency(Math.abs(mrrMovement.netMrr))}`
+                    : currency(mrrMovement.netMrr)}
               </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                {allSubscriptions.length === 0
-                  ? "No active subscriptions yet"
-                  : "Last 30 days net change"}
+              <p className="text-xs text-muted-foreground mt-0.5">
+                {!mrrMovement
+                  ? "Movement data unavailable"
+                  : allSubscriptions.length === 0
+                    ? "No active subscriptions yet"
+                    : "Last 30 days net change"}
               </p>
             </div>
           </div>
@@ -2545,10 +2840,10 @@ export function SubscriptionsManager({ hideKpiCards }: { hideKpiCards?: boolean 
       )}
 
       {/* Subscription Management Header & Controls (A6b: remove Razorpay claim) */}
-      <div className="rounded-2xl border border-border bg-card p-6">
+      <div className="rounded-2xl border border-border bg-card p-4 sm:p-6">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between mb-6">
           <div>
-            <h3 className="text-lg font-bold">Active Paying Subscribers & Gateway Telemetry</h3>
+            <h3 className="text-lg font-bold">Paying subscribers</h3>
             <p className="text-xs text-muted-foreground">
               Subscription statuses, renewal periods, and customer details.
             </p>
@@ -2573,16 +2868,25 @@ export function SubscriptionsManager({ hideKpiCards }: { hideKpiCards?: boolean 
               aria-label="Search subscriptions"
               placeholder="Search by customer email, username or gateway ID..."
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-9 h-9 text-xs rounded-xl"
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setSubsPage(1);
+              }}
+              className="h-11 rounded-xl pl-9 text-sm"
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Select value={planFilter} onValueChange={setPlanFilter}>
+          <div className="grid w-full grid-cols-2 items-center gap-2 sm:w-auto">
+            <Select
+              value={planFilter}
+              onValueChange={(v) => {
+                setPlanFilter(v);
+                setSubsPage(1);
+              }}
+            >
               <SelectTrigger
                 aria-label="Filter subscriptions by plan"
-                className="w-full sm:w-36 h-9 text-xs rounded-xl"
+                className="h-11 w-full rounded-xl text-sm sm:w-40"
               >
                 <SelectValue placeholder="All Plans" />
               </SelectTrigger>
@@ -2593,10 +2897,16 @@ export function SubscriptionsManager({ hideKpiCards }: { hideKpiCards?: boolean 
               </SelectContent>
             </Select>
 
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <Select
+              value={statusFilter}
+              onValueChange={(v) => {
+                setStatusFilter(v);
+                setSubsPage(1);
+              }}
+            >
               <SelectTrigger
                 aria-label="Filter subscriptions by status"
-                className="w-full sm:w-36 h-9 text-xs rounded-xl"
+                className="h-11 w-full rounded-xl text-sm sm:w-40"
               >
                 <SelectValue placeholder="All Statuses" />
               </SelectTrigger>
@@ -2613,25 +2923,41 @@ export function SubscriptionsManager({ hideKpiCards }: { hideKpiCards?: boolean 
 
         {/* Subscribers Table */}
         <div className="mt-4 overflow-x-auto rounded-xl border border-border">
-          <table className="w-full text-left text-xs">
+          <table className="w-full min-w-[900px] text-left text-xs">
             <thead className="border-b border-border bg-pale/50 text-muted-foreground">
               <tr>
-                <th className="px-4 py-3 font-semibold">Customer</th>
-                <th className="px-4 py-3 font-semibold">Plan & Cycle</th>
-                <th className="px-4 py-3 font-semibold">Amount</th>
-                <th className="px-4 py-3 font-semibold">Status</th>
-                <th className="px-4 py-3 font-semibold">Gateway</th>
-                <th className="px-4 py-3 font-semibold">Renewal / End</th>
-                <th className="px-4 py-3 font-semibold">Failure Details</th>
-                <th className="px-4 py-3 font-semibold text-right">Actions</th>
+                <th scope="col" className="px-4 py-3 font-semibold">
+                  Customer
+                </th>
+                <th scope="col" className="px-4 py-3 font-semibold">
+                  Plan & Cycle
+                </th>
+                <th scope="col" className="px-4 py-3 font-semibold">
+                  Amount
+                </th>
+                <th scope="col" className="px-4 py-3 font-semibold">
+                  Status
+                </th>
+                <th scope="col" className="px-4 py-3 font-semibold">
+                  Gateway
+                </th>
+                <th scope="col" className="px-4 py-3 font-semibold">
+                  Renewal / End
+                </th>
+                <th scope="col" className="px-4 py-3 font-semibold">
+                  Failure Details
+                </th>
+                <th scope="col" className="px-4 py-3 font-semibold text-right">
+                  Actions
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {filtered.map((sub) => (
+              {pagedSubs.map((sub) => (
                 <tr key={sub.id} className="hover:bg-pale/30 transition-colors">
                   <td className="px-4 py-3">
                     <div className="font-semibold text-foreground">{sub.user_email}</div>
-                    <div className="text-[11px] text-muted-foreground font-mono">
+                    <div className="text-xs text-muted-foreground font-mono">
                       {sub.username ? `@${sub.username}` : `UID: ${sub.user_id.slice(0, 8)}...`}
                     </div>
                   </td>
@@ -2639,19 +2965,21 @@ export function SubscriptionsManager({ hideKpiCards }: { hideKpiCards?: boolean 
                     <div className="flex items-center gap-1.5">
                       <Badge
                         variant={sub.plan === "business" ? "default" : "secondary"}
-                        className="text-[10px] capitalize"
+                        className="text-xs capitalize"
                       >
                         {sub.plan}
                       </Badge>
-                      <span className="text-[11px] text-muted-foreground capitalize">
+                      <span className="text-xs text-muted-foreground capitalize">
                         {sub.billing_cycle}
                       </span>
                     </div>
                   </td>
-                  <td className="px-4 py-3 font-semibold text-foreground">₹{sub.amount_inr}</td>
+                  <td className="px-4 py-3 font-semibold tabular-nums text-foreground">
+                    {currency(sub.amount_inr)}
+                  </td>
                   <td className="px-4 py-3">
                     <span
-                      className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold capitalize ${
                         sub.status === "active"
                           ? "bg-emerald-100 text-emerald-800"
                           : sub.status === "past_due"
@@ -2664,19 +2992,19 @@ export function SubscriptionsManager({ hideKpiCards }: { hideKpiCards?: boolean 
                       <span
                         className={`h-1.5 w-1.5 rounded-full ${
                           sub.status === "active"
-                            ? "bg-emerald-600"
+                            ? "bg-emerald-700"
                             : sub.status === "past_due"
                               ? "bg-amber-600"
                               : sub.status === "cancelled"
-                                ? "bg-rose-600"
+                                ? "bg-rose-700"
                                 : "bg-slate-600"
                         }`}
                       />
-                      {sub.status}
+                      {String(sub.status).replace(/_/g, " ")}
                     </span>
                   </td>
-                  <td className="px-4 py-3 font-mono text-[11px] text-muted-foreground">
-                    {sub.gateway || "direct"}
+                  <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
+                    {sub.gateway || "—"}
                   </td>
                   <td className="px-4 py-3 text-muted-foreground">
                     {sub.current_period_end
@@ -2685,11 +3013,11 @@ export function SubscriptionsManager({ hideKpiCards }: { hideKpiCards?: boolean 
                           day: "numeric",
                           year: "numeric",
                         })
-                      : "Permanent"}
+                      : "—"}
                   </td>
-                  <td className="px-4 py-3 text-[11px] text-muted-foreground">
+                  <td className="px-4 py-3 text-xs text-muted-foreground">
                     {sub.status === "past_due" ? (
-                      <span className="text-amber-700 font-medium">Card charge declined</span>
+                      <span className="font-medium text-amber-800">Payment past due</span>
                     ) : (
                       "—"
                     )}
@@ -2699,7 +3027,7 @@ export function SubscriptionsManager({ hideKpiCards }: { hideKpiCards?: boolean 
                       <Button
                         size="sm"
                         variant="ghost"
-                        className="h-7 text-xs rounded-lg"
+                        className="min-h-11 text-xs rounded-lg"
                         onClick={() => {
                           setSelectedSub(sub);
                           setDetailsOpen(true);
@@ -2712,17 +3040,15 @@ export function SubscriptionsManager({ hideKpiCards }: { hideKpiCards?: boolean 
                         <Select
                           value={sub.status}
                           disabled={busy}
-                          onValueChange={(newStatus) =>
-                            run({
-                              action: "subscription",
-                              subscriptionId: sub.id,
-                              status: newStatus as any,
-                            })
-                          }
+                          onValueChange={(newStatus) => {
+                            if (newStatus !== sub.status) {
+                              setSubStatusDialog({ sub, status: newStatus });
+                            }
+                          }}
                         >
                           <SelectTrigger
                             aria-label={`Subscription status for ${sub.user_email}`}
-                            className="w-24 h-7 text-[11px] rounded-lg"
+                            className="w-24 h-11 text-xs rounded-lg"
                           >
                             <SelectValue />
                           </SelectTrigger>
@@ -2752,12 +3078,78 @@ export function SubscriptionsManager({ hideKpiCards }: { hideKpiCards?: boolean 
         </div>
       </div>
 
+      {filtered.length > 0 && (
+        <div className="mt-4">
+          <PaginationControls
+            page={safeSubsPage}
+            total={filtered.length}
+            label="subscriptions"
+            onPageChange={setSubsPage}
+          />
+        </div>
+      )}
+
+      {/* Subscription status change confirmation */}
+      <Dialog
+        open={!!subStatusDialog.sub}
+        onOpenChange={(open) => !open && setSubStatusDialog({ sub: null, status: "active" })}
+      >
+        <DialogContent className="w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto sm:rounded-2xl max-w-md rounded-2xl p-4 sm:p-6">
+          <DialogHeader className="text-left">
+            <DialogTitle className="flex items-center gap-2 pr-8 text-lg font-bold">
+              <CreditCard className="h-5 w-5 shrink-0 text-[#5738F5]" />
+              Change subscription status?
+            </DialogTitle>
+            <DialogDescription className="text-sm">
+              Set the subscription for{" "}
+              <strong className="text-foreground">{subStatusDialog.sub?.user_email}</strong> from{" "}
+              <strong className="capitalize text-foreground">
+                {String(subStatusDialog.sub?.status ?? "").replace(/_/g, " ")}
+              </strong>{" "}
+              to{" "}
+              <strong className="capitalize text-foreground">
+                {subStatusDialog.status.replace(/_/g, " ")}
+              </strong>
+              . This updates the stored subscription record immediately.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+            <Button
+              variant="outline"
+              size="sm"
+              className="min-h-11"
+              disabled={busy}
+              onClick={() => setSubStatusDialog({ sub: null, status: "active" })}
+            >
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              variant={subStatusDialog.status === "cancelled" ? "destructive" : "default"}
+              className="min-h-11"
+              disabled={busy || !subStatusDialog.sub}
+              onClick={async () => {
+                if (!subStatusDialog.sub) return;
+                await run({
+                  action: "subscription",
+                  subscriptionId: subStatusDialog.sub.id,
+                  status: subStatusDialog.status as any,
+                });
+                setSubStatusDialog({ sub: null, status: "active" });
+              }}
+            >
+              Confirm Status Change
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       {/* Customer Details Dialog */}
       <Dialog open={detailsOpen} onOpenChange={setDetailsOpen}>
-        <DialogContent className="max-w-md rounded-3xl p-6">
-          <DialogHeader>
+        <DialogContent className="w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto sm:rounded-2xl max-w-md rounded-2xl p-4 sm:p-6">
+          <DialogHeader className="text-left">
             <DialogTitle className="text-lg font-bold">Subscriber Customer Details</DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground">
+            <DialogDescription className="text-sm text-muted-foreground">
               Billing telemetry and subscription record.
             </DialogDescription>
           </DialogHeader>
@@ -2772,7 +3164,7 @@ export function SubscriptionsManager({ hideKpiCards }: { hideKpiCards?: boolean 
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <span className="text-muted-foreground">User ID:</span>
-                <span className="font-mono text-[11px] text-muted-foreground min-w-0 break-all">
+                <span className="font-mono text-xs text-muted-foreground min-w-0 break-all">
                   {selectedSub.user_id}
                 </span>
               </div>
@@ -2784,7 +3176,9 @@ export function SubscriptionsManager({ hideKpiCards }: { hideKpiCards?: boolean 
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <span className="text-muted-foreground">Recurring Amount:</span>
-                <span className="font-black text-foreground">₹{selectedSub.amount_inr}</span>
+                <span className="font-bold tabular-nums text-foreground">
+                  {currency(selectedSub.amount_inr)}
+                </span>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <span className="text-muted-foreground">Status:</span>
@@ -2794,7 +3188,7 @@ export function SubscriptionsManager({ hideKpiCards }: { hideKpiCards?: boolean 
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <span className="text-muted-foreground">Subscription ID:</span>
-                <span className="font-mono text-[11px] text-foreground min-w-0 break-all">
+                <span className="font-mono text-xs text-foreground min-w-0 break-all">
                   {selectedSub.gateway_subscription_id || selectedSub.id}
                 </span>
               </div>
@@ -2856,6 +3250,8 @@ export function PlansView() {
   const [newCouponCode, setNewCouponCode] = useState("");
   const [newCouponDiscount, setNewCouponDiscount] = useState<number>(20);
   const [newCouponExpiry, setNewCouponExpiry] = useState("");
+  const [couponDeleteTarget, setCouponDeleteTarget] = useState<string | null>(null);
+  const [draftDeactivateTarget, setDraftDeactivateTarget] = useState<string | null>(null);
 
   // P4: Trial Config state
   const [proTrialDays, setProTrialDays] = useState<number>(data.trialConfig?.proTrialDays ?? 14);
@@ -2866,7 +3262,7 @@ export function PlansView() {
   // P5: Draft Plan state
   const [draftModalOpen, setDraftModalOpen] = useState(false);
   const [draftName, setDraftName] = useState("");
-  const [draftPrice, setDraftPrice] = useState<number>(499);
+  const [draftPrice, setDraftPrice] = useState<number>(149);
   const [draftPages, setDraftPages] = useState<number>(5);
   const [draftPerks, setDraftPerks] = useState<string>(
     "VIP Onboarding\nDedicated Manager\nCustom Analytics SLA",
@@ -2973,26 +3369,32 @@ export function PlansView() {
     setDraftName("");
   };
 
+  // Canonical live plans only: Free, Pro, Business. Counts come from
+  // planCounts (src/lib/admin.ts), the same source as the Overview.
+  const countsByPlan = Object.fromEntries(planCounts(data).map((c) => [c.plan, c.count]));
   const tiers = [
     {
       key: "free" as const,
       name: "Free",
-      price: `₹${data.planSettings?.free?.priceMonthly ?? 0} / month`,
-      users: data.users.filter((u) => userPlan(data, u.id) === "free").length,
+      price: "₹0 / month",
+      annualPrice: "₹0 / year",
+      users: countsByPlan["free"] ?? 0,
       cfg: data.planSettings?.free,
     },
     {
       key: "pro" as const,
       name: "Pro",
-      price: `₹${data.planSettings?.pro?.priceMonthly ?? 149} / month`,
-      users: data.users.filter((u) => userPlan(data, u.id) === "pro").length,
+      price: "₹149 / month",
+      annualPrice: "₹1,430 / year",
+      users: countsByPlan["pro"] ?? 0,
       cfg: data.planSettings?.pro,
     },
     {
       key: "business" as const,
       name: "Business",
-      price: `₹${data.planSettings?.business?.priceMonthly ?? 299} / month`,
-      users: data.users.filter((u) => userPlan(data, u.id) === "business").length,
+      price: "₹299 / month",
+      annualPrice: "₹2,870 / year",
+      users: countsByPlan["business"] ?? 0,
       cfg: data.planSettings?.business,
     },
   ];
@@ -3001,10 +3403,9 @@ export function PlansView() {
     <div className="space-y-8">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight">Subscription Plans & Entitlements</h2>
+          <h2 className="text-2xl font-bold tracking-tight">Plans</h2>
           <p className="text-sm text-muted-foreground">
-            Canonical pricing source of truth (Free ₹0, Pro ₹149/mo, Business ₹299/mo). Enforced by
-            database triggers.
+            Canonical pricing: Free ₹0, Pro ₹149/mo or ₹1,430/yr, Business ₹299/mo or ₹2,870/yr.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -3019,7 +3420,7 @@ export function PlansView() {
           </Button>
           <Button
             size="sm"
-            className="gap-2 bg-violet-600 text-white hover:bg-violet-700"
+            className="gap-2 bg-[#5738F5] text-white hover:bg-[#4328D9]"
             onClick={() => setCouponModalOpen(true)}
           >
             <Percent className="h-4 w-4" />
@@ -3033,9 +3434,9 @@ export function PlansView() {
         {tiers.map((tier) => (
           <div
             key={tier.name}
-            className={`flex flex-col justify-between rounded-2xl border bg-card p-6 ${
+            className={`flex flex-col justify-between rounded-2xl border bg-card p-4 sm:p-6 ${
               tier.name === "Pro"
-                ? "border-violet-500 shadow-md ring-1 ring-violet-500"
+                ? "border-violet-500 shadow-sm ring-1 ring-violet-500"
                 : "border-border"
             }`}
           >
@@ -3051,10 +3452,18 @@ export function PlansView() {
                         : "outline"
                   }
                 >
-                  {number(tier.users)} subscribers
+                  {number(tier.users)}{" "}
+                  {tier.key === "free"
+                    ? tier.users === 1
+                      ? "user"
+                      : "users"
+                    : tier.users === 1
+                      ? "subscriber"
+                      : "subscribers"}
                 </Badge>
               </div>
-              <p className="mt-2 text-2xl font-extrabold text-foreground">{tier.price}</p>
+              <p className="mt-2 text-2xl font-bold tabular-nums text-foreground">{tier.price}</p>
+              <p className="mt-0.5 text-xs font-semibold text-violet-700">or {tier.annualPrice}</p>
               <p className="text-xs text-muted-foreground mt-0.5">
                 Allowed Pages:{" "}
                 <strong className="text-foreground">
@@ -3064,7 +3473,7 @@ export function PlansView() {
               <ul className="mt-6 space-y-2 text-xs text-muted-foreground">
                 {(tier.cfg?.perks ?? []).map((p) => (
                   <li key={p} className="flex items-center gap-2">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-violet-600 shrink-0" />
+                    <CheckCircle2 className="h-3.5 w-3.5 text-[#5738F5] shrink-0" />
                     <span>{p}</span>
                   </li>
                 ))}
@@ -3075,7 +3484,7 @@ export function PlansView() {
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-7 text-xs text-violet-600 hover:text-violet-700"
+                className="min-h-11 text-xs text-[#5738F5] hover:text-violet-700"
                 onClick={() => handleTierSwitch(tier.key)}
               >
                 Edit Perks →
@@ -3086,22 +3495,27 @@ export function PlansView() {
       </div>
 
       {/* Plan Feature & Limits Editor (M3) */}
-      <div className="rounded-2xl border border-border bg-card p-6">
+      <div className="rounded-2xl border border-border bg-card p-4 sm:p-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
           <div>
-            <h3 className="text-lg font-bold text-foreground">Plan Feature & Rule Editor</h3>
+            <h3 className="text-lg font-bold text-foreground">Plan rules</h3>
             <p className="text-xs text-muted-foreground">
               Configure displayed perks, page limits, and notes. Changes update canonical pricing
               displays and log an audit trail.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-1 bg-pale p-1 rounded-xl self-start sm:self-auto">
+          <div
+            className="flex flex-wrap items-center gap-1 self-start rounded-xl bg-[#EEEAFE]/80 p-1 sm:self-auto"
+            role="group"
+            aria-label="Plan tier to edit"
+          >
             {(["free", "pro", "business"] as const).map((tier) => (
               <Button
                 key={tier}
                 size="sm"
                 variant={editingTier === tier ? "default" : "ghost"}
-                className={`capitalize text-xs h-8 ${editingTier === tier ? "bg-violet-600 text-white" : ""}`}
+                aria-pressed={editingTier === tier}
+                className={`min-h-11 min-w-24 capitalize text-sm font-semibold ${editingTier === tier ? "bg-[#5738F5] text-white hover:bg-[#4328D9]" : "text-[#17142B]/70 hover:text-[#4328D9]"}`}
                 onClick={() => handleTierSwitch(tier)}
               >
                 {tier} Plan
@@ -3126,10 +3540,10 @@ export function PlansView() {
                 value={priceMonthly}
                 disabled={editingTier === "free"}
                 onChange={(e) => setPriceMonthly(parseInt(e.target.value) || 0)}
-                className="max-w-xs h-9 text-xs"
+                className="h-11 w-full max-w-xs text-sm"
               />
-              <p className="text-[11px] text-muted-foreground mt-1">
-                Canonical: Free ₹0, Pro ₹149, Business ₹299.
+              <p className="text-xs text-muted-foreground mt-1">
+                Canonical: Free ₹0, Pro ₹149/mo or ₹1,430/yr, Business ₹299/mo or ₹2,870/yr.
               </p>
             </div>
 
@@ -3147,9 +3561,9 @@ export function PlansView() {
                 max={10}
                 value={pageLimit}
                 onChange={(e) => setPageLimit(parseInt(e.target.value) || 1)}
-                className="max-w-xs h-9 text-xs"
+                className="h-11 w-full max-w-xs text-sm"
               />
-              <p className="text-[11px] text-muted-foreground mt-1">
+              <p className="text-xs text-muted-foreground mt-1">
                 Default limit: 1 page for Free and Pro; 3 pages for Business.
               </p>
             </div>
@@ -3166,7 +3580,7 @@ export function PlansView() {
                 placeholder="e.g. 0% platform fees on every plan. Monthly billing."
                 value={pricingNote}
                 onChange={(e) => setPricingNote(e.target.value)}
-                className="h-9 text-xs"
+                className="h-11 text-sm"
               />
             </div>
           </div>
@@ -3186,12 +3600,12 @@ export function PlansView() {
                       updated[idx] = e.target.value;
                       setPerksList(updated);
                     }}
-                    className="h-8 text-xs flex-1 min-w-0 max-w-lg"
+                    className="h-11 min-w-0 max-w-lg flex-1 text-sm"
                   />
                   <Button
                     size="icon"
                     variant="ghost"
-                    className="h-8 w-8 text-rose-600 hover:bg-rose-50"
+                    className="h-11 w-11 text-rose-700 hover:bg-rose-50"
                     onClick={() => handleRemovePerk(idx)}
                     aria-label={`Remove perk ${idx + 1}`}
                     title="Remove perk"
@@ -3209,12 +3623,12 @@ export function PlansView() {
                 value={newPerkInput}
                 onChange={(e) => setNewPerkInput(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && handleAddPerk()}
-                className="h-8 text-xs"
+                className="h-11 text-sm"
               />
               <Button
                 size="sm"
                 variant="outline"
-                className="h-8 gap-1 text-xs shrink-0"
+                className="min-h-11 gap-1 text-xs shrink-0"
                 onClick={handleAddPerk}
               >
                 <Plus className="h-3.5 w-3.5" />
@@ -3232,7 +3646,7 @@ export function PlansView() {
             </span>
             <Button
               size="sm"
-              className="bg-violet-600 text-white hover:bg-violet-700 text-xs"
+              className="bg-[#5738F5] text-white hover:bg-[#4328D9] text-xs"
               onClick={handleSavePlanSettings}
               disabled={busy}
             >
@@ -3243,12 +3657,12 @@ export function PlansView() {
       </div>
 
       {/* P4: Coupon & Promotional Code Manager */}
-      <div className="rounded-2xl border border-border bg-card p-6">
+      <div className="rounded-2xl border border-border bg-card p-4 sm:p-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
           <div>
-            <h3 className="text-lg font-bold text-foreground">Coupons & Promotional Codes</h3>
+            <h3 className="text-lg font-bold text-foreground">Coupons</h3>
             <p className="text-xs text-muted-foreground">
-              Manage discount vouchers for future checkout and promotional campaigns.
+              Manage discount vouchers for subscription checkout and promotional campaigns.
             </p>
           </div>
           <Button
@@ -3263,14 +3677,24 @@ export function PlansView() {
         </div>
 
         <div className="overflow-x-auto rounded-xl border border-border">
-          <table className="w-full text-left text-xs">
+          <table className="w-full min-w-[560px] text-left text-xs">
             <thead className="border-b border-border bg-pale/50 text-muted-foreground">
               <tr>
-                <th className="p-3 font-semibold">Code</th>
-                <th className="p-3 font-semibold">Discount</th>
-                <th className="p-3 font-semibold">Status</th>
-                <th className="p-3 font-semibold">Expires</th>
-                <th className="p-3 font-semibold text-right">Actions</th>
+                <th scope="col" className="p-3 font-semibold">
+                  Code
+                </th>
+                <th scope="col" className="p-3 font-semibold">
+                  Discount
+                </th>
+                <th scope="col" className="p-3 font-semibold">
+                  Status
+                </th>
+                <th scope="col" className="p-3 font-semibold">
+                  Expires
+                </th>
+                <th scope="col" className="p-3 font-semibold text-right">
+                  Actions
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -3294,7 +3718,7 @@ export function PlansView() {
                       <Button
                         size="sm"
                         variant="ghost"
-                        className="h-7 text-xs"
+                        className="h-11 text-sm"
                         onClick={() =>
                           run({
                             action: "coupon_toggle",
@@ -3308,9 +3732,10 @@ export function PlansView() {
                       <Button
                         size="icon"
                         variant="ghost"
-                        className="h-7 w-7 text-rose-600 hover:bg-rose-50"
+                        className="h-11 w-11 shrink-0 text-rose-700 hover:bg-rose-50"
                         aria-label={`Delete coupon ${c.code}`}
-                        onClick={() => run({ action: "coupon_delete", code: c.code })}
+                        disabled={busy}
+                        onClick={() => setCouponDeleteTarget(c.code)}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
@@ -3320,7 +3745,7 @@ export function PlansView() {
               ))}
               {(!data.coupons || data.coupons.length === 0) && (
                 <tr>
-                  <td colSpan={5} className="p-6 text-center text-muted-foreground">
+                  <td colSpan={5} className="p-4 sm:p-6 text-center text-muted-foreground">
                     No promotional coupons configured yet.
                   </td>
                 </tr>
@@ -3331,7 +3756,7 @@ export function PlansView() {
       </div>
 
       {/* P4: Trial Configuration */}
-      <div className="rounded-2xl border border-border bg-card p-6">
+      <div className="rounded-2xl border border-border bg-card p-4 sm:p-6">
         <h3 className="text-lg font-bold text-foreground mb-1">
           Free Trial Duration Configuration
         </h3>
@@ -3350,7 +3775,7 @@ export function PlansView() {
               id="trial-free-days"
               value="0 Days (Standard Free)"
               disabled
-              className="h-9 text-xs"
+              className="h-11 text-sm"
             />
           </div>
           <div>
@@ -3367,7 +3792,7 @@ export function PlansView() {
               max={60}
               value={proTrialDays}
               onChange={(e) => setProTrialDays(parseInt(e.target.value) || 0)}
-              className="h-9 text-xs"
+              className="h-11 text-sm"
             />
           </div>
           <div>
@@ -3384,14 +3809,14 @@ export function PlansView() {
               max={60}
               value={businessTrialDays}
               onChange={(e) => setBusinessTrialDays(parseInt(e.target.value) || 0)}
-              className="h-9 text-xs"
+              className="h-11 text-sm"
             />
           </div>
         </div>
         <div className="mt-4 flex justify-end">
           <Button
             size="sm"
-            className="bg-violet-600 text-white hover:bg-violet-700 text-xs"
+            className="bg-[#5738F5] text-white hover:bg-[#4328D9] text-xs"
             onClick={handleSaveTrialConfig}
             disabled={busy}
           >
@@ -3401,35 +3826,52 @@ export function PlansView() {
       </div>
 
       {/* P5: Draft & Custom Plans List */}
-      <div className="rounded-2xl border border-border bg-card p-6">
+      <div className="rounded-2xl border border-border bg-card p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           <div>
-            <h3 className="text-lg font-bold text-foreground">Draft & Enterprise Plans</h3>
+            <h3 className="text-lg font-bold text-foreground">Draft plans</h3>
             <p className="text-xs text-muted-foreground">
-              Unpublished and custom entitlement tiers ready for future release.
+              Unpublished drafts only. Live plans are Free, Pro, and Business.
             </p>
           </div>
           <Badge variant="outline">{(data.draftPlans ?? []).length} Plans</Badge>
         </div>
         <div className="overflow-x-auto rounded-xl border border-border">
-          <table className="w-full text-left text-xs">
+          <table className="w-full min-w-[720px] text-left text-xs">
             <thead className="border-b border-border bg-pale/50 text-muted-foreground">
               <tr>
-                <th className="p-3 font-semibold">Plan Name</th>
-                <th className="p-3 font-semibold">Monthly Price</th>
-                <th className="p-3 font-semibold">Max Pages</th>
-                <th className="p-3 font-semibold">Perks</th>
-                <th className="p-3 font-semibold">Status</th>
-                <th className="p-3 font-semibold text-right">Actions</th>
+                <th scope="col" className="p-3 font-semibold">
+                  Plan Name
+                </th>
+                <th scope="col" className="p-3 font-semibold">
+                  Monthly Price
+                </th>
+                <th scope="col" className="p-3 font-semibold">
+                  Max Pages
+                </th>
+                <th scope="col" className="p-3 font-semibold">
+                  Perks
+                </th>
+                <th scope="col" className="p-3 font-semibold">
+                  Status
+                </th>
+                <th scope="col" className="p-3 font-semibold text-right">
+                  Actions
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
               {(data.draftPlans ?? []).map((dp: any) => (
                 <tr key={dp.id} className="hover:bg-pale/30">
                   <td className="p-3 font-bold text-foreground">{dp.name}</td>
-                  <td className="p-3 font-semibold">₹{dp.priceMonthly} / mo</td>
+                  <td className="p-3 font-semibold tabular-nums">
+                    {currency(dp.priceMonthly)} / mo
+                  </td>
                   <td className="p-3">{dp.limitPages} pages</td>
-                  <td className="p-3 text-muted-foreground max-w-xs truncate">
+                  <td
+                    className="p-3 text-muted-foreground max-w-xs truncate"
+                    title={(dp.perks ?? []).join(", ")}
+                  >
                     {(dp.perks ?? []).join(", ")}
                   </td>
                   <td className="p-3">
@@ -3441,8 +3883,8 @@ export function PlansView() {
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="h-7 text-xs text-rose-600 hover:text-rose-700"
-                      onClick={() => run({ action: "plan_deactivate", planSlug: dp.name })}
+                      className="min-h-11 text-xs text-rose-700 hover:text-rose-700"
+                      onClick={() => setDraftDeactivateTarget(dp.name)}
                     >
                       {dp.active ? "Deactivate" : "Reactivate"}
                     </Button>
@@ -3451,8 +3893,8 @@ export function PlansView() {
               ))}
               {(!data.draftPlans || data.draftPlans.length === 0) && (
                 <tr>
-                  <td colSpan={6} className="p-6 text-center text-muted-foreground">
-                    No custom or draft plans registered yet.
+                  <td colSpan={6} className="p-4 sm:p-6 text-center text-muted-foreground">
+                    No draft plans registered yet.
                   </td>
                 </tr>
               )}
@@ -3461,35 +3903,79 @@ export function PlansView() {
         </div>
       </div>
 
+      {/* Draft plan deactivate confirmation */}
+      <Dialog
+        open={!!draftDeactivateTarget}
+        onOpenChange={(open) => !open && !busy && setDraftDeactivateTarget(null)}
+      >
+        <DialogContent className="w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto sm:rounded-2xl max-w-md rounded-2xl p-4 sm:p-6">
+          <DialogHeader className="text-left">
+            <DialogTitle className="flex items-center gap-2 pr-8 text-lg font-bold text-rose-700">
+              <AlertTriangle className="h-5 w-5 shrink-0" />
+              Deactivate draft plan?
+            </DialogTitle>
+            <DialogDescription className="text-sm">
+              Deactivate the unpublished draft{" "}
+              <strong className="text-foreground">{draftDeactivateTarget}</strong>? Live Free, Pro,
+              and Business plans are not affected.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+            <Button
+              variant="outline"
+              size="sm"
+              className="min-h-11"
+              disabled={busy}
+              onClick={() => setDraftDeactivateTarget(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              variant="destructive"
+              className="min-h-11"
+              disabled={busy || !draftDeactivateTarget}
+              onClick={async () => {
+                if (!draftDeactivateTarget) return;
+                await run({ action: "plan_deactivate", planSlug: draftDeactivateTarget });
+                setDraftDeactivateTarget(null);
+              }}
+            >
+              Confirm Deactivate
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       {/* Price Modification Confirmation Dialog */}
       <Dialog open={priceConfirmOpen} onOpenChange={setPriceConfirmOpen}>
-        <DialogContent className="max-w-md rounded-3xl p-6">
-          <DialogHeader>
+        <DialogContent className="w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto sm:rounded-2xl max-w-md rounded-2xl p-4 sm:p-6">
+          <DialogHeader className="text-left">
             <DialogTitle className="text-lg font-bold flex items-center gap-2">
-              <AlertCircle className="h-5 w-5 text-amber-600" />
+              <AlertCircle className="h-5 w-5 text-amber-700" />
               Confirm Price Adjustment
             </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground">
+            <DialogDescription className="text-sm text-muted-foreground">
               Adjusting base subscription rate for {editingTier.toUpperCase()} plan.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-3 mt-2 text-xs">
+          <div className="mt-2 space-y-3 text-sm">
             <p className="text-muted-foreground">
               You are updating the monthly rate of the{" "}
               <strong className="text-foreground">{editingTier}</strong> plan to{" "}
               <strong className="text-violet-700 font-bold">₹{priceMonthly} / month</strong>.
             </p>
-            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-900">
-              📌 Note: Pricing adjustments will apply to new creator subscriptions upon billing
-              launch. Existing subscribers maintain their contracted rate.
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+              Note: Pricing adjustments will apply to new creator subscriptions upon billing launch.
+              Existing subscribers maintain their contracted rate.
             </div>
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
               <Button variant="outline" size="sm" onClick={() => setPriceConfirmOpen(false)}>
                 Cancel
               </Button>
               <Button
                 size="sm"
-                className="bg-violet-600 text-white hover:bg-violet-700"
+                className="bg-[#5738F5] text-white hover:bg-[#4328D9]"
                 onClick={executeSavePlanSettings}
                 disabled={busy}
               >
@@ -3500,19 +3986,61 @@ export function PlansView() {
         </DialogContent>
       </Dialog>
 
+      {/* Delete Coupon Confirmation Dialog */}
+      <Dialog
+        open={couponDeleteTarget !== null}
+        onOpenChange={(open) => !open && !busy && setCouponDeleteTarget(null)}
+      >
+        <DialogContent className="w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto sm:rounded-2xl max-w-md rounded-2xl p-4 sm:p-6">
+          <DialogHeader className="text-left">
+            <DialogTitle className="text-lg font-bold flex items-center gap-2 text-rose-700">
+              <AlertTriangle className="h-5 w-5" />
+              Delete Coupon?
+            </DialogTitle>
+            <DialogDescription className="text-sm text-muted-foreground">
+              Delete coupon <strong className="text-foreground">{couponDeleteTarget}</strong>? It
+              will stop working immediately and this cannot be undone. Use Disable instead to pause
+              it reversibly.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={() => setCouponDeleteTarget(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              variant="destructive"
+              disabled={busy || !couponDeleteTarget}
+              onClick={async () => {
+                if (!couponDeleteTarget) return;
+                await run({ action: "coupon_delete", code: couponDeleteTarget });
+                setCouponDeleteTarget(null);
+              }}
+            >
+              Confirm Delete
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       {/* Create Coupon Modal */}
       <Dialog open={couponModalOpen} onOpenChange={setCouponModalOpen}>
-        <DialogContent className="max-w-md rounded-3xl p-6">
-          <DialogHeader>
+        <DialogContent className="w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto sm:rounded-2xl max-w-md rounded-2xl p-4 sm:p-6">
+          <DialogHeader className="text-left">
             <DialogTitle className="text-lg font-bold flex items-center gap-2">
-              <Percent className="h-5 w-5 text-violet-600" />
+              <Percent className="h-5 w-5 text-[#5738F5]" />
               Create Promotional Coupon
             </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground">
+            <DialogDescription className="text-sm text-muted-foreground">
               Generate a promotional discount code for creator upgrades.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 mt-2 text-xs">
+          <div className="mt-2 space-y-4 text-sm">
             <div>
               <label htmlFor="coupon-code-input" className="font-semibold block mb-1">
                 Coupon Code (Uppercase):
@@ -3522,7 +4050,7 @@ export function PlansView() {
                 placeholder="e.g. LAUNCH50"
                 value={newCouponCode}
                 onChange={(e) => setNewCouponCode(e.target.value.toUpperCase())}
-                className="h-9 font-mono uppercase"
+                className="h-11 font-mono text-sm uppercase"
               />
             </div>
             <div>
@@ -3536,7 +4064,7 @@ export function PlansView() {
                 max={100}
                 value={newCouponDiscount}
                 onChange={(e) => setNewCouponDiscount(parseInt(e.target.value) || 0)}
-                className="h-9"
+                className="min-h-11"
               />
             </div>
             <div>
@@ -3548,16 +4076,16 @@ export function PlansView() {
                 type="date"
                 value={newCouponExpiry}
                 onChange={(e) => setNewCouponExpiry(e.target.value)}
-                className="h-9"
+                className="min-h-11"
               />
             </div>
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
               <Button variant="outline" size="sm" onClick={() => setCouponModalOpen(false)}>
                 Cancel
               </Button>
               <Button
                 size="sm"
-                className="bg-violet-600 text-white hover:bg-violet-700"
+                className="bg-[#5738F5] text-white hover:bg-[#4328D9]"
                 onClick={handleCreateCoupon}
                 disabled={busy}
               >
@@ -3570,17 +4098,17 @@ export function PlansView() {
 
       {/* Create Draft Plan Modal */}
       <Dialog open={draftModalOpen} onOpenChange={setDraftModalOpen}>
-        <DialogContent className="max-w-md rounded-3xl p-6">
-          <DialogHeader>
+        <DialogContent className="w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto sm:rounded-2xl max-w-md rounded-2xl p-4 sm:p-6">
+          <DialogHeader className="text-left">
             <DialogTitle className="text-lg font-bold flex items-center gap-2">
-              <Plus className="h-5 w-5 text-violet-600" />
+              <Plus className="h-5 w-5 text-[#5738F5]" />
               Create Draft / Custom Plan
             </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground">
+            <DialogDescription className="text-sm text-muted-foreground">
               Define a new entitlement package for enterprise or special partners.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 mt-2 text-xs">
+          <div className="mt-2 space-y-4 text-sm">
             <div>
               <label htmlFor="draft-plan-name" className="font-semibold block mb-1">
                 Plan Name:
@@ -3590,7 +4118,7 @@ export function PlansView() {
                 placeholder="e.g. VIP Creator Club"
                 value={draftName}
                 onChange={(e) => setDraftName(e.target.value)}
-                className="h-9"
+                className="min-h-11"
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -3604,7 +4132,7 @@ export function PlansView() {
                   min={0}
                   value={draftPrice}
                   onChange={(e) => setDraftPrice(parseInt(e.target.value) || 0)}
-                  className="h-9"
+                  className="min-h-11"
                 />
               </div>
               <div>
@@ -3618,7 +4146,7 @@ export function PlansView() {
                   max={50}
                   value={draftPages}
                   onChange={(e) => setDraftPages(parseInt(e.target.value) || 1)}
-                  className="h-9"
+                  className="min-h-11"
                 />
               </div>
             </div>
@@ -3634,13 +4162,13 @@ export function PlansView() {
                 className="w-full rounded-xl border border-border p-2 text-xs bg-transparent"
               />
             </div>
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
               <Button variant="outline" size="sm" onClick={() => setDraftModalOpen(false)}>
                 Cancel
               </Button>
               <Button
                 size="sm"
-                className="bg-violet-600 text-white hover:bg-violet-700"
+                className="bg-[#5738F5] text-white hover:bg-[#4328D9]"
                 onClick={handleCreateDraftPlan}
                 disabled={busy}
               >
@@ -3678,13 +4206,23 @@ export function AdminSettings() {
   // P9: Reset Analytics Dialog state
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
   const [resetInput, setResetInput] = useState("");
+  const [sessionRevokeTarget, setSessionRevokeTarget] = useState<string | null>(null);
+  const [platformConfirmOpen, setPlatformConfirmOpen] = useState(false);
+  const platformDirty =
+    maintenanceMode !== (data.platformSettings?.maintenanceMode ?? false) ||
+    signupsAllowed !== (data.platformSettings?.signupsAllowed ?? true) ||
+    bannerActive !== (data.platformSettings?.announcementBanner?.active ?? false) ||
+    bannerMessage !== (data.platformSettings?.announcementBanner?.message ?? "") ||
+    bannerType !== (data.platformSettings?.announcementBanner?.type ?? "info");
 
   // P10: Audit Trail Filter states
   const [auditSearch, setAuditSearch] = useState("");
   const [auditActionFilter, setAuditActionFilter] = useState("all");
   const [auditActorFilter, setAuditActorFilter] = useState("all");
+  const [auditPage, setAuditPage] = useState(1);
 
   const handleSavePlatformSettings = async () => {
+    setPlatformConfirmOpen(false);
     await run({
       action: "platform_settings",
       maintenanceMode,
@@ -3744,7 +4282,7 @@ export function AdminSettings() {
     ];
     downloadCsv(`qrslice-all-events-${new Date().toISOString().slice(0, 10)}.csv`, eventRows);
 
-    toast.success("Full data export bundle generated (3 CSV files)");
+    toast.success("Exported 3 CSV files.");
   };
 
   const handleExportAuditLogs = () => {
@@ -3800,6 +4338,14 @@ export function AdminSettings() {
       return true;
     });
   }, [data.auditLogs, auditActionFilter, auditActorFilter, auditSearch]);
+  const safeAuditPage = Math.min(
+    auditPage,
+    Math.max(1, Math.ceil(filteredAuditLogs.length / ADMIN_PAGE_SIZE)),
+  );
+  const pagedAuditLogs = filteredAuditLogs.slice(
+    (safeAuditPage - 1) * ADMIN_PAGE_SIZE,
+    safeAuditPage * ADMIN_PAGE_SIZE,
+  );
 
   return (
     <div className="space-y-8">
@@ -3817,11 +4363,11 @@ export function AdminSettings() {
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" onClick={handleExportAuditLogs} className="gap-2">
             <Download className="h-4 w-4" />
-            Audit CSV ({data.auditLogs?.length ?? 0})
+            Audit CSV ({data.auditLogs?.length ?? "—"})
           </Button>
           <Button
             size="sm"
-            className="gap-2 bg-violet-600 text-white hover:bg-violet-700"
+            className="gap-2 bg-[#5738F5] text-white hover:bg-[#4328D9]"
             onClick={handleFullPlatformExport}
           >
             <Download className="h-4 w-4" />
@@ -3831,10 +4377,10 @@ export function AdminSettings() {
       </div>
 
       {/* Operational Platform Controls (M5) */}
-      <section className="rounded-2xl border border-border bg-card p-6">
+      <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
         <div className="flex items-center gap-2 mb-4">
-          <Server className="h-5 w-5 text-violet-600" />
-          <h3 className="text-lg font-bold">Platform Operational Controls</h3>
+          <Server className="h-5 w-5 text-[#5738F5]" />
+          <h3 className="text-lg font-bold">Platform controls</h3>
         </div>
         <p className="text-xs text-muted-foreground mb-6">
           Toggle emergency maintenance state, registration intake, and broadcast announcements
@@ -3846,14 +4392,15 @@ export function AdminSettings() {
             <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl border border-border bg-pale/40">
               <div className="min-w-0 flex-1">
                 <p className="font-semibold text-xs text-foreground">Maintenance Mode</p>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   Locks public pages and shows a maintenance banner to non-staff visitors.
                 </p>
               </div>
               <Button
                 size="sm"
                 variant={maintenanceMode ? "destructive" : "outline"}
-                className="h-7 text-xs font-semibold shrink-0"
+                aria-pressed={maintenanceMode}
+                className="h-11 min-w-24 shrink-0 text-xs font-semibold"
                 onClick={() => setMaintenanceMode(!maintenanceMode)}
               >
                 {maintenanceMode ? "Active" : "Disabled"}
@@ -3863,14 +4410,15 @@ export function AdminSettings() {
             <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl border border-border bg-pale/40">
               <div className="min-w-0 flex-1">
                 <p className="font-semibold text-xs text-foreground">Allow New Registrations</p>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   Permit new creators to sign up on /sign-up. Disable during invite-only testing.
                 </p>
               </div>
               <Button
                 size="sm"
                 variant={signupsAllowed ? "outline" : "secondary"}
-                className={`h-7 text-xs font-semibold shrink-0 ${signupsAllowed ? "border-emerald-300 text-emerald-700" : ""}`}
+                aria-pressed={signupsAllowed}
+                className={`min-h-11 min-w-24 shrink-0 text-xs font-semibold ${signupsAllowed ? "border-emerald-300 text-emerald-800" : ""}`}
                 onClick={() => setSignupsAllowed(!signupsAllowed)}
               >
                 {signupsAllowed ? "Open" : "Closed"}
@@ -3886,7 +4434,8 @@ export function AdminSettings() {
               <Button
                 size="sm"
                 variant={bannerActive ? "default" : "outline"}
-                className="h-7 text-xs font-semibold"
+                aria-pressed={bannerActive}
+                className="h-11 min-w-28 text-xs font-semibold"
                 onClick={() => setBannerActive(!bannerActive)}
               >
                 {bannerActive ? "Banner Active" : "Banner Off"}
@@ -3899,7 +4448,7 @@ export function AdminSettings() {
               value={bannerMessage}
               onChange={(e) => setBannerMessage(e.target.value)}
               disabled={!bannerActive}
-              className="h-9 text-xs"
+              className="h-11 text-sm"
             />
 
             <div className="flex items-center gap-2">
@@ -3911,12 +4460,12 @@ export function AdminSettings() {
               >
                 <SelectTrigger
                   aria-label="Announcement banner severity"
-                  className="w-32 h-8 text-xs"
+                  className="h-11 w-36 text-sm"
                 >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="info">Info (Blue)</SelectItem>
+                  <SelectItem value="info">Info (Violet)</SelectItem>
                   <SelectItem value="warning">Warning (Amber)</SelectItem>
                 </SelectContent>
               </Select>
@@ -3924,12 +4473,21 @@ export function AdminSettings() {
           </div>
         </div>
 
-        <div className="mt-6 border-t border-border pt-4 flex justify-end">
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+          <p className="text-xs font-medium text-muted-foreground" aria-live="polite">
+            {platformDirty
+              ? "Unsaved changes — nothing applies until you confirm below."
+              : "No unsaved changes."}
+          </p>
           <Button
             size="sm"
-            className="bg-violet-600 text-white hover:bg-violet-700 text-xs gap-2"
-            onClick={handleSavePlatformSettings}
-            disabled={busy}
+            className="min-h-11 gap-2 bg-[#5738F5] text-sm text-white hover:bg-[#4328D9]"
+            onClick={() =>
+              maintenanceMode || !signupsAllowed
+                ? setPlatformConfirmOpen(true)
+                : void handleSavePlatformSettings()
+            }
+            disabled={busy || !platformDirty}
           >
             <CheckCircle2 className="h-4 w-4" />
             Apply Platform Controls
@@ -3937,70 +4495,77 @@ export function AdminSettings() {
         </div>
       </section>
 
-      {/* P8: Automation & Safety (Heuristics, Rate Limits, Failed Logins) */}
-      <section className="rounded-2xl border border-border bg-card p-6">
+      {/* Anti-abuse */}
+      <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
         <div className="flex items-center gap-2 mb-4">
-          <ShieldAlert className="h-5 w-5 text-violet-600" />
-          <h3 className="text-lg font-bold">Automated Safety & Anti-Abuse Heuristics</h3>
+          <ShieldAlert className="h-5 w-5 text-[#5738F5]" />
+          <h3 className="text-lg font-bold">Anti-abuse rules</h3>
         </div>
         <p className="text-xs text-muted-foreground mb-4">
-          Real-time pattern analysis rules and automated threat mitigations.
+          Rule-based checks over recorded data. Flagged counts are the totals returned with the
+          admin data; review flagged accounts manually before taking action.
         </p>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Heuristics Rules Table */}
+          {/* Rules */}
           <div className="min-w-0 space-y-3">
             <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-              Active Detection Rules
+              Configured Checks
             </h4>
             <div className="overflow-x-auto rounded-xl border border-border">
-              <table className="w-full text-left text-xs">
+              <table className="w-full min-w-[560px] text-left text-xs">
                 <thead className="bg-pale/50 text-muted-foreground border-b border-border">
                   <tr>
-                    <th className="p-3 font-semibold">Rule Criteria</th>
-                    <th className="p-3 font-semibold">Status</th>
-                    <th className="p-3 font-semibold text-right">Flagged</th>
+                    <th scope="col" className="p-3 font-semibold">
+                      Rule Criteria
+                    </th>
+                    <th scope="col" className="p-3 font-semibold">
+                      Status
+                    </th>
+                    <th scope="col" className="p-3 font-semibold text-right">
+                      Flagged
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   <tr>
                     <td className="p-3">
                       <p className="font-semibold text-foreground">
-                        Rule 1: Zero-Link + Spam Keywords
+                        Check 1: Zero-Link + Spam Keywords
                       </p>
-                      <p className="text-[11px] text-muted-foreground">
-                        Detects empty pages with suspicious keywords
+                      <p className="text-xs text-muted-foreground">
+                        Flags empty pages with suspicious keywords
                       </p>
                     </td>
                     <td className="p-3">
                       <Badge
                         variant="outline"
-                        className="border-emerald-300 text-emerald-700 text-[10px]"
+                        className="border-violet-300 text-violet-700 text-xs"
                       >
-                        Active
+                        Rule
                       </Badge>
                     </td>
                     <td className="p-3 text-right font-bold text-foreground">
-                      {data.heuristics?.[0]?.flaggedCount ?? 0}
+                      {data.heuristics?.[0]?.flaggedCount ?? "—"}
                     </td>
                   </tr>
                   <tr>
                     <td className="p-3">
-                      <p className="font-semibold text-foreground">Rule 2: Rapid Block Creation</p>
-                      <p className="text-[11px] text-muted-foreground">
-                        Detects &gt;5 blocks configured within 60s
+                      <p className="font-semibold text-foreground">Check 2: Rapid Block Creation</p>
+                      <p className="text-xs text-muted-foreground">
+                        Flags &gt;5 blocks configured within 60s
                       </p>
                     </td>
                     <td className="p-3">
                       <Badge
                         variant="outline"
-                        className="border-emerald-300 text-emerald-700 text-[10px]"
+                        className="border-violet-300 text-violet-700 text-xs"
                       >
-                        Active
+                        Rule
                       </Badge>
                     </td>
                     <td className="p-3 text-right font-bold text-foreground">
-                      {data.heuristics?.[1]?.flaggedCount ?? 0}
+                      {data.heuristics?.[1]?.flaggedCount ?? "—"}
                     </td>
                   </tr>
                 </tbody>
@@ -4013,38 +4578,40 @@ export function AdminSettings() {
             <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
               Rate Limits & Traffic Boundaries
             </h4>
+            <p className="text-xs text-muted-foreground">
+              Limits below are configuration labels. This panel does not verify enforcement; check
+              the server configuration for the live values.
+            </p>
             <div className="rounded-xl border border-border bg-pale/30 p-4 space-y-3 text-xs">
               <div className="flex flex-wrap justify-between items-center gap-2 border-b border-border pb-2">
                 <div>
                   <span className="font-semibold text-foreground">Public Page Views</span>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     60 requests / minute per hashed IP
                   </p>
                 </div>
-                <Badge variant="outline" className="border-emerald-300 text-emerald-700">
-                  Enforced
+                <Badge variant="outline" className="border-violet-300 text-violet-700">
+                  Configured limit
                 </Badge>
               </div>
               <div className="flex flex-wrap justify-between items-center gap-2 border-b border-border pb-2">
                 <div>
                   <span className="font-semibold text-foreground">Click Tracking Writes</span>
-                  <p className="text-[11px] text-muted-foreground">
-                    30 events / minute per hashed IP
-                  </p>
+                  <p className="text-xs text-muted-foreground">30 events / minute per hashed IP</p>
                 </div>
-                <Badge variant="outline" className="border-emerald-300 text-emerald-700">
-                  Enforced
+                <Badge variant="outline" className="border-violet-300 text-violet-700">
+                  Configured limit
                 </Badge>
               </div>
               <div className="flex flex-wrap justify-between items-center gap-2">
                 <div>
                   <span className="font-semibold text-foreground">Admin RPC Operations</span>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     120 requests / minute per staff session
                   </p>
                 </div>
                 <Badge variant="outline" className="border-violet-300 text-violet-700">
-                  Protected
+                  Configured limit
                 </Badge>
               </div>
             </div>
@@ -4057,13 +4624,21 @@ export function AdminSettings() {
             Failed Sign-in Monitor (Hashed IP Anonymized)
           </h4>
           <div className="overflow-x-auto rounded-xl border border-border">
-            <table className="w-full text-left text-xs">
+            <table className="w-full min-w-[640px] text-left text-xs">
               <thead className="bg-pale/50 text-muted-foreground border-b border-border">
                 <tr>
-                  <th className="p-2.5 font-semibold">Timestamp</th>
-                  <th className="p-2.5 font-semibold">Attempted Identifier</th>
-                  <th className="p-2.5 font-semibold">Hashed IP Address</th>
-                  <th className="p-2.5 font-semibold">Reason</th>
+                  <th scope="col" className="p-2.5 font-semibold">
+                    Timestamp
+                  </th>
+                  <th scope="col" className="p-2.5 font-semibold">
+                    Attempted Identifier
+                  </th>
+                  <th scope="col" className="p-2.5 font-semibold">
+                    Hashed IP Address
+                  </th>
+                  <th scope="col" className="p-2.5 font-semibold">
+                    Reason
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -4072,15 +4647,10 @@ export function AdminSettings() {
                     <td className="p-2.5 text-muted-foreground">
                       {new Date(fs.timestamp).toLocaleTimeString("en-IN")}
                     </td>
-                    <td className="p-2.5 font-mono text-[11px] text-foreground">{fs.identifier}</td>
-                    <td className="p-2.5 font-mono text-[11px] text-muted-foreground">
-                      {fs.hashedIp}
-                    </td>
+                    <td className="p-2.5 font-mono text-xs text-foreground">{fs.identifier}</td>
+                    <td className="p-2.5 font-mono text-xs text-muted-foreground">{fs.hashedIp}</td>
                     <td className="p-2.5">
-                      <Badge
-                        variant="outline"
-                        className="text-amber-700 border-amber-300 text-[10px]"
-                      >
+                      <Badge variant="outline" className="text-amber-700 border-amber-300 text-xs">
                         {fs.reason}
                       </Badge>
                     </td>
@@ -4099,65 +4669,74 @@ export function AdminSettings() {
         </div>
       </section>
 
-      {/* P9: Data Tools & Maintenance Operations */}
-      <section className="rounded-2xl border border-border bg-card p-6">
+      {/* P9: Data Tools (benign, read-only exports) */}
+      <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
         <div className="flex items-center gap-2 mb-4">
-          <Database className="h-5 w-5 text-violet-600" />
-          <h3 className="text-lg font-bold">Data Tools & Maintenance Operations</h3>
+          <Database className="h-5 w-5 text-[#5738F5]" />
+          <h3 className="text-lg font-bold">Data Tools</h3>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="rounded-xl border border-border p-4 bg-pale/30 space-y-2 text-xs">
-            <h4 className="font-bold text-foreground">Data Retention & Privacy Notice</h4>
-            <p className="text-muted-foreground text-[11px] leading-relaxed">
-              Raw visitor interaction events (individual views and link click records) are retained
-              for 90 days in compliance with privacy guidelines. Daily and monthly aggregate metrics
-              are permanently preserved.
-            </p>
-            <div className="pt-2">
-              <Button
-                size="sm"
-                variant="outline"
-                className="text-xs"
-                onClick={handleFullPlatformExport}
-              >
-                <Download className="h-3.5 w-3.5 mr-1" />
-                Download Current Snapshot
-              </Button>
-            </div>
+        <div className="rounded-xl border border-border p-4 bg-pale/30 space-y-2 text-xs">
+          <h4 className="font-bold text-foreground">Data Retention & Privacy Notice</h4>
+          <p className="text-muted-foreground text-xs leading-relaxed">
+            Retention note: raw visitor interaction events (individual views and link click records)
+            are described as retained for 90 days, with daily and monthly aggregate metrics kept for
+            reporting. Check the current retention job before relying on this period.
+          </p>
+          <div className="pt-2">
+            <Button
+              size="sm"
+              variant="outline"
+              className="text-xs"
+              onClick={handleFullPlatformExport}
+            >
+              <Download className="h-3.5 w-3.5 mr-1" />
+              Download Current Snapshot
+            </Button>
           </div>
+        </div>
+      </section>
 
-          <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-4 space-y-2 text-xs">
-            <h4 className="font-bold text-rose-900 flex items-center gap-1.5">
-              <AlertTriangle className="h-4 w-4 text-rose-600" />
-              Reset Platform Analytics
-            </h4>
-            <p className="text-rose-800 text-[11px] leading-relaxed">
-              Permanently purges raw telemetry event tables (views and link clicks) while keeping
-              creator profiles, user accounts, and links intact. This action cannot be undone.
-            </p>
-            <div className="pt-2">
-              <Button
-                size="sm"
-                variant="destructive"
-                className="text-xs"
-                onClick={() => setResetDialogOpen(true)}
-              >
-                Reset Analytics Data
-              </Button>
-            </div>
+      {/* Danger zone: destructive actions, kept apart from benign controls */}
+      <section className="rounded-2xl border-2 border-rose-300 bg-rose-50/60 p-4 sm:p-6">
+        <div className="flex items-center gap-2 mb-2">
+          <AlertTriangle className="h-5 w-5 text-rose-700" />
+          <h3 className="text-lg font-bold text-rose-900">Danger zone</h3>
+        </div>
+        <p className="text-xs text-rose-800 mb-4">
+          Destructive actions live here, separated from everyday controls. Each one asks for a typed
+          confirmation before it runs.
+        </p>
+        <div className="rounded-xl border border-rose-200 bg-white/70 p-4 space-y-2 text-xs">
+          <h4 className="font-bold text-rose-900 flex items-center gap-1.5">
+            <AlertTriangle className="h-4 w-4 text-rose-700" />
+            Reset Platform Analytics
+          </h4>
+          <p className="text-rose-800 text-xs leading-relaxed">
+            Permanently purges raw telemetry event tables (views and link clicks) while keeping
+            creator profiles, user accounts, and links intact. This action cannot be undone.
+          </p>
+          <div className="pt-2">
+            <Button
+              size="sm"
+              variant="destructive"
+              className="text-xs"
+              onClick={() => setResetDialogOpen(true)}
+            >
+              Reset Analytics Data
+            </Button>
           </div>
         </div>
       </section>
 
       {/* P10: Admin Security (Active Sessions & 2FA) */}
-      <section className="rounded-2xl border border-border bg-card p-6">
+      <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="h-5 w-5 text-violet-600" />
-            <h3 className="text-lg font-bold">Admin Security & Active Sessions</h3>
+            <ShieldCheck className="h-5 w-5 text-[#5738F5]" />
+            <h3 className="text-lg font-bold">Sessions</h3>
           </div>
-          <Badge variant="outline" className="border-emerald-300 text-emerald-700">
-            MFA Protected
+          <Badge variant="outline" className="border-violet-300 text-violet-700">
+            Sessions from admin data
           </Badge>
         </div>
 
@@ -4168,39 +4747,37 @@ export function AdminSettings() {
               Active Staff Sessions
             </h4>
             <div className="overflow-x-auto rounded-xl border border-border">
-              <table className="w-full text-left text-xs">
+              <table className="w-full min-w-[620px] text-left text-xs">
                 <thead className="bg-pale/50 text-muted-foreground border-b border-border">
                   <tr>
-                    <th className="p-2.5 font-semibold">Device / Browser</th>
-                    <th className="p-2.5 font-semibold">IP Address</th>
-                    <th className="p-2.5 font-semibold">Last Active</th>
-                    <th className="p-2.5 font-semibold text-right">Actions</th>
+                    <th scope="col" className="p-2.5 font-semibold">
+                      Device / Browser
+                    </th>
+                    <th scope="col" className="p-2.5 font-semibold">
+                      IP Address
+                    </th>
+                    <th scope="col" className="p-2.5 font-semibold">
+                      Last Active
+                    </th>
+                    <th scope="col" className="p-2.5 font-semibold text-right">
+                      Actions
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {(
-                    data.adminSessions ?? [
-                      {
-                        id: "sess-curr",
-                        userAgent: "Chrome on Windows",
-                        ip: "127.0.0.1",
-                        lastActive: new Date().toISOString(),
-                        isCurrent: true,
-                      },
-                    ]
-                  ).map((s: any) => (
+                  {(data.adminSessions ?? []).map((s: any) => (
                     <tr key={s.id} className="hover:bg-pale/30">
                       <td className="p-2.5 font-medium text-foreground">
                         <div className="flex items-center gap-2">
                           {s.userAgent}
                           {s.isCurrent && (
-                            <Badge className="bg-emerald-100 text-emerald-800 border-emerald-300 text-[10px]">
+                            <Badge className="bg-emerald-100 text-emerald-800 border-emerald-300 text-xs">
                               Current
                             </Badge>
                           )}
                         </div>
                       </td>
-                      <td className="p-2.5 font-mono text-[11px] text-muted-foreground">{s.ip}</td>
+                      <td className="p-2.5 font-mono text-xs text-muted-foreground">{s.ip}</td>
                       <td className="p-2.5 text-muted-foreground">
                         {new Date(s.lastActive).toLocaleTimeString("en-IN")}
                       </td>
@@ -4209,17 +4786,25 @@ export function AdminSettings() {
                           <Button
                             size="sm"
                             variant="ghost"
-                            className="h-7 text-xs text-rose-600"
-                            onClick={() => run({ action: "session_revoke", sessionId: s.id })}
+                            className="min-h-11 text-xs text-rose-700"
+                            disabled={busy}
+                            onClick={() => setSessionRevokeTarget(s.id)}
                           >
                             Revoke
                           </Button>
                         ) : (
-                          <span className="text-muted-foreground text-[10px]">This Device</span>
+                          <span className="text-muted-foreground text-[11px]">This Device</span>
                         )}
                       </td>
                     </tr>
                   ))}
+                  {(!data.adminSessions || data.adminSessions.length === 0) && (
+                    <tr>
+                      <td colSpan={4} className="p-4 text-center text-muted-foreground">
+                        No active staff sessions were returned with the admin data.
+                      </td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </div>
@@ -4229,49 +4814,58 @@ export function AdminSettings() {
           <div className="rounded-xl border border-border bg-pale/30 p-4 space-y-3 text-xs flex flex-col justify-between">
             <div>
               <div className="flex items-center gap-2 font-bold text-foreground mb-1">
-                <Key className="h-4 w-4 text-violet-600" />
-                Staff 2FA Authenticator
+                <Key className="h-4 w-4 text-[#5738F5]" />
+                Staff Two-Factor Authentication (2FA)
               </div>
-              <p className="text-[11px] text-muted-foreground leading-relaxed">
-                Two-Factor Authentication is currently enforced for all Staff Administrator roles.
-                TOTP security codes are required upon sign-in.
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                This panel does not verify 2FA enrolment or enforcement for staff accounts. Check
+                each staff account in Supabase Auth before relying on 2FA.
               </p>
             </div>
             <div className="pt-2">
-              <Badge variant="outline" className="border-emerald-300 text-emerald-700 text-xs">
-                ✓ 2FA Enforced on Supabase Auth
+              <Badge variant="outline" className="border-amber-300 text-amber-700 text-xs">
+                Not verified here
               </Badge>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Administrative Audit Trail (M4 + P10 Search & Filters) */}
-      <section className="rounded-2xl border border-border bg-card p-6">
+      {/* Audit log (M4 + P10 Search & Filters) */}
+      <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
           <div>
-            <h3 className="text-lg font-bold text-foreground">Administrative Audit Trail</h3>
+            <h3 className="text-lg font-bold text-foreground">Audit log</h3>
             <p className="text-xs text-muted-foreground">
-              Immutable log of plan modifications, account suspensions, and platform adjustments.
+              Log of plan modifications, account suspensions, and platform adjustments.
             </p>
           </div>
           <Badge variant="outline">{filteredAuditLogs.length} Events Matching</Badge>
         </div>
 
         {/* Audit Trail Filters */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+        <div className="mb-4 grid grid-cols-1 gap-3 md:grid-cols-3">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
               aria-label="Search audit logs"
               placeholder="Search audit actions, actors, targets..."
-              className="pl-9 h-9 text-xs"
+              className="h-11 pl-9 text-sm"
               value={auditSearch}
-              onChange={(e) => setAuditSearch(e.target.value)}
+              onChange={(e) => {
+                setAuditSearch(e.target.value);
+                setAuditPage(1);
+              }}
             />
           </div>
-          <Select value={auditActionFilter} onValueChange={setAuditActionFilter}>
-            <SelectTrigger aria-label="Filter audit logs by action" className="h-9 text-xs">
+          <Select
+            value={auditActionFilter}
+            onValueChange={(v) => {
+              setAuditActionFilter(v);
+              setAuditPage(1);
+            }}
+          >
+            <SelectTrigger aria-label="Filter audit logs by action" className="h-11 text-sm">
               <SelectValue placeholder="Filter by Action" />
             </SelectTrigger>
             <SelectContent>
@@ -4298,8 +4892,14 @@ export function AdminSettings() {
               <SelectItem value="admin_session_revoked">Session Revoked</SelectItem>
             </SelectContent>
           </Select>
-          <Select value={auditActorFilter} onValueChange={setAuditActorFilter}>
-            <SelectTrigger aria-label="Filter audit logs by actor" className="h-9 text-xs">
+          <Select
+            value={auditActorFilter}
+            onValueChange={(v) => {
+              setAuditActorFilter(v);
+              setAuditPage(1);
+            }}
+          >
+            <SelectTrigger aria-label="Filter audit logs by actor" className="h-11 text-sm">
               <SelectValue placeholder="Filter by Actor" />
             </SelectTrigger>
             <SelectContent>
@@ -4315,18 +4915,28 @@ export function AdminSettings() {
         </div>
 
         <div className="overflow-x-auto rounded-xl border border-border">
-          <table className="w-full text-left text-xs">
+          <table className="w-full min-w-[820px] text-left text-xs">
             <thead className="border-b border-border bg-pale/50 text-muted-foreground">
               <tr>
-                <th className="px-4 py-2.5 font-semibold">Timestamp</th>
-                <th className="px-4 py-2.5 font-semibold">Action</th>
-                <th className="px-4 py-2.5 font-semibold">Actor</th>
-                <th className="px-4 py-2.5 font-semibold">Target</th>
-                <th className="px-4 py-2.5 font-semibold">Details / Reason</th>
+                <th scope="col" className="px-4 py-2.5 font-semibold">
+                  Timestamp
+                </th>
+                <th scope="col" className="px-4 py-2.5 font-semibold">
+                  Action
+                </th>
+                <th scope="col" className="px-4 py-2.5 font-semibold">
+                  Actor
+                </th>
+                <th scope="col" className="px-4 py-2.5 font-semibold">
+                  Target
+                </th>
+                <th scope="col" className="px-4 py-2.5 font-semibold">
+                  Details / Reason
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {filteredAuditLogs.map((log) => (
+              {pagedAuditLogs.map((log) => (
                 <tr key={log.id} className="hover:bg-pale/30">
                   <td className="px-4 py-2.5 whitespace-nowrap text-muted-foreground">
                     {new Date(log.created_at).toLocaleString("en-IN", {
@@ -4336,16 +4946,21 @@ export function AdminSettings() {
                       minute: "2-digit",
                     })}
                   </td>
-                  <td className="px-4 py-2.5 font-mono text-[11px]">
-                    <Badge variant="outline" className="text-[10px]">
+                  <td className="px-4 py-2.5 font-mono text-xs">
+                    <Badge variant="outline" className="text-xs">
                       {log.action}
                     </Badge>
                   </td>
                   <td className="px-4 py-2.5 font-semibold text-foreground">{log.actor}</td>
-                  <td className="px-4 py-2.5 font-mono text-[11px] text-muted-foreground max-w-xs truncate">
+                  <td
+                    className="px-4 py-2.5 font-mono text-xs text-muted-foreground max-w-xs truncate"
+                    title={log.target}
+                  >
                     {log.target}
                   </td>
-                  <td className="px-4 py-2.5 text-foreground max-w-sm truncate">{log.details}</td>
+                  <td className="px-4 py-2.5 text-foreground max-w-sm truncate" title={log.details}>
+                    {log.details}
+                  </td>
                 </tr>
               ))}
               {filteredAuditLogs.length === 0 && (
@@ -4358,14 +4973,24 @@ export function AdminSettings() {
             </tbody>
           </table>
         </div>
+        {filteredAuditLogs.length > 0 && (
+          <div className="mt-4">
+            <PaginationControls
+              page={safeAuditPage}
+              total={filteredAuditLogs.length}
+              label="audit events"
+              onPageChange={setAuditPage}
+            />
+          </div>
+        )}
       </section>
 
       {/* Diagnostics & Credentials */}
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-        <section className="min-w-0 space-y-4 rounded-2xl border border-border bg-card p-6">
+        <section className="min-w-0 space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-6">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="h-5 w-5 text-violet-600" />
-            <h3 className="text-lg font-bold">Admin Credentials</h3>
+            <ShieldCheck className="h-5 w-5 text-[#5738F5]" />
+            <h3 className="text-lg font-bold">Credentials</h3>
           </div>
           <div className="divide-y divide-border text-sm">
             <div className="flex flex-wrap items-center justify-between gap-2 py-2.5">
@@ -4382,41 +5007,41 @@ export function AdminSettings() {
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 py-2.5">
               <span className="text-muted-foreground">App Role</span>
-              <Badge variant="default" className="bg-violet-600">
+              <Badge variant="default" className="bg-[#5738F5]">
                 Staff Administrator
               </Badge>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 py-2.5">
               <span className="text-muted-foreground">RLS Security Status</span>
-              <span className="flex items-center gap-1 font-semibold text-emerald-600">
-                <CheckCircle2 className="h-4 w-4" /> Enforced by Supabase
+              <span className="flex items-center gap-1 font-semibold text-violet-700">
+                <Shield className="h-4 w-4" /> Configured in Supabase — not verified here
               </span>
             </div>
           </div>
         </section>
 
-        <section className="min-w-0 space-y-4 rounded-2xl border border-border bg-card p-6">
+        <section className="min-w-0 space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-6">
           <div className="flex items-center gap-2">
-            <Server className="h-5 w-5 text-sky-600" />
-            <h3 className="text-lg font-bold">Platform Safeguards</h3>
+            <Server className="h-5 w-5 text-[#5738F5]" />
+            <h3 className="text-lg font-bold">Safeguards</h3>
           </div>
           <div className="divide-y divide-border text-sm">
             <div className="flex flex-wrap items-center justify-between gap-2 py-2.5">
               <span className="text-muted-foreground">Anti-Abuse Rate Limiting</span>
-              <Badge variant="outline" className="border-emerald-300 text-emerald-700">
-                Active (Hashed IP)
+              <Badge variant="outline" className="border-violet-300 text-violet-700">
+                See limits above — not verified here
               </Badge>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 py-2.5">
               <span className="text-muted-foreground">CSV Injection Sanitization</span>
-              <Badge variant="outline" className="border-emerald-300 text-emerald-700">
-                OWASP CWE-1236 Compliant
+              <Badge variant="outline" className="border-amber-300 text-amber-700">
+                Not audited here
               </Badge>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 py-2.5">
               <span className="text-muted-foreground">Storage File Restriction</span>
-              <Badge variant="outline" className="border-emerald-300 text-emerald-700">
-                Signed URLs Only
+              <Badge variant="outline" className="border-amber-300 text-amber-700">
+                Not verified here
               </Badge>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 py-2.5">
@@ -4427,14 +5052,15 @@ export function AdminSettings() {
         </section>
       </div>
 
-      <section className="rounded-2xl border border-border bg-card p-6">
-        <h3 className="text-lg font-bold">Database Verification Checklist</h3>
+      <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
+        <h3 className="text-lg font-bold">Database notes</h3>
         <p className="mt-1 text-xs text-muted-foreground">
-          System policies verified automatically during server function calls.
+          Policy notes for reference. This panel does not run verification checks against the
+          database.
         </p>
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="flex items-start gap-3 rounded-xl bg-pale p-3 text-xs">
-            <CheckCircle2 className="mt-0.5 h-4 w-4 text-emerald-600 shrink-0" />
+            <Shield className="mt-0.5 h-4 w-4 text-[#5738F5] shrink-0" />
             <div>
               <p className="font-semibold">Plan Protection</p>
               <p className="text-muted-foreground">
@@ -4443,57 +5069,140 @@ export function AdminSettings() {
             </div>
           </div>
           <div className="flex items-start gap-3 rounded-xl bg-pale p-3 text-xs">
-            <CheckCircle2 className="mt-0.5 h-4 w-4 text-emerald-600 shrink-0" />
+            <Shield className="mt-0.5 h-4 w-4 text-[#5738F5] shrink-0" />
             <div>
               <p className="font-semibold">Reserved Usernames</p>
               <p className="text-muted-foreground">
-                Routing collides with static routes are strictly rejected.
+                Usernames that collide with static routes are rejected.
               </p>
             </div>
           </div>
           <div className="flex items-start gap-3 rounded-xl bg-pale p-3 text-xs">
-            <CheckCircle2 className="mt-0.5 h-4 w-4 text-emerald-600 shrink-0" />
+            <Shield className="mt-0.5 h-4 w-4 text-[#5738F5] shrink-0" />
             <div>
               <p className="font-semibold">Account Isolation</p>
               <p className="text-muted-foreground">
-                Suspension bans user auth token and locks profile reads.
+                Suspended accounts lose access and their profiles are hidden.
               </p>
             </div>
           </div>
         </div>
       </section>
 
+      {/* High-impact platform controls confirmation */}
+      <Dialog
+        open={platformConfirmOpen}
+        onOpenChange={(open) => !busy && setPlatformConfirmOpen(open)}
+      >
+        <DialogContent className="w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto sm:rounded-2xl max-w-md rounded-2xl p-4 sm:p-6">
+          <DialogHeader className="text-left">
+            <DialogTitle className="flex items-center gap-2 pr-8 text-lg font-bold text-rose-700">
+              <AlertTriangle className="h-5 w-5 shrink-0" />
+              Apply high-impact controls?
+            </DialogTitle>
+            <DialogDescription className="text-sm">
+              {maintenanceMode
+                ? "Maintenance mode will lock public pages for non-staff visitors. "
+                : ""}
+              {!signupsAllowed ? "New registrations will be closed. " : ""}
+              These settings apply as soon as you confirm.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+            <Button
+              variant="outline"
+              size="sm"
+              className="min-h-11"
+              disabled={busy}
+              onClick={() => setPlatformConfirmOpen(false)}
+            >
+              Go Back
+            </Button>
+            <Button
+              size="sm"
+              variant="destructive"
+              className="min-h-11"
+              disabled={busy}
+              onClick={() => void handleSavePlatformSettings()}
+            >
+              Confirm &amp; Apply
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Revoke Session Confirmation Dialog */}
+      <Dialog
+        open={sessionRevokeTarget !== null}
+        onOpenChange={(open) => !open && !busy && setSessionRevokeTarget(null)}
+      >
+        <DialogContent className="w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto sm:rounded-2xl max-w-md rounded-2xl p-4 sm:p-6">
+          <DialogHeader className="text-left">
+            <DialogTitle className="text-lg font-bold flex items-center gap-2 text-rose-700">
+              <AlertTriangle className="h-5 w-5" />
+              Revoke Staff Session?
+            </DialogTitle>
+            <DialogDescription className="text-sm text-muted-foreground">
+              This signs that staff session out immediately. The staff member will need to sign in
+              again.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={() => setSessionRevokeTarget(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              variant="destructive"
+              disabled={busy || !sessionRevokeTarget}
+              onClick={async () => {
+                if (!sessionRevokeTarget) return;
+                await run({ action: "session_revoke", sessionId: sessionRevokeTarget });
+                setSessionRevokeTarget(null);
+              }}
+            >
+              Confirm Revoke
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       {/* P9: Reset Analytics Dialog */}
       <Dialog open={resetDialogOpen} onOpenChange={setResetDialogOpen}>
-        <DialogContent className="max-w-md rounded-3xl p-6">
-          <DialogHeader>
-            <DialogTitle className="text-lg font-bold flex items-center gap-2 text-rose-600">
+        <DialogContent className="w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto sm:rounded-2xl max-w-md rounded-2xl p-4 sm:p-6">
+          <DialogHeader className="text-left">
+            <DialogTitle className="text-lg font-bold flex items-center gap-2 text-rose-700">
               <AlertTriangle className="h-5 w-5" />
               Reset Platform Analytics
             </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground">
+            <DialogDescription className="text-sm text-muted-foreground">
               This action will permanently delete all raw creator page views and click events across
               QRslice.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 mt-2 text-xs">
+          <div className="mt-2 space-y-4 text-sm">
             <p className="text-muted-foreground">
               User accounts, creator profiles, and link blocks are completely safe and will NOT be
               touched.
             </p>
             <div>
               <label htmlFor="reset-analytics-confirm" className="font-semibold block mb-1">
-                Type <span className="font-mono font-bold text-rose-600">RESET</span> to confirm:
+                Type <span className="font-mono font-bold text-rose-700">RESET</span> to confirm:
               </label>
               <Input
                 id="reset-analytics-confirm"
                 placeholder="RESET"
                 value={resetInput}
                 onChange={(e) => setResetInput(e.target.value)}
-                className="h-9 font-mono uppercase"
+                className="h-11 font-mono text-sm uppercase"
               />
             </div>
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
               <Button variant="outline" size="sm" onClick={() => setResetDialogOpen(false)}>
                 Cancel
               </Button>

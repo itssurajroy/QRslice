@@ -1,16 +1,6 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useState, Fragment } from "react";
-import {
-  Check,
-  X as XIcon,
-  Sparkles,
-  HelpCircle,
-  ArrowRight,
-  ShieldCheck,
-  Zap,
-  CreditCard,
-} from "lucide-react";
-import { toast } from "sonner";
+import { Check, X as XIcon } from "lucide-react";
 import { MarketingNav, MarketingFooter } from "@/components/landing/MarketingNav";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,19 +10,51 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { PLANS } from "@/lib/plans";
-import { CheckoutModal } from "@/components/dashboard/CheckoutModal";
+import { useSiteSettings } from "@/components/site/useSiteSettings";
+import { openAuthModal } from "@/components/auth/AuthModal";
+import { FREE_THEMES, THEME_DEFS } from "@/lib/themes";
+import {
+  FREE_ITEMS_PER_PAGE,
+  FREE_PAGES_PER_TYPE,
+  HOSTED_TYPES,
+  scanAllowance,
+} from "@/lib/hosted";
+import { dynamicQrLimit } from "@/lib/qr-assignments";
+import { TOOL_COUNT } from "@/lib/tools-catalog";
+import { breadcrumbJsonLd, buildPageHead } from "@/lib/seo";
+import { HostedArtShowcase } from "@/components/illustrations/HostedArt";
 
 export const Route = createFileRoute("/pricing")({
-  head: () => ({
-    meta: [
-      { title: "Pricing Plans — QRslice" },
-      {
-        name: "description",
-        content:
-          "Simple, transparent pricing for creators. Start free with 0% platform fee, or upgrade to Pro or Business for advanced monetization, analytics, and custom domains.",
-      },
-    ],
-  }),
+  head: () =>
+    buildPageHead({
+      title: "Pricing — Free, Pro ₹149 & Business ₹299 | QRslice",
+      description:
+        "Free ₹0, Pro ₹149/month, Business ₹299/month. Start free with 0% platform fee on UPI tips, or upgrade for analytics, media kit, and custom domains.",
+      path: "/pricing",
+      jsonLd: [
+        // Prices mirror PLAN_PRICING in src/lib/plans.ts. No ratings or
+        // review counts: there is no verified review data to publish.
+        {
+          "@context": "https://schema.org",
+          "@type": "SoftwareApplication",
+          name: "QRslice",
+          applicationCategory: "BusinessApplication",
+          operatingSystem: "Web",
+          url: "https://qrslice.com/pricing",
+          offers: [
+            { "@type": "Offer", name: "Free", price: "0", priceCurrency: "INR" },
+            { "@type": "Offer", name: "Pro monthly", price: "149", priceCurrency: "INR" },
+            { "@type": "Offer", name: "Pro annual", price: "1430", priceCurrency: "INR" },
+            { "@type": "Offer", name: "Business monthly", price: "299", priceCurrency: "INR" },
+            { "@type": "Offer", name: "Business annual", price: "2870", priceCurrency: "INR" },
+          ],
+        },
+        breadcrumbJsonLd([
+          { name: "Home", path: "/" },
+          { name: "Pricing", path: "/pricing" },
+        ]),
+      ],
+    }),
   component: PricingPage,
 });
 
@@ -58,12 +80,11 @@ const COMPARISON_ROWS = [
     ],
   },
   {
-    category: "Monetization & Store",
+    category: "Support & Payments",
     features: [
       { name: "0% platform fee", free: true, pro: true, biz: true },
       { name: "UPI support button", free: true, pro: true, biz: true },
-      { name: "Digital products & downloads", free: false, pro: true, biz: true },
-      { name: "Razorpay checkout verification", free: false, pro: true, biz: true },
+      { name: "Media kit & brand rates", free: false, pro: true, biz: true },
     ],
   },
   {
@@ -75,6 +96,32 @@ const COMPARISON_ROWS = [
       { name: "Full analytics & CSV export", free: false, pro: true, biz: true },
       { name: "Email lead capture & CSV export", free: false, pro: true, biz: true },
       { name: "Dynamic short links & redirects", free: false, pro: false, biz: true },
+      {
+        name: `Hosted pages (${HOSTED_TYPES.length} types: menu, pay, WiFi...)`,
+        free: true,
+        pro: true,
+        biz: true,
+      },
+      {
+        name: `Unlimited hosted pages & items (Free: ${FREE_PAGES_PER_TYPE}/type, ${FREE_ITEMS_PER_PAGE} items)`,
+        free: false,
+        pro: true,
+        biz: true,
+      },
+      {
+        name: `Menu-photo OCR scans (Free ${scanAllowance("free")}, paid ${scanAllowance("pro")})`,
+        free: true,
+        pro: true,
+        biz: true,
+      },
+      {
+        name: `Claimed printed QR codes (Free ${dynamicQrLimit("free")}, Pro ${dynamicQrLimit("pro")}, Business ${dynamicQrLimit("business")})`,
+        free: true,
+        pro: true,
+        biz: true,
+      },
+      { name: "300 DPI standee exports", free: false, pro: true, biz: true },
+      { name: `${TOOL_COUNT} free QR tools`, free: true, pro: true, biz: true },
     ],
   },
 ];
@@ -82,11 +129,11 @@ const COMPARISON_ROWS = [
 const PRICING_FAQ = [
   {
     q: "What does the Free plan include?",
-    a: "Free includes 1 creator page, up to 100 links, 3 themes, UPI payment button, WhatsApp link, basic view counts, and a downloadable 512px PNG QR code.",
+    a: `Free includes 1 creator page, up to 100 links, ${FREE_THEMES.length} themes, UPI payment button, WhatsApp link, basic view counts, and a downloadable 512px PNG QR code.`,
   },
   {
-    q: "How do payouts and UPI payments work?",
-    a: "Direct UPI tip buttons open your visitor's UPI app directly to your UPI ID. Digital store payments processed through Razorpay are verified server-side and follow the payout rules in your Store settings.",
+    q: "How do UPI payments work?",
+    a: "Direct UPI tip buttons open your visitor's UPI app directly to your UPI ID. QRslice never holds the money, so there is no payout step to wait for.",
   },
   {
     q: "What is your refund policy?",
@@ -98,269 +145,316 @@ const PRICING_FAQ = [
   },
   {
     q: "How does 0% platform fee work?",
-    a: "QRslice does not take a percentage cut on your sales or tips. Standard payment gateway charges (~2%) still apply where a payment gateway is used.",
+    a: "QRslice does not take a percentage cut on your UPI tips. Tips go directly from your visitor's UPI app to your UPI ID.",
   },
   {
     q: "Can I connect my own custom domain?",
     a: "Yes. Custom domains are included on the Business plan.",
   },
+  {
+    q: "Are hosted pages and the free tools included on Free?",
+    a: `Yes. Free includes hosted pages such as menu, services, and pay (${FREE_PAGES_PER_TYPE} page per type, up to ${FREE_ITEMS_PER_PAGE} items each) and all ${TOOL_COUNT} free QR tools. Pro and Business make hosted pages and items unlimited.`,
+  },
+  {
+    q: "How many printed QR codes can I manage?",
+    a: `Claimed dynamic printed codes: Free ${dynamicQrLimit("free")}, Pro ${dynamicQrLimit("pro")}, Business ${dynamicQrLimit("business")}. Each code can be re-pointed after printing and keeps its own scan counts.`,
+  },
+  {
+    q: "What happens when I cancel or downgrade?",
+    a: "Cancellation stops renewal and paid features stay active until the end of the current billing period. Your account then returns to Free; your page, links, and basic QR keep working. Export leads, analytics, or receipts to CSV before the period ends if you need them.",
+  },
+  {
+    q: "How do I pay for Pro or Business?",
+    a: "Subscriptions are priced in rupees and paid by UPI, monthly or annually. Annual billing saves 20%: Pro ₹1,430/year and Business ₹2,870/year. UPI tips from supporters are separate and always carry 0% platform fee.",
+  },
 ];
 
 function PricingPage() {
   const [annual, setAnnual] = useState(false);
-  const [checkoutOpen, setCheckoutOpen] = useState(false);
-  const [selectedPlan, setSelectedPlan] = useState<"pro" | "business">("pro");
+  // Display prices/features are admin-managed (Admin > Integrations & Site
+  // > Plans & Features); defaults match the built-in PLANS exactly.
+  const { plans: planSettings } = useSiteSettings();
+  const displayPlans = PLANS.map((plan) => {
+    const display = planSettings.plans[plan.id];
+    return {
+      ...plan,
+      name: display.name,
+      monthlyPrice: display.monthlyInr,
+      annualPrice: display.annualInr,
+      features: display.features.length ? display.features : plan.features,
+    };
+  });
 
   return (
-    <div className="min-h-screen bg-background text-foreground antialiased selection:bg-lavender selection:text-violet-ink">
+    <div className="min-h-screen bg-white text-[#17142B] antialiased selection:bg-[#F4F1FF] selection:text-[#4328D9] [font-family:'Plus_Jakarta_Sans',ui-sans-serif,system-ui,sans-serif]">
       <MarketingNav />
 
       {/* Hero Header */}
       <main id="main-content" tabIndex={-1}>
-        <section className="relative overflow-hidden border-b border-border/70 bg-grid-architectural pt-16 pb-12 md:pt-24 md:pb-16 text-center">
-          <div className="container-app max-w-3xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-lavender bg-pale px-4 py-1.5 text-xs font-bold text-violet-ink mb-6">
-              <Sparkles className="h-3.5 w-3.5 text-primary" />
-              Transparent Pricing • Zero Hidden Fees
-            </div>
-            <h1 className="text-4xl font-extrabold tracking-tight text-violet-ink sm:text-5xl md:text-6xl">
-              Simple, honest pricing. Always 0% commission.
-            </h1>
-            <p className="mt-5 text-lg text-muted-foreground md:text-xl">
-              0% platform fees on every plan. Only your payment gateway's ~2% applies. Monthly
-              billing, pay by UPI, GST invoice included.
+        <section className="bg-[#F4F1FF] pt-14 pb-24 md:pt-20 md:pb-28 text-center">
+          <div className="container-app">
+            <h1 className="qs-display">Pricing</h1>
+            <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-[#4B4763] md:text-lg">
+              Free ₹0 · Pro ₹149/mo · Business ₹299/mo. 0% platform fee on UPI tips on every plan.
             </p>
 
             {/* Billing Switch */}
-            <div className="mt-10 inline-flex items-center gap-2 rounded-full border border-border bg-card p-1.5 shadow-xs">
+            <div className="mt-8 inline-flex max-w-full flex-wrap justify-center items-center gap-2 rounded-lg border border-[#E4DEFF] bg-white p-1.5 shadow-sm">
               <button
                 type="button"
                 aria-pressed={!annual}
                 onClick={() => setAnnual(false)}
-                className={`rounded-full px-5 py-2 text-sm font-semibold transition ${
+                className={`min-h-11 rounded-sm px-4 py-3 text-[13px] font-bold whitespace-nowrap sm:px-6 sm:text-sm ${
                   !annual
-                    ? "bg-primary text-primary-foreground shadow-xs"
-                    : "text-muted-foreground hover:text-foreground"
+                    ? "bg-[#5738F5] text-white shadow-md"
+                    : "text-[#4B4763] hover:bg-[#F4F1FF] hover:text-[#4328D9]"
                 }`}
               >
-                Monthly billing
+                Monthly
               </button>
               <button
                 type="button"
                 aria-pressed={annual}
                 onClick={() => setAnnual(true)}
-                className={`flex items-center gap-2 rounded-full px-5 py-2 text-sm font-semibold transition ${
+                className={`flex min-h-11 items-center gap-2 rounded-sm px-4 py-3 text-[13px] font-bold whitespace-nowrap sm:px-6 sm:text-sm ${
                   annual
-                    ? "bg-primary text-primary-foreground shadow-xs"
-                    : "text-muted-foreground hover:text-foreground"
+                    ? "bg-[#5738F5] text-white shadow-md"
+                    : "text-[#4B4763] hover:bg-[#F4F1FF] hover:text-[#4328D9]"
                 }`}
               >
-                Annual billing
-                <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-700">
-                  Save 20%
-                </span>
+                Annual
+                <span className="text-xs font-bold">Save 20%</span>
               </button>
             </div>
           </div>
         </section>
 
         {/* Pricing Cards */}
-        <section className="pt-12 pb-16 md:pb-24">
+        <section className="bg-[#F4F1FF] pt-14 pb-16 md:pb-24">
           <div className="container-app">
-            <div className="rounded-[32px] bg-violet-ink p-4 sm:p-10 lg:p-12 shadow-xl">
-              <div className="grid gap-6 lg:grid-cols-3 items-stretch max-w-6xl mx-auto">
-                {PLANS.map((plan) => {
-                  const isBusiness = plan.id === "business";
-                  const isPro = plan.id === "pro";
-                  const isFree = plan.id === "free";
+            <div className="relative -mt-16 grid gap-6 md:-mt-20 lg:grid-cols-3 items-stretch">
+              {displayPlans.map((plan) => {
+                const isPro = plan.id === "pro";
+                const isFree = plan.id === "free";
 
-                  return (
-                    <div
-                      key={plan.id}
-                      className={`relative flex flex-col justify-between rounded-3xl bg-white p-7 sm:p-8 text-ink shadow-md transition-all duration-200 hover:-translate-y-1 ${
-                        isPro ? "ring-2 ring-primary shadow-xl" : "border border-border"
-                      }`}
-                    >
-                      {/* Top Most Popular Badge */}
-                      {isPro && (
-                        <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 rounded-full bg-primary px-4 py-1 text-[11px] font-extrabold uppercase tracking-wider text-white shadow-sm whitespace-nowrap">
-                          MOST POPULAR
-                        </div>
-                      )}
+                return (
+                  <div
+                    key={plan.id}
+                    className={`relative flex flex-col justify-between rounded-xl bg-white p-6 shadow-card text-[#17142B] ${
+                      isPro ? "ring-2 ring-[#5738F5]" : "border border-[#E4DEFF]"
+                    }`}
+                  >
+                    <div>
+                      {/* Header */}
+                      <div className="border-b border-border pb-6">
+                        <h3 className="text-lg font-bold tracking-tight text-[#17142B]">
+                          {plan.name}
+                        </h3>
 
-                      <div>
-                        {/* Header */}
-                        <div className="text-center pb-6 border-b border-border">
-                          <span
-                            className={`text-xs font-extrabold uppercase tracking-widest ${
-                              isBusiness
-                                ? "text-violet-ink"
-                                : isPro
-                                  ? "text-primary"
-                                  : "text-muted-foreground"
-                            }`}
-                          >
-                            {plan.badgeTitle}
-                          </span>
-
-                          <div className="mt-3 flex items-center justify-center gap-1.5">
-                            <span className="text-3xl font-extrabold text-violet-ink tabular-nums">
-                              {isFree
-                                ? "₹0"
-                                : annual
-                                  ? `₹${plan.annualPrice.toLocaleString("en-IN")}/yr`
-                                  : `₹${plan.monthlyPrice}/mo`}
-                            </span>
-                          </div>
-
-                          <p className="mt-1 text-xs text-muted-foreground font-medium">
+                        <div className="mt-3 flex items-baseline gap-1.5">
+                          <span className="text-4xl sm:text-[2.6rem] font-bold tracking-tight text-[#17142B] tabular-nums">
                             {isFree
-                              ? "Free forever"
+                              ? "₹0"
                               : annual
-                                ? `Save 20% vs ₹${plan.monthlyPrice}/mo monthly`
-                                : `Or ₹${plan.annualPrice.toLocaleString("en-IN")}/yr (save 20%)`}
-                          </p>
+                                ? `₹${plan.annualPrice.toLocaleString("en-IN")}/yr`
+                                : `₹${plan.monthlyPrice}/mo`}
+                          </span>
                         </div>
 
-                        {/* Features List */}
-                        <div className="py-6">
-                          <ul className="space-y-3 text-xs leading-relaxed text-ink">
-                            {plan.features.map((feature) => (
-                              <li key={feature} className="flex items-start gap-2.5">
-                                <Check className="h-4 w-4 flex-none text-success mt-0.5 stroke-[2.5]" />
-                                <span className="font-medium text-foreground">{feature}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
+                        <p className="mt-1 text-xs text-muted-foreground font-medium">
+                          {isFree
+                            ? "Free forever"
+                            : annual
+                              ? `Save 20% vs ₹${plan.monthlyPrice}/mo monthly`
+                              : `Or ₹${plan.annualPrice.toLocaleString("en-IN")}/yr (save 20%)`}
+                        </p>
                       </div>
 
-                      {/* CTA Button */}
-                      <div className="pt-4 border-t border-border mt-auto">
-                        {isFree ? (
-                          <Button
-                            asChild
-                            variant="outline"
-                            className="w-full rounded-xl py-6 font-bold border-border text-violet-ink hover:bg-pale transition-all"
-                          >
-                            <Link to="/sign-up">Start Free</Link>
-                          </Button>
-                        ) : (
-                          <Button
-                            type="button"
-                            className={`w-full rounded-xl py-6 font-bold text-white shadow-xs transition-all active:scale-[0.99] ${
-                              isPro
-                                ? "bg-primary hover:bg-primary-deep"
-                                : "bg-violet-ink hover:bg-violet-ink/90"
-                            }`}
-                            onClick={() => {
-                              setSelectedPlan(plan.id as "pro" | "business");
-                              setCheckoutOpen(true);
-                            }}
-                          >
-                            {isPro ? "Choose Pro" : "Choose Business"}
-                          </Button>
-                        )}
+                      {/* Features List */}
+                      <div className="py-6">
+                        <ul className="space-y-3.5 text-sm leading-relaxed text-[#17142B]">
+                          {plan.features.map((feature) => (
+                            <li key={feature} className="flex items-start gap-2.5">
+                              <Check
+                                className="mt-0.5 h-4 w-4 flex-none text-[#4328D9] stroke-[2.5]"
+                                aria-hidden="true"
+                              />
+                              <span className="font-medium text-foreground">{feature}</span>
+                            </li>
+                          ))}
+                        </ul>
                       </div>
                     </div>
-                  );
-                })}
-              </div>
+
+                    {/* CTA Button */}
+                    <div className="pt-4 border-t border-border mt-auto">
+                      {isFree ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="h-12 w-full rounded-lg text-base font-bold border border-[#E4DEFF] text-[#17142B] hover:bg-[#EEEAFE]"
+                          onClick={() => openAuthModal("sign-up")}
+                        >
+                          Start Free
+                        </Button>
+                      ) : (
+                        <Button
+                          type="button"
+                          className={`h-12 w-full rounded-lg text-base font-bold text-white ${
+                            isPro
+                              ? "bg-[#5738F5] hover:bg-[#4328D9]"
+                              : "bg-[#5738F5] hover:bg-[#4328D9]"
+                          }`}
+                          onClick={() => openAuthModal("sign-up")}
+                        >
+                          {isPro ? "Choose Pro" : "Choose Business"}
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </section>
 
         {/* Non-Custodial Direct Payments Guarantee */}
-        <section className="pb-16 -mt-6">
-          <div className="container-app max-w-5xl">
-            <div className="rounded-3xl border border-emerald-500/30 bg-emerald-500/5 p-6 sm:p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 shadow-xs">
-              <div className="flex items-start gap-4">
-                <div className="h-12 w-12 rounded-2xl bg-emerald-500/10 flex items-center justify-center text-emerald-600 flex-none mt-0.5">
-                  <ShieldCheck className="h-6 w-6" />
+        <section className="bg-white section-y">
+          <div className="container-app">
+            <div className="grid gap-6 md:grid-cols-3">
+              {[
+                {
+                  title: "Tips never sit with QRslice",
+                  desc: "UPI tips go straight to your UPI ID. There is no wallet and no payout step.",
+                },
+                {
+                  title: "Cancel from your dashboard",
+                  desc: "Paid plans can be cancelled anytime from Dashboard Settings. See the Refund Policy for eligibility.",
+                },
+                {
+                  title: "Your data stays exportable",
+                  desc: "Export email leads and analytics to CSV anytime, on the plans that collect them.",
+                },
+              ].map((item) => (
+                <div
+                  key={item.title}
+                  className="rounded-xl border border-[#E4DEFF] bg-white p-6 shadow-card"
+                >
+                  <h3 className="text-lg font-bold tracking-tight text-[#17142B]">{item.title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-[#4B4763]">{item.desc}</p>
                 </div>
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-lg font-extrabold text-foreground">
-                      QRslice Never Holds or Stores Your Money
-                    </h3>
-                    <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-emerald-500/15 border border-emerald-500/25 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
-                      Direct-to-Bank
-                    </span>
-                  </div>
-                  <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed max-w-2xl">
-                    We operate a 100% non-custodial architecture. All tips, digital downloads, and
-                    client payments transfer{" "}
-                    <strong>
-                      directly and instantly into your own personal or business bank account
-                    </strong>
-                    . No platform wallets, no intermediary escrow, and zero payout delays.
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center gap-2 self-stretch md:self-auto flex-none">
-                <span className="w-full text-center text-xs font-bold text-emerald-700 bg-emerald-500/15 border border-emerald-500/20 px-4 py-2 rounded-xl whitespace-nowrap">
-                  ✓ 100% Direct to Your Account
-                </span>
-              </div>
+              ))}
             </div>
           </div>
         </section>
 
-        {/* Feature Comparison Matrix */}
-        <section className="border-t border-border bg-pale/30 py-20 md:py-28">
+        {/* Hosted page and standee examples */}
+        <section className="bg-[#F4F1FF] section-y">
           <div className="container-app">
-            <div className="text-center max-w-2xl mx-auto mb-14">
-              <span className="text-xs font-bold uppercase tracking-wider text-primary">
-                Feature Matrix
-              </span>
-              <h2 className="mt-3 text-3xl font-extrabold text-violet-ink sm:text-4xl">
-                Compare all plans &amp; capabilities
-              </h2>
-              <p className="mt-3 text-sm text-muted-foreground">
-                Detailed breakdown of features included across Free, Pro, and Business tiers.
-              </p>
+            <HostedArtShowcase
+              title="What your plan puts on the counter"
+              description="Every plan includes hosted pages such as menu, pay, and Wi-Fi. Pro and Business remove QRslice branding, unlock high-resolution exports, and make printed standees and table tents cleaner to produce."
+            />
+          </div>
+        </section>
+
+        {/* Feature Comparison Matrix */}
+        <section className="bg-white section-y">
+          <div className="container-app">
+            <div className="mb-12 max-w-2xl">
+              <h2 className="qs-h2">Compare plans</h2>
             </div>
 
-            <div className="overflow-x-auto rounded-3xl border border-border bg-card shadow-sm">
-              <table className="w-full min-w-[700px] text-left text-sm">
-                <thead className="bg-pale border-b border-border">
+            <p className="mb-3 text-xs font-bold text-[#4B4763] sm:hidden">
+              Swipe sideways to compare all three plans
+            </p>
+            <div className="overflow-x-auto rounded-xl border border-[#E4DEFF] bg-white shadow-card">
+              <table className="w-full min-w-[640px] text-left text-sm">
+                <caption className="sr-only">
+                  Feature comparison across Free, Pro, and Business plans
+                </caption>
+                <thead className="bg-[#5738F5] text-white">
                   <tr>
-                    <th className="p-5 font-bold text-foreground">Feature</th>
-                    <th className="p-5 font-bold text-center text-foreground">Free (₹0)</th>
-                    <th className="p-5 font-bold text-center text-primary">Pro (₹149/mo)</th>
-                    <th className="p-5 font-bold text-center text-[#17142B]">Business (₹299/mo)</th>
+                    <th scope="col" className="p-5 font-bold text-white">
+                      Feature
+                    </th>
+                    <th scope="col" className="p-5 font-bold text-center text-white">
+                      Free (₹0)
+                    </th>
+                    <th scope="col" className="p-5 font-bold text-center text-[#DDD3FF]">
+                      Pro (₹149/mo)
+                    </th>
+                    <th scope="col" className="p-5 font-bold text-center text-white">
+                      Business (₹299/mo)
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {COMPARISON_ROWS.map((category) => (
                     <Fragment key={category.category}>
-                      <tr className="bg-pale/60 font-bold text-xs uppercase tracking-wider text-muted-foreground">
+                      <tr className="bg-[#F4F1FF] font-bold text-xs uppercase tracking-widest text-[#4328D9]">
                         <td colSpan={4} className="p-3.5 pl-5">
                           {category.category}
                         </td>
                       </tr>
                       {category.features.map((row) => (
-                        <tr key={row.name} className="hover:bg-pale/30 transition-colors">
+                        <tr key={row.name} className="hover:bg-[#F7F5FF] transition-colors">
                           <td className="p-4 pl-5 font-medium text-foreground">{row.name}</td>
                           <td className="p-4 text-center">
                             {row.free ? (
-                              <Check className="h-4 w-4 text-emerald-600 mx-auto" />
+                              <>
+                                <Check
+                                  className="h-4 w-4 text-primary mx-auto"
+                                  aria-hidden="true"
+                                />
+                                <span className="sr-only">Included</span>
+                              </>
                             ) : (
-                              <XIcon className="h-4 w-4 text-muted-foreground/40 mx-auto" />
+                              <>
+                                <XIcon
+                                  className="h-4 w-4 text-[#4B4763]/60 mx-auto"
+                                  aria-hidden="true"
+                                />
+                                <span className="sr-only">Not included</span>
+                              </>
                             )}
                           </td>
                           <td className="p-4 text-center">
                             {row.pro ? (
-                              <Check className="h-4 w-4 text-emerald-600 mx-auto" />
+                              <>
+                                <Check
+                                  className="h-4 w-4 text-primary mx-auto"
+                                  aria-hidden="true"
+                                />
+                                <span className="sr-only">Included</span>
+                              </>
                             ) : (
-                              <XIcon className="h-4 w-4 text-muted-foreground/40 mx-auto" />
+                              <>
+                                <XIcon
+                                  className="h-4 w-4 text-[#4B4763]/60 mx-auto"
+                                  aria-hidden="true"
+                                />
+                                <span className="sr-only">Not included</span>
+                              </>
                             )}
                           </td>
                           <td className="p-4 text-center">
                             {row.biz ? (
-                              <Check className="h-4 w-4 text-emerald-600 mx-auto" />
+                              <>
+                                <Check
+                                  className="h-4 w-4 text-primary mx-auto"
+                                  aria-hidden="true"
+                                />
+                                <span className="sr-only">Included</span>
+                              </>
                             ) : (
-                              <XIcon className="h-4 w-4 text-muted-foreground/40 mx-auto" />
+                              <>
+                                <XIcon
+                                  className="h-4 w-4 text-[#4B4763]/60 mx-auto"
+                                  aria-hidden="true"
+                                />
+                                <span className="sr-only">Not included</span>
+                              </>
                             )}
                           </td>
                         </tr>
@@ -373,26 +467,94 @@ function PricingPage() {
           </div>
         </section>
 
+        {/* Which plan fits, and the numeric limits in plain words */}
+        <section className="bg-[#F4F1FF] section-y">
+          <div className="container-app">
+            <div className="mb-12 max-w-3xl">
+              <h2 className="qs-h2">Which plan fits you?</h2>
+              <p className="mt-4 text-base leading-relaxed text-[#4B4763]">
+                Start on Free and upgrade for a specific reason, not out of fear of a paywall. The
+                limits below are the actual numbers the product enforces, and the {TOOL_COUNT} free
+                tools stay free on every plan.
+              </p>
+            </div>
+            <div className="grid gap-6 lg:grid-cols-3">
+              {[
+                {
+                  plan: "Free — ₹0",
+                  who: "Getting started, or one shop counter",
+                  desc: `One page with up to 100 links, ${FREE_THEMES.length} themes, UPI and WhatsApp buttons, hosted pages (${FREE_PAGES_PER_TYPE} per type, ${FREE_ITEMS_PER_PAGE} items each), ${scanAllowance("free")} menu-photo scans, and ${dynamicQrLimit("free")} claimed printed QR code. Enough to run a real page and a real counter.`,
+                },
+                {
+                  plan: "Pro — ₹149/mo",
+                  who: "Creators and growing businesses",
+                  desc: `All ${THEME_DEFS.length} themes, full analytics with CSV export, email lead capture, media kit, branding removal, high-res QR and 300 DPI standee exports, unlimited hosted pages and items, ${scanAllowance("pro")} menu scans, and ${dynamicQrLimit("pro")} claimed printed codes.`,
+                },
+                {
+                  plan: "Business — ₹299/mo",
+                  who: "Brands and multi-location shops",
+                  desc: `Everything in Pro, plus your own custom domain with SSL, up to 3 creator pages, dynamic short links and redirect rules, the countdown block, email support, and ${dynamicQrLimit("business")} claimed printed codes for every table and counter.`,
+                },
+              ].map((item) => (
+                <article
+                  key={item.plan}
+                  className="rounded-xl border border-[#E4DEFF] bg-white p-6 shadow-card"
+                >
+                  <p className="text-sm font-bold text-[#4328D9]">{item.plan}</p>
+                  <h3 className="mt-2 text-lg font-bold tracking-tight text-[#17142B]">
+                    {item.who}
+                  </h3>
+                  <p className="mt-2.5 text-sm leading-relaxed text-[#4B4763]">{item.desc}</p>
+                </article>
+              ))}
+            </div>
+            <div className="mt-6 grid gap-6 md:grid-cols-3">
+              {[
+                {
+                  title: "Pay by UPI, in rupees",
+                  desc: "Monthly or annual subscriptions are priced in INR and paid by UPI. Annual billing saves 20% against paying monthly — Pro ₹1,430/yr, Business ₹2,870/yr.",
+                },
+                {
+                  title: "Downgrading does not delete your page",
+                  desc: "Cancel from Dashboard > Settings > Billing and paid features run until the end of the period you paid for. After that the account returns to Free and your page, links, and basic QR keep working.",
+                },
+                {
+                  title: "Tips are never part of the bill",
+                  desc: "0% platform fee on UPI tips on every plan. Tips go straight to your UPI ID, so there is no commission, payout threshold, or wallet balance to chase.",
+                },
+              ].map((item) => (
+                <article
+                  key={item.title}
+                  className="rounded-xl border border-[#E4DEFF] bg-white p-6 shadow-card"
+                >
+                  <h3 className="text-base font-bold tracking-tight text-[#17142B]">
+                    {item.title}
+                  </h3>
+                  <p className="mt-2 text-sm leading-relaxed text-[#4B4763]">{item.desc}</p>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
         {/* FAQ Section */}
-        <section className="py-20">
-          <div className="container-app max-w-3xl">
-            <div className="text-center mb-12">
-              <h2 className="text-2xl font-bold text-violet-ink sm:text-3xl">
-                Frequently Asked Questions
-              </h2>
-              <p className="mt-2 text-sm text-muted-foreground">
-                Everything you need to know about pricing, plans, and features.
+        <section className="bg-white section-y">
+          <div className="container-app grid gap-8 lg:grid-cols-[1fr_2fr] lg:gap-14">
+            <div>
+              <h2 className="qs-h2">Questions</h2>
+              <p className="mt-3 max-w-md text-base leading-relaxed text-[#4B4763]">
+                Plans, UPI payments, refunds, and custom domains — the short answers.
               </p>
             </div>
 
             <Accordion
               type="single"
               collapsible
-              className="rounded-2xl border border-border bg-card px-6"
+              className="rounded-xl border border-[#E4DEFF] bg-white px-6 shadow-card"
             >
               {PRICING_FAQ.map((faq, idx) => (
                 <AccordionItem key={idx} value={`faq-${idx}`}>
-                  <AccordionTrigger className="text-left font-semibold text-foreground py-4">
+                  <AccordionTrigger className="gap-4 py-4 text-left text-base font-semibold text-[#17142B]">
                     {faq.q}
                   </AccordionTrigger>
                   <AccordionContent className="text-muted-foreground pb-4 leading-relaxed text-sm">
@@ -403,36 +565,9 @@ function PricingPage() {
             </Accordion>
           </div>
         </section>
-
-        {/* Bottom Conversion Banner */}
-        <section className="bg-violet-ink py-20 text-primary-foreground">
-          <div className="container-app flex flex-col items-center gap-6 text-center">
-            <h2 className="text-3xl font-extrabold sm:text-4xl text-primary-foreground max-w-2xl">
-              Start with QRslice in 60 seconds
-            </h2>
-            <p className="max-w-xl text-base text-primary-foreground/80">
-              Share, sell, and grow with 0% platform fee and keep 100% of your earnings.
-            </p>
-            <div className="mt-4 flex flex-wrap justify-center gap-4">
-              <Button asChild size="lg" variant="ink" className="rounded-full px-8 font-bold">
-                <Link to="/sign-up">
-                  Get started for free
-                  <ArrowRight className="ml-2 h-4 w-4" />
-                </Link>
-              </Button>
-            </div>
-          </div>
-        </section>
       </main>
 
       <MarketingFooter />
-
-      <CheckoutModal
-        open={checkoutOpen}
-        onOpenChange={setCheckoutOpen}
-        initialPlan={selectedPlan}
-        initialCycle={annual ? "annual" : "monthly"}
-      />
     </div>
   );
 }

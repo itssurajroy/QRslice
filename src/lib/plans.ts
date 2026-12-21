@@ -1,3 +1,5 @@
+import { FREE_THEMES, THEME_DEFS } from "./themes";
+
 export type Plan = "free" | "pro" | "business";
 export type BillingCycle = "monthly" | "annual";
 export type SubscriptionPlan = "pro" | "business";
@@ -28,20 +30,43 @@ export function getPlanPrice(plan: Plan | string, cycle: BillingCycle = "monthly
   throw new Error(`Invalid plan: ${plan}`);
 }
 
-export const THEMES: { id: string; name: string; pro: boolean }[] = [
-  { id: "violet-ink", name: "Violet Ink", pro: false },
-  { id: "violet", name: "Violet", pro: false },
-  { id: "lavender", name: "Lavender", pro: false },
-  { id: "midnight", name: "Midnight", pro: true },
-  { id: "mint", name: "Mint", pro: true },
-  { id: "sunset", name: "Sunset", pro: true },
-  { id: "mono", name: "Mono", pro: true },
-];
+// Derived from the single theme registry in ./themes (18 themes:
+// 12 Free / 6 Pro) so plan gating can never drift from the gallery.
+// themes.ts imports nothing, so this creates no circular dependency.
+export const THEMES: { id: string; name: string; pro: boolean }[] = THEME_DEFS.map(
+  ({ id, name, pro }) => ({ id, name, pro }),
+);
+
+// Single source of truth for plan display names. Plans are only
+// Free / Pro / Business; unknown or legacy ids fall back to Free so a
+// raw database value is never shown to the user.
+export const PLAN_DISPLAY_NAMES: Record<Plan, string> = {
+  free: "Free",
+  pro: "Pro",
+  business: "Business",
+};
+
+export function planDisplayName(plan: string | null | undefined): string {
+  return PLAN_DISPLAY_NAMES[plan as Plan] ?? "Free";
+}
 
 export const isPaid = (p: string | null | undefined) => p === "pro" || p === "business";
+
+/**
+ * Dynamic QR quota per plan (claimed printed codes and /r dynamic
+ * codes share these ceilings): Free 1, Pro 10, Business 50. Unknown
+ * plan values fall back to the Free ceiling, never unlimited.
+ */
+export function dynamicQrLimit(plan: string | null | undefined): number {
+  if (plan === "business") return 50;
+  if (isPaid(plan)) return 10;
+  return 1;
+}
 export const isBusiness = (p: string | null | undefined) => p === "business";
 
-export const PRO_BLOCK_TYPES = ["product", "email", "price_list", "custom_html", "audio"] as const;
+// Store/ecommerce is not part of the launch product (future rebuild);
+// legacy product blocks are hidden, never plan-gated or upsold.
+export const PRO_BLOCK_TYPES = ["email", "price_list", "custom_html", "audio"] as const;
 
 export const BUSINESS_BLOCK_TYPES = ["countdown"] as const;
 
@@ -59,10 +84,10 @@ export function canUseBlockType(plan: string | null | undefined, blockType: stri
   return true;
 }
 
-export const BILLING_SOON = "Upgrade to Pro for digital store, analytics & custom themes";
+export const BILLING_SOON = "Upgrade to Pro for full analytics, media kit & custom themes";
 
 export const CANONICAL_FEE_NOTE =
-  "0% platform fees on every plan. Only your payment gateway's ~2% applies. Monthly billing, pay by UPI, GST invoice included.";
+  "0% platform fee on UPI tips on every plan — tips go straight to your UPI ID. Monthly or annual subscription billing, pay by UPI.";
 
 export const PLANS = [
   {
@@ -77,10 +102,11 @@ export const PLANS = [
     features: [
       "1 public creator page",
       "Up to 100 links",
-      "3 classic themes",
+      `${FREE_THEMES.length} classic themes`,
       "Basic view & click counts",
       "UPI payment block + WhatsApp button",
       "Standard 512px page QR + PNG download",
+      "Hosted menu, services, pay & more pages (1 per type, 30 items)",
     ],
   },
   {
@@ -94,13 +120,13 @@ export const PLANS = [
     annualFormatted: "₹1,430/yr (Save 20%)",
     popular: true,
     features: [
-      "All themes + custom background color",
+      `All ${THEME_DEFS.length} themes + custom background color`,
       "Full analytics with charts & CSV export",
       "Email lead capture block & CSV export",
-      "Creator store with 0% platform fee",
       "Media kit generator & brand rates",
       "Remove QRslice branding",
       "High-res QR export & custom QR colors",
+      "Unlimited hosted pages & items, 300 DPI standee exports",
     ],
   },
   {
@@ -116,8 +142,8 @@ export const PLANS = [
     features: [
       "Custom domain support (yourdomain.com)",
       "Up to 3 creator pages",
-      "Priority VIP support & onboarding",
-      "Advanced scan geolocation telemetry",
+      "Email support",
+      "Countdown timer block",
       "Dynamic short links & redirect rules",
     ],
   },

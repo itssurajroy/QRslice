@@ -15,7 +15,6 @@ import {
   Image as ImageIcon,
   Youtube,
   Share2,
-  ShoppingBag,
   IndianRupee,
   Mail,
   QrCode,
@@ -25,17 +24,12 @@ import {
   Tag,
   LayoutGrid,
   Copy,
-  GripVertical,
   FolderPlus,
   Calendar,
-  Sparkles,
   BarChart2,
   Megaphone,
-  CheckCircle2,
-  AlertTriangle,
   Download,
   ExternalLink,
-  Layers,
   Activity,
   Check,
   ChevronDown,
@@ -45,15 +39,13 @@ import {
   PinOff,
   Search,
   Filter,
-  SlidersHorizontal,
   Folder,
   Eye,
   EyeOff,
-  Keyboard,
   X,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { blocksQuery, productsQuery, useDash, useProfile, SAVE_ERROR } from "@/lib/dashboard";
+import { blocksQuery, useDash, useProfile, SAVE_ERROR } from "@/lib/dashboard";
 import { getCreatorEvents } from "@/lib/public.functions";
 import { Card, ProBadge } from "@/components/dashboard/ProBadge";
 import { Button } from "@/components/ui/button";
@@ -80,6 +72,7 @@ import {
   AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
+  AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
@@ -201,14 +194,6 @@ const TYPES = [
     desc: "Pinned banner across page with optional CTA",
   },
   {
-    type: "product",
-    label: "Digital Product",
-    icon: ShoppingBag,
-    pro: true,
-    category: "monetization",
-    desc: "Sell ebooks, presets, or files with 0% cut",
-  },
-  {
     type: "upi",
     label: "UPI Tip Jar",
     icon: IndianRupee,
@@ -232,7 +217,17 @@ const TYPES = [
   },
 ] as const;
 
-const typeInfo = (t: string) => TYPES.find((x) => x.type === t) ?? TYPES[0];
+// Legacy store product blocks: no longer addable or rendered on the public
+// page, but listed honestly here so creators can delete them.
+const LEGACY_PRODUCT_INFO = {
+  type: "product",
+  label: "Legacy product block",
+  icon: EyeOff,
+  category: "monetization",
+  desc: "Hidden from your page",
+} as const;
+const typeInfo = (t: string) =>
+  t === "product" ? LEGACY_PRODUCT_INFO : (TYPES.find((x) => x.type === t) ?? TYPES[0]);
 
 type Draft = Omit<Partial<Block>, "data"> & { type: string; data: BlockData };
 
@@ -264,7 +259,7 @@ function summary(b: Block) {
     case "announcement":
       return b.title || d.announcement_message || "Announcement bar";
     case "product":
-      return "Product";
+      return b.title ? `${b.title} (legacy, hidden)` : "Legacy product block (hidden)";
     case "upi":
       return "Support me (UPI)";
     case "email":
@@ -280,7 +275,6 @@ function Blocks() {
   const qc = useQueryClient();
   const { flashSaved } = useDash();
   const { data: blocks, isLoading, isError, refetch } = useQuery(blocksQuery(profile.id));
-  const { data: products } = useQuery(productsQuery(profile.id));
 
   // Events query for per-block click counts (F1)
   const eventsQuery = useQuery({
@@ -313,6 +307,7 @@ function Blocks() {
   // Per-link QR Modal state (F3)
   const [qrModalBlock, setQrModalBlock] = useState<Block | null>(null);
   const [perLinkQrData, setPerLinkQrData] = useState<string | null>(null);
+  const [perLinkQrError, setPerLinkQrError] = useState(false);
 
   // Link health check state (F1)
   const [healthStatus, setHealthStatus] = useState<{ checked: boolean; issues: number } | null>(
@@ -350,15 +345,18 @@ function Blocks() {
   useEffect(() => {
     if (!qrModalBlock?.url) {
       setPerLinkQrData(null);
+      setPerLinkQrError(false);
       return;
     }
+    setPerLinkQrData(null);
+    setPerLinkQrError(false);
     QRCode.toDataURL(qrModalBlock.url, {
       width: 512,
       margin: 2,
-      color: { dark: "#2E1065", light: "#FFFFFF" },
+      color: { dark: "#17142B", light: "#FFFFFF" },
     })
       .then((url) => setPerLinkQrData(url))
-      .catch(() => setPerLinkQrData(null));
+      .catch(() => setPerLinkQrError(true));
   }, [qrModalBlock]);
 
   function add(type: string) {
@@ -456,7 +454,7 @@ function Blocks() {
       toast.error(SAVE_ERROR);
       return;
     }
-    toast.success("Block duplicated!");
+    toast.success("Block duplicated.");
     await refresh();
   }
 
@@ -648,7 +646,7 @@ function Blocks() {
         return;
       }
       setUndoStack((prev) => prev.slice(1));
-      toast.success("Block restored!");
+      toast.success("Block restored.");
       await refresh();
     }
   }, [undoStack, refresh]);
@@ -697,8 +695,13 @@ function Blocks() {
         .update({ data: { ...d, collection: collection.trim() || null } as any })
         .eq("id", b.id);
     });
-    await Promise.all(updates);
+    const results = await Promise.all(updates);
     setSavingInline(false);
+    if (results.some((r) => r.error)) {
+      toast.error(SAVE_ERROR);
+      await refresh();
+      return;
+    }
     setBulkMoveModalOpen(false);
     setTargetCollectionName("");
     toast.success(`Moved ${selectedIds.length} blocks to "${collection || "Uncategorized"}".`);
@@ -828,14 +831,20 @@ function Blocks() {
     });
     setHealthStatus({ checked: true, issues: broken });
     if (broken === 0) {
-      toast.success("Link Health Check: All links are valid and active!");
+      toast.success(
+        "Link check: all link URLs are present and well-formed. (Destinations are not fetched.)",
+      );
     } else {
       toast.warning(`Link Health Check: Found ${broken} link(s) with invalid or missing URLs.`);
     }
   };
 
   const addBlockButton = (
-    <Button size="sm" onClick={() => setAddModalOpen(true)} className="gap-1.5 font-bold shadow-sm">
+    <Button
+      size="sm"
+      onClick={() => setAddModalOpen(true)}
+      className="gap-1.5 rounded-full px-5 font-bold text-white bg-[#5738F5] hover:bg-[#4328D9] shadow-sm"
+    >
       <Plus className="h-4 w-4" />
       <span>Add block</span>
       <kbd className="hidden sm:inline-block ml-1 px-1.5 py-0.2 text-[10px] font-mono bg-primary-foreground/20 text-primary-foreground rounded">
@@ -848,11 +857,14 @@ function Blocks() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-black text-foreground">Blocks</h1>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Changes go live as soon as you make them. Drag, search, pin, or collapse cards for fast
-            editing.
-          </p>
+          <span className="text-xs font-semibold text-[#4328D9]">
+            {blocks ? `${blocks.length} ${blocks.length === 1 ? "block" : "blocks"} · ` : ""}
+            {blocks ? `${blocks.filter((b) => b.active).length} live` : "Your page"}
+          </span>
+          <h1 className="mt-3 text-2xl font-bold tracking-tight text-[#17142B] sm:text-3xl">
+            Blocks
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">Changes are published immediately.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {savingInline && (
@@ -865,7 +877,7 @@ function Blocks() {
               variant="outline"
               size="sm"
               onClick={allCollapsed ? expandAll : collapseAll}
-              className="text-xs font-semibold gap-1.5 h-9"
+              className="h-9 gap-1.5 rounded-full px-4 text-xs font-bold"
               title={allCollapsed ? "Expand all blocks" : "Collapse all blocks into compact list"}
             >
               <ChevronsUpDown className="h-3.5 w-3.5 text-muted-foreground" />
@@ -876,7 +888,7 @@ function Blocks() {
             variant="outline"
             size="sm"
             onClick={runHealthCheck}
-            className="text-xs font-semibold gap-1.5 h-9"
+            className="h-9 gap-1.5 rounded-full px-4 text-xs font-bold"
           >
             <Activity className="h-3.5 w-3.5 text-primary" />
             <span>Link Health</span>
@@ -899,7 +911,7 @@ function Blocks() {
                   placeholder="Search blocks by title, url, collection, or type... (/)"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-9 pr-8 text-xs h-9 bg-pale/40"
+                  className="h-11 rounded-full border-primary/15 bg-white pl-10 pr-9 text-xs font-semibold focus-visible:ring-primary/20"
                 />
                 {searchQuery && (
                   <button
@@ -929,11 +941,12 @@ function Blocks() {
                     key={f.id}
                     type="button"
                     onClick={() => setFilterType(f.id)}
-                    className={`rounded-lg px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition-colors ${
+                    aria-pressed={filterType === f.id}
+                    className={`min-h-10 whitespace-nowrap rounded-full px-4 py-2 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#5738F5]/30 ${
                       filterType === f.id
-                        ? "bg-primary text-primary-foreground shadow-xs"
-                        : "bg-pale text-muted-foreground hover:bg-muted hover:text-foreground"
-                    }`}
+                        ? "bg-[#5738F5] text-white shadow-sm"
+                        : "bg-lavender/70 text-muted-foreground hover:bg-lavender hover:text-[#4328D9]"
+                    }}`}
                   >
                     {f.label}
                   </button>
@@ -981,27 +994,27 @@ function Blocks() {
                     variant="outline"
                     size="sm"
                     onClick={() => executeBulkToggle(true)}
-                    className="text-xs h-7 gap-1 font-semibold"
+                    className="min-h-11 gap-1 rounded-full px-3.5 text-xs font-bold"
                     title="Activate selected blocks"
                   >
-                    <Eye className="h-3 w-3 text-emerald-600" />
+                    <Eye className="h-3 w-3 text-primary" />
                     <span>Activate</span>
                   </Button>
                   <Button
                     variant="outline"
                     size="sm"
                     onClick={() => executeBulkToggle(false)}
-                    className="text-xs h-7 gap-1 font-semibold"
+                    className="min-h-11 gap-1 rounded-full px-3.5 text-xs font-bold"
                     title="Deactivate selected blocks"
                   >
-                    <EyeOff className="h-3 w-3 text-amber-600" />
+                    <EyeOff className="h-3 w-3 text-muted-foreground" />
                     <span>Deactivate</span>
                   </Button>
                   <Button
                     variant="outline"
                     size="sm"
                     onClick={() => setBulkMoveModalOpen(true)}
-                    className="text-xs h-7 gap-1 font-semibold"
+                    className="min-h-11 gap-1 rounded-full px-3.5 text-xs font-bold"
                     title="Assign selected blocks to collection"
                   >
                     <Folder className="h-3 w-3 text-primary" />
@@ -1011,7 +1024,7 @@ function Blocks() {
                     variant="destructive"
                     size="sm"
                     onClick={() => setBulkDeleting(true)}
-                    className="text-xs h-7 gap-1 font-bold"
+                    className="min-h-11 gap-1 rounded-full px-3.5 text-xs font-bold"
                   >
                     <Trash2 className="h-3 w-3" />
                     <span>Delete ({selectedIds.length})</span>
@@ -1037,12 +1050,12 @@ function Blocks() {
             <Skeleton className="h-14" />
           </div>
         ) : !blocks?.length ? (
-          <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border py-12 text-center">
+          <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-primary/25 bg-lavender/40 px-4 py-12 text-center">
             <p className="text-muted-foreground">Add your first block to build your page.</p>
             {addBlockButton}
           </div>
         ) : displayedBlocks.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border py-10 text-center text-xs text-muted-foreground">
+          <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-primary/25 bg-lavender/40 px-4 py-10 text-center text-xs text-muted-foreground">
             <Search className="h-6 w-6 text-muted-foreground/40 mb-1" />
             <p className="font-semibold text-foreground">No blocks match your search or filter</p>
             <p>Try clearing your search term or selecting the "All" category filter.</p>
@@ -1071,14 +1084,14 @@ function Blocks() {
               return (
                 <li
                   key={b.id}
-                  className={`flex flex-col rounded-xl border border-border bg-card transition-all hover:border-primary/40 ${
-                    b.active ? "" : "bg-pale opacity-70"
-                  } ${isSelected ? "ring-2 ring-primary/40 bg-primary/5" : ""} ${
-                    isPinned ? "border-amber-500/40 bg-amber-500/5 shadow-xs" : ""
+                  className={`flex flex-col rounded-2xl border bg-white shadow-sm transition hover:border-primary/40 ${
+                    b.active ? "border-primary/10" : "border-primary/10 bg-lavender/30 opacity-70"
+                  } ${isSelected ? "bg-lavender/50 ring-4 ring-primary/20" : ""} ${
+                    isPinned ? "border-primary/40 bg-lavender/40" : ""
                   }`}
                 >
                   {/* Card Header Row */}
-                  <div className="flex items-center gap-2 p-3 sm:gap-3">
+                  <div className="flex flex-wrap items-center gap-2 p-3 sm:gap-3">
                     {/* Bulk Select Checkbox */}
                     <input
                       type="checkbox"
@@ -1099,7 +1112,7 @@ function Blocks() {
                         aria-label="Move up"
                         disabled={i === 0}
                         onClick={() => move(i, -1)}
-                        className="text-muted-foreground disabled:opacity-30 p-0.5 hover:text-primary transition"
+                        className="qs-stack-btn flex items-center justify-center text-muted-foreground disabled:opacity-30 hover:text-primary transition"
                       >
                         <ArrowUp className="h-3.5 w-3.5" />
                       </button>
@@ -1108,29 +1121,35 @@ function Blocks() {
                         aria-label="Move down"
                         disabled={i === displayedBlocks.length - 1}
                         onClick={() => move(i, 1)}
-                        className="text-muted-foreground disabled:opacity-30 p-0.5 hover:text-primary transition"
+                        className="qs-stack-btn flex items-center justify-center text-muted-foreground disabled:opacity-30 hover:text-primary transition"
                       >
                         <ArrowDown className="h-3.5 w-3.5" />
                       </button>
                     </div>
 
                     {/* Icon */}
-                    <span className="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-lavender relative">
-                      <info.icon className="h-4 w-4 text-primary" />
+                    <span
+                      className={`relative flex h-10 w-10 flex-none items-center justify-center rounded-2xl ${isPinned ? "bg-[#5738F5] text-white" : "bg-lavender"}`}
+                    >
+                      <info.icon
+                        className={`h-4 w-4 ${isPinned ? "text-white" : "text-[#4328D9]"}`}
+                      />
                       {isPinned && (
-                        <Pin className="h-2.5 w-2.5 absolute -top-1 -right-1 text-amber-600 fill-amber-600" />
+                        <Pin className="absolute -right-1 -top-1 h-3 w-3 fill-[#5738F5] text-[#5738F5]" />
                       )}
                     </span>
 
                     {/* Block Content Info */}
                     <div
-                      className="min-w-0 flex-1 cursor-pointer select-none"
+                      className="min-w-[150px] flex-1 cursor-pointer select-none"
                       onClick={() => toggleCollapse(b.id)}
                     >
                       <div className="flex items-center gap-2">
-                        <p className="truncate text-sm font-semibold">{summary(b)}</p>
+                        <p className="truncate text-sm font-semibold" title={summary(b)}>
+                          {summary(b)}
+                        </p>
                         {isPinned && (
-                          <span className="rounded-full bg-amber-500/15 border border-amber-500/30 px-2 py-0.2 text-[9px] font-bold text-amber-700 flex-none">
+                          <span className="flex-none rounded-full border border-primary/25 bg-lavender px-2 py-0.5 text-[10px] font-bold text-[#4328D9]">
                             PINNED TO TOP
                           </span>
                         )}
@@ -1146,16 +1165,16 @@ function Blocks() {
                         <span className="font-medium">{info.label}</span>
                         {d.collection && (
                           <span className="rounded bg-lavender/60 px-1.5 py-0.2 text-[10px] font-semibold text-primary">
-                            📁 {d.collection}
+                            {d.collection}
                           </span>
                         )}
                         {(d.scheduled_start || (d as any).scheduled_at) && (
-                          <span className="rounded bg-amber-500/10 px-1.5 py-0.2 text-[10px] font-semibold text-amber-700">
-                            ⏱ Scheduled
+                          <span className="rounded-full bg-lavender px-2 py-0.5 text-[10px] font-bold text-[#4328D9]">
+                            Scheduled
                           </span>
                         )}
                         {isBiz && d.tab && d.tab !== "all" && (
-                          <span className="rounded bg-muted px-1.5 py-0.5 text-[9px] font-semibold text-foreground uppercase">
+                          <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-foreground uppercase">
                             {d.tab}
                           </span>
                         )}
@@ -1169,7 +1188,7 @@ function Blocks() {
                       aria-label={isPinned ? "Unpin block" : "Pin block to top of page"}
                       title={isPinned ? "Unpin block" : "Pin block to top of page"}
                       onClick={() => togglePin(b)}
-                      className={`h-8 w-8 ${isPinned ? "text-amber-600 hover:text-amber-700" : "text-muted-foreground hover:text-foreground"}`}
+                      className={`h-8 w-8 rounded-full ${isPinned ? "text-primary hover:text-[#4328D9]" : "text-muted-foreground hover:text-foreground"}`}
                     >
                       {isPinned ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />}
                     </Button>
@@ -1253,7 +1272,7 @@ function Blocks() {
                       variant="ghost"
                       aria-label="Delete"
                       onClick={() => setDeleting(b)}
-                      className="h-8 w-8 text-rose-500 hover:text-rose-600 hover:bg-rose-50"
+                      className="h-8 w-8 rounded-full text-destructive hover:bg-destructive/10 hover:text-destructive"
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>
@@ -1261,9 +1280,11 @@ function Blocks() {
 
                   {/* Collapsed Inline Details Drawer (Only shown if NOT collapsed) */}
                   {!isCollapsed && b.url && (
-                    <div className="px-3 pb-3 pt-1 border-t border-border/40 text-xs flex flex-wrap items-center justify-between gap-2 bg-pale/20 rounded-b-xl">
-                      <div className="flex items-center gap-2 truncate max-w-md">
-                        <span className="text-muted-foreground font-mono truncate">{b.url}</span>
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-b-3xl border-t border-primary/10 bg-lavender/30 px-4 pb-3 pt-2 text-xs">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className="text-muted-foreground font-mono truncate" title={b.url}>
+                          {b.url}
+                        </span>
                         <a
                           href={b.url}
                           target="_blank"
@@ -1302,7 +1323,6 @@ function Blocks() {
           draft={editing}
           profile={profile}
           existingBlocks={blocks ?? []}
-          products={products ?? []}
           onClose={() => setEditing(null)}
           onSave={save}
           onUpgradePrompt={(plan) => {
@@ -1317,6 +1337,9 @@ function Blocks() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this block?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This removes the block from your live page. This cannot be undone.
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
@@ -1335,6 +1358,9 @@ function Blocks() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete {selectedIds.length} selected blocks?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This removes every selected block from your live page. This cannot be undone.
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
@@ -1350,7 +1376,7 @@ function Blocks() {
 
       {/* Bulk Move to Collection Modal */}
       <Dialog open={bulkMoveModalOpen} onOpenChange={setBulkMoveModalOpen}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-md rounded-2xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <FolderPlus className="h-5 w-5 text-primary" />
@@ -1389,7 +1415,7 @@ function Blocks() {
 
       {/* Categorized Add Block Picker Modal */}
       <Dialog open={addModalOpen} onOpenChange={setAddModalOpen}>
-        <DialogContent className="max-w-2xl max-h-[85vh] flex flex-col p-6">
+        <DialogContent className="flex max-w-2xl flex-col rounded-2xl">
           <DialogHeader className="pb-2">
             <div className="flex items-center justify-between">
               <DialogTitle className="text-lg font-bold flex items-center gap-2">
@@ -1409,10 +1435,10 @@ function Blocks() {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 aria-label="Search block types"
-                placeholder="Search 16+ block types (e.g. link, poll, music, product)..."
+                placeholder="Search block types (e.g. link, poll, music, UPI)..."
                 value={pickerSearch}
                 onChange={(e) => setPickerSearch(e.target.value)}
-                className="pl-9 text-xs h-10"
+                className="h-11 rounded-full border-primary/15 pl-10 text-xs font-semibold"
                 autoFocus
               />
               {pickerSearch && (
@@ -1442,11 +1468,11 @@ function Blocks() {
                   key={cat.id}
                   type="button"
                   onClick={() => setPickerCategory(cat.id)}
-                  className={`rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
+                  className={`whitespace-nowrap rounded-full px-4 py-2 text-xs font-bold transition ${
                     pickerCategory === cat.id
-                      ? "bg-primary text-primary-foreground shadow-xs"
-                      : "bg-pale text-muted-foreground hover:bg-muted hover:text-foreground"
-                  }`}
+                      ? "bg-[#5738F5] text-white shadow-sm"
+                      : "bg-lavender/70 text-muted-foreground hover:bg-lavender hover:text-[#4328D9]"
+                  }}`}
                 >
                   {cat.label}
                 </button>
@@ -1480,9 +1506,9 @@ function Blocks() {
                       setPickerSearch("");
                       add(t.type);
                     }}
-                    className="flex items-start gap-3 p-3 text-left rounded-xl border border-border bg-card hover:border-primary hover:bg-primary/5 transition-all group"
+                    className="group flex items-start gap-3 rounded-2xl border border-primary/10 bg-white p-3.5 text-left transition hover:border-primary/40 hover:shadow-sm"
                   >
-                    <div className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-lavender text-primary group-hover:scale-105 transition-transform">
+                    <div className="flex h-11 w-11 flex-none items-center justify-center rounded-2xl bg-[#5738F5] text-white transition-transform">
                       <t.icon className="h-5 w-5" />
                     </div>
                     <div className="min-w-0 flex-1">
@@ -1491,7 +1517,7 @@ function Blocks() {
                           {t.label}
                         </span>
                         {isLockedBiz ? (
-                          <span className="rounded bg-page-btn/15 px-1.5 py-0.5 text-[9px] font-bold text-page-btn flex-none">
+                          <span className="flex-none rounded-full bg-lavender px-2 py-0.5 text-[10px] font-bold text-[#4328D9]">
                             Business
                           </span>
                         ) : isLockedPro ? (
@@ -1515,7 +1541,7 @@ function Blocks() {
       {/* Per-Link QR Code Modal (F3) */}
       {qrModalBlock && (
         <Dialog open onOpenChange={(o) => !o && setQrModalBlock(null)}>
-          <DialogContent className="rounded-2xl max-w-sm text-center">
+          <DialogContent className="max-w-sm rounded-2xl text-center">
             <DialogHeader>
               <DialogTitle className="text-center font-bold">Link QR Code</DialogTitle>
             </DialogHeader>
@@ -1524,21 +1550,27 @@ function Blocks() {
                 {qrModalBlock.title || qrModalBlock.url}
               </p>
               {perLinkQrData ? (
-                <div className="flex justify-center p-3 rounded-2xl bg-white border border-border inline-block mx-auto">
+                <div className="mx-auto inline-block rounded-2xl border border-primary/10 bg-white p-3">
                   <img
                     src={perLinkQrData}
                     alt="Link QR Code"
                     className="h-52 w-52 rounded-xl object-contain"
                   />
                 </div>
+              ) : perLinkQrError ? (
+                <div className="mx-auto flex h-52 w-52 items-center justify-center rounded-2xl bg-lavender/60 p-4 text-center text-xs font-semibold text-[#4328D9]">
+                  Couldn&apos;t generate this QR code. Close and try again.
+                </div>
               ) : (
-                <div className="h-52 w-52 mx-auto flex items-center justify-center rounded-xl bg-muted">
-                  <Skeleton className="h-44 w-44 rounded-xl" />
+                <div className="mx-auto flex h-52 w-52 items-center justify-center rounded-2xl bg-lavender/60">
+                  <Skeleton className="h-44 w-44 rounded-2xl" />
                 </div>
               )}
-              <div className="text-left text-xs text-muted-foreground bg-pale/60 p-3 rounded-xl border border-border">
+              <div className="rounded-2xl border border-primary/10 bg-lavender/40 p-3.5 text-left text-xs text-muted-foreground">
                 <span className="font-semibold text-foreground">Target URL:</span>
-                <p className="truncate font-mono mt-0.5">{qrModalBlock.url}</p>
+                <p className="truncate font-mono mt-0.5" title={qrModalBlock.url ?? undefined}>
+                  {qrModalBlock.url}
+                </p>
               </div>
             </div>
             <DialogFooter className="gap-2 sm:justify-center">
@@ -1580,7 +1612,6 @@ function BlockEditor({
   draft,
   profile,
   existingBlocks,
-  products,
   onClose,
   onSave,
   onUpgradePrompt,
@@ -1588,7 +1619,6 @@ function BlockEditor({
   draft: Draft;
   profile: Profile;
   existingBlocks: Block[];
-  products: { id: string; title: string; price_inr: number }[];
   onClose: () => void;
   onSave: (d: Draft) => Promise<boolean>;
   onUpgradePrompt: (plan: "pro" | "business") => void;
@@ -1708,7 +1738,6 @@ function BlockEditor({
         if (invalid) e.grid_items = "Please enter valid https:// links for each filled channel.";
       }
     }
-    if (d.type === "product" && !d.product_id) e.product = "Pick a product.";
     if (d.type === "email") {
       if (!d.title?.trim()) e.title = "Add a heading.";
       else if (d.title.length > 60) e.title = "Max 60 characters.";
@@ -1731,7 +1760,7 @@ function BlockEditor({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto rounded-2xl max-w-lg">
+      <DialogContent className="max-w-lg rounded-2xl">
         <DialogHeader>
           <DialogTitle>
             {d.id ? "Edit" : "Add"} {typeInfo(d.type).label.toLowerCase()}
@@ -1746,14 +1775,16 @@ function BlockEditor({
               htmlFor="block-tab-select"
               help="Choose which sub-page or tab this block appears on."
             >
-              <Select value={d.data.tab ?? "all"} onValueChange={(val) => setData({ tab: val })}>
+              <Select
+                value={d.data.tab === "shop" ? "links" : (d.data.tab ?? "all")}
+                onValueChange={(val) => setData({ tab: val })}
+              >
                 <SelectTrigger id="block-tab-select" className="h-11 rounded-xl">
                   <SelectValue placeholder="All Pages" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Pages / General</SelectItem>
                   <SelectItem value="links">Links Tab</SelectItem>
-                  <SelectItem value="shop">Shop Tab</SelectItem>
                   <SelectItem value="about">About Tab</SelectItem>
                   <SelectItem value="contact">Contact Tab</SelectItem>
                 </SelectContent>
@@ -1928,7 +1959,7 @@ function BlockEditor({
                       onClick={() => onUpgradePrompt("pro")}
                       className="text-xs h-7 font-bold shrink-0"
                     >
-                      Unlock with Pro
+                      Available with Pro
                     </Button>
                   </div>
                 ) : (
@@ -2734,32 +2765,13 @@ function BlockEditor({
             </div>
           )}
 
-          {/* Product Block */}
-          {d.type === "product" &&
-            (products.length ? (
-              <Field label="Product" htmlFor="block-product-select" error={err.product}>
-                <Select value={d.product_id ?? ""} onValueChange={(v) => set({ product_id: v })}>
-                  <SelectTrigger id="block-product-select" className="h-11 rounded-xl">
-                    <SelectValue placeholder="Choose a product" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {products.map((p) => (
-                      <SelectItem key={p.id} value={p.id}>
-                        {p.title} — Rs.{p.price_inr}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                No products yet — create one in{" "}
-                <Link to="/dashboard/store" className="font-semibold text-primary">
-                  Store
-                </Link>
-                .
-              </p>
-            ))}
+          {/* Legacy product block: hidden, delete-only */}
+          {d.type === "product" && (
+            <p className="rounded-2xl border border-border bg-pale/40 p-4 text-sm leading-relaxed text-muted-foreground">
+              This is a legacy product block. It is hidden from your public page and cannot be
+              edited. You can delete it from the blocks list; your other blocks are unaffected.
+            </p>
+          )}
 
           {/* Email Capture Block */}
           {d.type === "email" && (
@@ -2823,12 +2835,12 @@ function BlockEditor({
           )}
         </div>
 
-        <DialogFooter className="gap-2">
+        <DialogFooter className="sticky -bottom-5 -mx-5 -mb-5 gap-2 border-t border-border bg-background/95 px-5 py-3 backdrop-blur sm:-bottom-6 sm:-mx-6 sm:-mb-6 sm:px-6">
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
           <Button
-            disabled={busy || (d.type === "product" && !products.length)}
+            disabled={busy || d.type === "product"}
             onClick={async () => {
               if (!validate()) return;
               setBusy(true);
@@ -2843,5 +2855,3 @@ function BlockEditor({
     </Dialog>
   );
 }
-
-export default Blocks;

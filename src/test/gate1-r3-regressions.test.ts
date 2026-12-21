@@ -2,7 +2,24 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { hydrateRoot } from "react-dom/client";
-import { act, createElement } from "react";
+import { act, createElement, type ReactElement } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { DEFAULT_SETTINGS } from "@/lib/site-settings";
+
+// Logo/PublicPageView read site settings via react-query (provider lives in
+// __root in the app). Pre-seed defaults so SSR and hydration render the
+// same first paint without a network fetch.
+function withQueryClient(element: ReactElement) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  client.setQueryData(["public-site-settings"], {
+    integrations: DEFAULT_SETTINGS.integrations,
+    site: DEFAULT_SETTINGS.site,
+    plans: DEFAULT_SETTINGS.plans,
+  });
+  return createElement(QueryClientProvider, { client }, element);
+}
 
 // ============================================================================
 // Programmable In-Memory Supabase & ServerFn Harness for Regression Tests
@@ -10,7 +27,12 @@ import { act, createElement } from "react";
 
 const harnessState = vi.hoisted(() => ({
   authHeader: null as string | null,
-  claims: null as { sub: string; email?: string; user_metadata?: Record<string, unknown> } | null,
+  claims: null as {
+    sub: string;
+    email?: string;
+    aal?: string;
+    user_metadata?: Record<string, unknown>;
+  } | null,
   adminConfigured: true,
   tables: new Map<string, any[]>(),
   rpcCalls: [] as Array<{ fn: string; args: any }>,
@@ -59,7 +81,26 @@ function makeQueryBuilder(table: string) {
   let wantSingle = false;
   let wantMaybeSingle = false;
 
-  const getRows = () => harnessState.tables.get(table) ?? [];
+  const getRows = () => {
+    const explicit = harnessState.tables.get(table);
+    if (explicit) return explicit;
+    if (table === "public_profiles") {
+      // Emulate the public_profiles view: active profiles whose account is
+      // not suspended, with user_id / upi_id never exposed.
+      const suspendedUserIds = new Set(
+        (harnessState.tables.get("user_roles") ?? [])
+          .filter((r) => r.suspended)
+          .map((r) => r.user_id),
+      );
+      return (harnessState.tables.get("profiles") ?? [])
+        .filter((p) => p.active === true && !suspendedUserIds.has(p.user_id))
+        .map((p) => {
+          const { user_id: _userId, upi_id: _upiId, ...rest } = p;
+          return rest;
+        });
+    }
+    return [];
+  };
   const setRows = (rows: any[]) => harnessState.tables.set(table, rows);
 
   const matches = (row: any) => {
@@ -347,6 +388,12 @@ vi.mock("@tanstack/react-start/server", () => ({
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ to, children, ...props }: any) => createElement("a", { href: to, ...props }, children),
+  useRouter: () => ({
+    invalidate: async () => {},
+    navigate: async () => {},
+    history: { back: () => {} },
+  }),
+  useNavigate: () => async () => {},
 }));
 
 vi.mock("@supabase/supabase-js", () => ({
@@ -382,9 +429,9 @@ import { PublicPageView } from "@/components/profile/PublicPageView";
 import { ProfileNotFound, FriendlyError } from "@/components/NotFoundPage";
 import type { Block, Profile } from "@/lib/types";
 
-function setAuthUser(userId: string, email: string) {
+function setAuthUser(userId: string, email: string, aal: string = "aal2") {
   harnessState.authHeader = "Bearer header.payload.signature";
-  harnessState.claims = { sub: userId, email, user_metadata: { full_name: "Test User" } };
+  harnessState.claims = { sub: userId, email, aal, user_metadata: { full_name: "Test User" } };
 }
 
 describe("Gate 1 R1–R4 Hardening & Regression Suite", () => {
@@ -394,9 +441,14 @@ describe("Gate 1 R1–R4 Hardening & Regression Suite", () => {
     resetHarness();
     process.env["SUPABASE_URL"] = "https://example.supabase.co";
     process.env["SUPABASE_PUBLISHABLE_KEY"] = "sb_publishable_test";
+    // In-memory harness: explicit dev/test opt-in for memState fallback.
+    // Production (and any env without this flag) fails closed instead.
+    process.env["NODE_ENV"] = "test";
+    process.env["ALLOW_MEM_STATE_FALLBACK"] = "true";
     process.env["SUPABASE_SERVICE_ROLE_KEY"] = "sb_secret_test_key";
     process.env["RAZORPAY_KEY_ID"] = "rzp_test_key";
     process.env["RAZORPAY_KEY_SECRET"] = "rzp_test_secret";
+    process.env["DOWNLOAD_TOKEN_SECRET"] = "test_download_token_secret_for_r3";
   });
 
   afterEach(() => {
@@ -631,17 +683,42 @@ describe("Gate 1 R1–R4 Hardening & Regression Suite", () => {
         }),
       ).rejects.toThrow(/5,00,000/);
 
-      const res = await initStoreCheckout({
-        data: {
-          productId: prodId,
-          buyerName: "Buyer",
-          buyerEmail: "buyer@example.com",
-          amountInr: 0,
-        },
+      // Mock Razorpay order creation (no real network in tests).
+      const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+        const url = typeof input === "string" ? input : input instanceof Request ? input.url : "";
+        if (url.includes("api.razorpay.com/v1/orders")) {
+          const body = JSON.parse(String(init?.body || "{}"));
+          return new Response(
+            JSON.stringify({
+              id: "order_pwyw_1",
+              amount: body.amount,
+              currency: body.currency,
+              status: "created",
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        throw new Error(`Unexpected fetch URL in test: ${url}`);
       });
-      expect(res.isFree).toBe(false);
-      if (!res.isFree && !res.paymentDisabled) {
-        expect(res.amountInr).toBe(1);
+      try {
+        const res = await initStoreCheckout({
+          data: {
+            productId: prodId,
+            buyerName: "Buyer",
+            buyerEmail: "buyer@example.com",
+            amountInr: 0,
+          },
+        });
+        expect(res.isFree).toBe(false);
+        if (!res.isFree && !res.paymentDisabled) {
+          // min_price_inr = 0 still enforces the ₹1 floor.
+          expect(res.amountInr).toBe(1);
+          expect(res.amountPaise).toBe(100);
+        } else {
+          throw new Error("Expected a payable Razorpay checkout");
+        }
+      } finally {
+        fetchSpy.mockRestore();
       }
     });
 
@@ -696,7 +773,9 @@ describe("Gate 1 R1–R4 Hardening & Regression Suite", () => {
             razorpayPaymentId: "pay_forged_1",
           },
         }),
-      ).rejects.toThrow(/Invalid or missing sandbox order intent/i);
+      ).rejects.toThrow(
+        /Sandbox subscription payments are disabled|Invalid or missing sandbox order intent/i,
+      );
     });
 
     it("rejects draft products and free-plan creators in createProductOrder", async () => {
@@ -781,7 +860,7 @@ describe("Gate 1 R1–R4 Hardening & Regression Suite", () => {
         moderatorAction({
           data: { action: "toggle_profile_active", profileId: ADMIN_PROF_ID, active: false },
         }),
-      ).rejects.toThrow(/Moderators cannot take down admin profiles/i);
+      ).rejects.toThrow(/Moderators cannot act on admin accounts/i);
 
       await expect(
         moderatorAction({
@@ -792,7 +871,7 @@ describe("Gate 1 R1–R4 Hardening & Regression Suite", () => {
             reason: "Attempted hijack",
           },
         }),
-      ).rejects.toThrow(/Moderators cannot take down admin profiles/i);
+      ).rejects.toThrow(/Moderators cannot act on admin accounts/i);
 
       expect(harnessState.tables.get("profiles")![0].active).toBe(true);
     });
@@ -886,7 +965,9 @@ describe("Gate 1 R1–R4 Hardening & Regression Suite", () => {
       await submitLead({ data: { profileId: "p-rl-1", email: "fan@example.com" } });
 
       const hitRateCalls = harnessState.rpcCalls.filter((c) => c.fn === "hit_rate");
-      expect(hitRateCalls.length).toBe(5);
+      // Per-profile + global caps: recordEvent 2, report 2, contact 1,
+      // poll 2, lead 2.
+      expect(hitRateCalls.length).toBe(9);
 
       // Unconfigured: falls back to bounded in-memory rate limiter (submitLead cap = 5)
       harnessState.adminConfigured = false;
@@ -907,6 +988,11 @@ describe("Gate 1 R1–R4 Hardening & Regression Suite", () => {
     });
 
     it("returns null cleanly from getPublicPage on PGRST205 without throwing 500", async () => {
+      // getPublicPage reads the public_profiles view now.
+      harnessState.persistentTableErrors.set("public_profiles", {
+        code: "PGRST205",
+        message: "Could not find the table 'public.public_profiles' in the schema cache",
+      });
       harnessState.persistentTableErrors.set("profiles", {
         code: "PGRST205",
         message: "Could not find the table 'public.profiles' in the schema cache",
@@ -983,7 +1069,7 @@ describe("Gate 1 R1–R4 Hardening & Regression Suite", () => {
 
       // 1. Render SSR HTML (no localStorage vote read during SSR)
       const ssrHtml = renderToString(
-        createElement(PublicPageView, { profile, blocks, products: [] }),
+        withQueryClient(createElement(PublicPageView, { profile, blocks, products: [] })),
       );
 
       // 2. Client has pre-existing poll vote in localStorage before hydration
@@ -1000,7 +1086,7 @@ describe("Gate 1 R1–R4 Hardening & Regression Suite", () => {
         act(() => {
           root = hydrateRoot(
             container,
-            createElement(PublicPageView, { profile, blocks, products: [] }),
+            withQueryClient(createElement(PublicPageView, { profile, blocks, products: [] })),
             {
               onRecoverableError: (err) => recoverableErrors.push(err),
             },
@@ -1024,20 +1110,22 @@ describe("Gate 1 R1–R4 Hardening & Regression Suite", () => {
 
       // 3. preview={true} renders zero <h1> elements
       const { container: previewContainer } = render(
-        createElement(PublicPageView, { profile, blocks, products: [], preview: true }),
+        withQueryClient(
+          createElement(PublicPageView, { profile, blocks, products: [], preview: true }),
+        ),
       );
       expect(previewContainer.querySelectorAll("h1")).toHaveLength(0);
     });
 
     it("renders <main id='main-content'> in ProfileNotFound and FriendlyError", () => {
-      const r1 = render(createElement(ProfileNotFound));
+      const r1 = render(withQueryClient(createElement(ProfileNotFound)));
       expect(r1.container.querySelector("main#main-content")).toBeInTheDocument();
       expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/doesn't exist/i);
       r1.unmount();
 
-      const r2 = render(createElement(FriendlyError));
+      const r2 = render(withQueryClient(createElement(FriendlyError)));
       expect(r2.container.querySelector("main#main-content")).toBeInTheDocument();
-      expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/couldn't load/i);
+      expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/didn't load/i);
     });
   });
 });

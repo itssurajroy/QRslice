@@ -13,18 +13,38 @@ describe("pricing entitlements", () => {
   it("limits Free to one page", () => expect(pageLimit("free")).toBe(1));
   it("limits Pro to one page", () => expect(pageLimit("pro")).toBe(1));
   it("allows Business three pages", () => expect(pageLimit("business")).toBe(3));
-  it("offers exactly three Free themes", () =>
+  it("offers exactly twelve Free themes and six Pro themes", () => {
     expect(THEMES.filter((t) => !t.pro).map((t) => t.id)).toEqual([
-      "violet-ink",
       "violet",
+      "violet-ink",
       "lavender",
-    ]));
-  it("does not render a previously paid theme on Free", () => {
-    expect(allowedTheme("free", "midnight")).toBe("violet");
-    expect(allowedTheme("pro", "midnight")).toBe("midnight");
+      "porcelain",
+      "blush",
+      "ocean",
+      "mint",
+      "sunset",
+      "sand",
+      "midnight",
+      "mono",
+      "forest",
+    ]);
+    expect(THEMES.filter((t) => t.pro).map((t) => t.id)).toEqual([
+      "aurora",
+      "nebula",
+      "prism",
+      "ultraviolet",
+      "noir-gold",
+      "retro-pop",
+    ]);
+  });
+  it("does not render a Pro theme on Free", () => {
+    expect(allowedTheme("free", "aurora")).toBe("violet");
+    expect(allowedTheme("pro", "aurora")).toBe("aurora");
+    // Midnight is a classic Free theme in the current registry.
+    expect(allowedTheme("free", "midnight")).toBe("midnight");
   });
   it("preserves each eligible Free theme", () => {
-    for (const theme of ["violet-ink", "violet", "lavender"])
+    for (const theme of THEMES.filter((t) => !t.pro).map((t) => t.id))
       expect(allowedTheme("free", theme)).toBe(theme);
   });
   it.each([

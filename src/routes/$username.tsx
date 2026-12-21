@@ -1,5 +1,5 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Wrench } from "lucide-react";
 import {
@@ -8,6 +8,7 @@ import {
   recordEvent,
   submitLead,
 } from "@/lib/public.functions";
+import { getPublicHostedLinks } from "@/lib/hosted.functions";
 import { PublicPageView } from "@/components/profile/PublicPageView";
 import { PublicProfilePending } from "@/components/profile/PublicProfilePending";
 import { FriendlyError, ProfileNotFound } from "@/components/NotFoundPage";
@@ -16,7 +17,6 @@ import { generateProfileSchema } from "@/lib/media";
 import { supabase } from "@/integrations/supabase/client";
 import type { Profile } from "@/lib/types";
 
-// eslint-disable-next-line react-refresh/only-export-components
 export function buildProfileHead(profile: Omit<Profile, "user_id"> | null | undefined) {
   if (!profile) {
     return {
@@ -61,7 +61,8 @@ export function buildProfileHead(profile: Omit<Profile, "user_id"> | null | unde
   const scripts = [
     {
       type: "application/ld+json",
-      children: JSON.stringify(schema),
+      // Escape "<" so user-controlled name/bio cannot close the script tag.
+      children: JSON.stringify(schema).replace(/</g, "\\u003c"),
     },
   ];
 
@@ -71,7 +72,7 @@ export function buildProfileHead(profile: Omit<Profile, "user_id"> | null | unde
 export const Route = createFileRoute("/$username")({
   loader: async ({ params }) => {
     let serviceUnavailable = false;
-    const [data, platformStatus] = await Promise.all([
+    const [data, platformStatus, hostedLinks] = await Promise.all([
       getPublicPage({ data: { username: params.username } }).catch(() => {
         serviceUnavailable = true;
         return null;
@@ -81,6 +82,7 @@ export const Route = createFileRoute("/$username")({
         signupsAllowed: true,
         announcementBanner: "",
       })),
+      getPublicHostedLinks({ data: { username: params.username } }).catch(() => []),
     ]);
     if (serviceUnavailable) {
       return {
@@ -89,12 +91,14 @@ export const Route = createFileRoute("/$username")({
         blocks: [],
         products: [],
         views: 0,
+        hostedLinks: [],
         maintenanceMode: Boolean(platformStatus?.maintenanceMode),
       };
     }
     if (!data) throw notFound();
     return {
       ...data,
+      hostedLinks,
       serviceUnavailable: false as const,
       maintenanceMode: Boolean(platformStatus?.maintenanceMode),
     };
@@ -137,9 +141,12 @@ function ProfilePage() {
     };
   }, [data.maintenanceMode]);
 
+  const viewRecordedFor = useRef<string | null>(null);
   useEffect(() => {
     if (data.serviceUnavailable || !data.profile) return;
     if (data.maintenanceMode && !isStaff) return;
+    if (viewRecordedFor.current === data.profile.id) return;
+    viewRecordedFor.current = data.profile.id;
     record({ data: { profileId: data.profile.id, type: "view" } }).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data.serviceUnavailable, data.profile?.id, data.maintenanceMode, isStaff]);
@@ -153,21 +160,23 @@ function ProfilePage() {
       <main
         id="main-content"
         tabIndex={-1}
-        className="flex min-h-screen flex-col items-center justify-center bg-pale px-4 text-center"
+        className="flex min-h-dvh flex-col items-center justify-center bg-[#F4F1FF] px-4 py-10 text-center text-[#17142B] [font-family:'Plus_Jakarta_Sans',system-ui,sans-serif]"
       >
-        <div className="w-full max-w-md rounded-3xl border border-border bg-card p-8 shadow-sm space-y-4">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-lavender text-primary">
-            <Wrench className="h-7 w-7" />
+        <div className="w-full max-w-md space-y-4 rounded-3xl border border-[#DDD3FF] bg-white p-6 shadow-[0_12px_32px_-16px_rgba(23,20,43,0.18)] sm:p-8">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#EEEAFE] text-[#5738F5]">
+            <Wrench className="h-7 w-7" aria-hidden="true" />
           </div>
-          <h1 className="text-2xl font-extrabold text-violet-ink">Scheduled Maintenance</h1>
-          <p className="text-sm text-muted-foreground leading-relaxed">
+          <h1 className="text-balance text-2xl font-extrabold tracking-tight text-[#17142B]">
+            Scheduled maintenance
+          </h1>
+          <p className="text-sm leading-relaxed text-[#52525B]">
             QRslice is undergoing brief scheduled maintenance. Creator pages will be back online
             shortly.
           </p>
           <div className="pt-2">
             <Link
               to="/"
-              className="inline-flex items-center justify-center rounded-full border border-border bg-background px-5 py-2 text-xs font-bold text-foreground hover:bg-muted transition"
+              className="inline-flex min-h-11 items-center justify-center rounded-full border border-[#DDD3FF] bg-white px-5 py-2 text-sm font-bold text-[#4328D9] transition hover:bg-[#EEEAFE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5738F5]"
             >
               Back to QRslice
             </Link>
@@ -187,8 +196,9 @@ function ProfilePage() {
       <PublicPageView
         profile={data.profile}
         blocks={data.blocks}
-        products={data.products}
+        products={[]}
         views={data.views}
+        hostedLinks={data.hostedLinks}
         actions={{
           onLinkClick: (b, url) => {
             window.open(url, "_blank", "noopener,noreferrer");

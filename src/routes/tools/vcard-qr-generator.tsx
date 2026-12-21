@@ -1,17 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import {
-  Contact,
-  Sparkles,
-  Download,
-  Copy,
-  Check,
-  Building,
-  Mail,
-  Phone,
-  Globe,
-  MapPin,
-} from "lucide-react";
+import { Contact, Download } from "lucide-react";
 import { toast } from "sonner";
 import { MarketingNav, MarketingFooter } from "@/components/landing/MarketingNav";
 import { Button } from "@/components/ui/button";
@@ -22,303 +11,387 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { SharedQrPreview, QrSliceConversionCard } from "@/components/qr/SharedQrComponents";
+import { QrSliceConversionCard } from "@/components/qr/SharedQrComponents";
 import { buildVCardPayload, downloadFile } from "@/lib/qr-engine";
 import { buildToolHead } from "@/lib/tools-catalog";
+import { trackToolEvent, useToolOpen } from "@/lib/tool-analytics";
 import { RelatedTools, ToolJsonLd } from "@/components/tools/RelatedTools";
-import { isValidEmail } from "@/lib/validation";
+import { ToolGuide } from "@/components/tools/ToolGuide";
+import {
+  QrDesignPanel,
+  QrPreviewCard,
+  ToolHero,
+  defaultDesign,
+  errorCls,
+  hintCls,
+  labelCls,
+  pillInputCls,
+  toolCardCls,
+  useQrPlan,
+  type QrDesign,
+} from "@/components/tools/QrToolKit";
+import { isValidEmail, safeUrl } from "@/lib/validation";
 
 export const Route = createFileRoute("/tools/vcard-qr-generator")({
   head: () => buildToolHead("vcard-qr-generator"),
   component: VCardQrGeneratorPage,
 });
 
+/**
+ * The shared vCard builder does not escape field separators, so strip the
+ * characters that would corrupt the vCard structure before handing values
+ * to it (newlines, semicolons, and backslashes).
+ */
+function cleanField(value: string): string {
+  return value
+    .replace(/[\\;\r\n]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function VCardQrGeneratorPage() {
+  useToolOpen("vcard-qr-generator");
+  const { isPro } = useQrPlan();
   const [firstName, setFirstName] = useState("Demo");
   const [lastName, setLastName] = useState("Creator");
   const [org, setOrg] = useState("Creator Studio");
   const [title, setTitle] = useState("Founder & Creative Director");
   const [phone, setPhone] = useState("+91 98765 43210");
   const [email, setEmail] = useState("demo@example.com");
-  const [website, setWebsite] = useState("https://qrslice.com/demo_creator");
+  const [website, setWebsite] = useState("");
+  const [street, setStreet] = useState("");
   const [city, setCity] = useState("Mumbai");
   const [country, setCountry] = useState("India");
+  const [design, setDesign] = useState<QrDesign>(() => defaultDesign("SCAN TO SAVE CONTACT"));
 
-  const vCardString = buildVCardPayload({
-    firstName: firstName.trim() || "Contact",
-    lastName: lastName.trim(),
-    organization: org.trim(),
-    title: title.trim(),
-    phone: phone.trim(),
-    email: email.trim(),
-    website: website.trim(),
-    city: city.trim(),
-    country: country.trim(),
-  });
+  const nameError = firstName.trim() ? null : "Enter at least a first name for the contact card.";
+  const emailError =
+    email.trim() && !isValidEmail(email) ? "Enter a valid email address, or leave it blank." : null;
+  const phoneDigits = phone.replace(/[^0-9]/g, "");
+  const phoneError =
+    phone.trim() && phoneDigits.length < 7
+      ? "Enter a valid phone number, or leave it blank."
+      : null;
+  const websiteTrimmed = website.trim();
+  const websiteCandidate = websiteTrimmed
+    ? websiteTrimmed.startsWith("http://") || websiteTrimmed.startsWith("https://")
+      ? websiteTrimmed
+      : `https://${websiteTrimmed}`
+    : "";
+  const websiteError =
+    websiteTrimmed && !safeUrl(websiteCandidate)
+      ? "Enter a valid public website URL, or leave it blank."
+      : null;
+  const valid = !nameError && !emailError && !phoneError && !websiteError;
+
+  const vCardString = valid
+    ? buildVCardPayload({
+        firstName: cleanField(firstName),
+        lastName: cleanField(lastName),
+        organization: cleanField(org),
+        title: cleanField(title),
+        phone: phone.trim(),
+        email: email.trim(),
+        website: websiteCandidate,
+        street: cleanField(street),
+        city: cleanField(city),
+        country: cleanField(country),
+      })
+    : "";
 
   const handleDownloadVcf = () => {
-    downloadFile(
-      `${(firstName || "contact").toLowerCase()}_contact.vcf`,
-      vCardString,
-      "text/vcard",
-    );
-    toast.success("Downloaded digital contact file (.vcf)");
+    if (!valid) return;
+    const base =
+      `${cleanField(firstName)}-${cleanField(lastName)}`
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "") || "contact";
+    downloadFile(`${base}-contact.vcf`, vCardString, "text/vcard");
+    trackToolEvent("vcard-qr-generator", "download");
+    toast.success("Contact file (.vcf) downloaded.");
   };
 
-  const emailInvalid = Boolean(email.trim() && !isValidEmail(email));
+  const fields: {
+    id: string;
+    label: string;
+    value: string;
+    set: (v: string) => void;
+    placeholder: string;
+    type?: string;
+    autoComplete?: string;
+    error?: string | null;
+  }[] = [
+    {
+      id: "fn",
+      label: "First name *",
+      value: firstName,
+      set: setFirstName,
+      placeholder: "Rohan",
+      autoComplete: "given-name",
+      error: nameError,
+    },
+    {
+      id: "ln",
+      label: "Last name",
+      value: lastName,
+      set: setLastName,
+      placeholder: "Kapoor",
+      autoComplete: "family-name",
+    },
+    {
+      id: "org",
+      label: "Company / organization",
+      value: org,
+      set: setOrg,
+      placeholder: "e.g. Media Agency",
+      autoComplete: "organization",
+    },
+    {
+      id: "title",
+      label: "Job title",
+      value: title,
+      set: setTitle,
+      placeholder: "e.g. Filmmaker",
+      autoComplete: "organization-title",
+    },
+    {
+      id: "phone",
+      label: "Phone number",
+      value: phone,
+      set: setPhone,
+      placeholder: "+91 98765 43210",
+      type: "tel",
+      autoComplete: "tel",
+      error: phoneError,
+    },
+    {
+      id: "email",
+      label: "Email address",
+      value: email,
+      set: setEmail,
+      placeholder: "rohan@example.com",
+      type: "email",
+      autoComplete: "email",
+      error: emailError,
+    },
+  ];
 
   return (
-    <div className="min-h-screen bg-background text-foreground antialiased selection:bg-lavender selection:text-violet-ink">
+    <div className="min-h-screen bg-[#F4F1FF] [font-family:'Plus_Jakarta_Sans',ui-sans-serif,system-ui,sans-serif] text-[#17142B] antialiased selection:bg-[#EEEAFE]">
       <ToolJsonLd toolId="vcard-qr-generator" />
       <MarketingNav />
 
       <main id="main-content" tabIndex={-1}>
-        {/* Header */}
-        <section className="relative overflow-hidden pt-12 pb-8 md:pt-20 md:pb-12 text-center">
-          <div className="container-app max-w-3xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-lavender/80 px-4 py-1.5 text-xs font-bold text-violet-ink mb-4">
-              <Contact className="h-3.5 w-3.5 text-primary" />
-              Digital Business Card • Instant Address Book Import
-            </div>
-            <h1 className="text-3xl font-extrabold tracking-tight text-violet-ink sm:text-4xl md:text-5xl">
-              Free vCard QR Code Generator
-            </h1>
-            <p className="mt-3 text-base text-muted-foreground md:text-lg">
-              Create a digital business card. When people scan your QR code with their smartphone,
-              they can save your full contact details with one tap.
-            </p>
-          </div>
-        </section>
+        <ToolHero
+          title="vCard QR Code Generator"
+          subtitle="Create a digital business card QR. When people scan it, they can save your contact details to their phone."
+        />
 
-        {/* Interactive Tool Area */}
-        <section className="pb-16 md:pb-24">
-          <div className="container-app max-w-5xl">
-            <div className="grid gap-8 lg:grid-cols-12 items-start">
-              {/* Left Inputs (7 cols) */}
-              <div className="lg:col-span-7 min-w-0 space-y-4 rounded-3xl border border-border bg-card p-5 sm:p-6 md:p-8 shadow-sm">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label htmlFor="fn" className="block text-xs font-bold text-foreground mb-1">
-                      First Name *
-                    </label>
-                    <Input
-                      id="fn"
-                      value={firstName}
-                      onChange={(e) => setFirstName(e.target.value)}
-                      placeholder="Rohan"
-                      className="rounded-xl text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="ln" className="block text-xs font-bold text-foreground mb-1">
-                      Last Name
-                    </label>
-                    <Input
-                      id="ln"
-                      value={lastName}
-                      onChange={(e) => setLastName(e.target.value)}
-                      placeholder="Kapoor"
-                      className="rounded-xl text-sm"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label htmlFor="org" className="block text-xs font-bold text-foreground mb-1">
-                      Company / Organization
-                    </label>
-                    <Input
-                      id="org"
-                      value={org}
-                      onChange={(e) => setOrg(e.target.value)}
-                      placeholder="e.g. Media Agency"
-                      className="rounded-xl text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="title" className="block text-xs font-bold text-foreground mb-1">
-                      Job Title
-                    </label>
-                    <Input
-                      id="title"
-                      value={title}
-                      onChange={(e) => setTitle(e.target.value)}
-                      placeholder="e.g. Filmmaker"
-                      className="rounded-xl text-sm"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label htmlFor="phone" className="block text-xs font-bold text-foreground mb-1">
-                      Phone Number
-                    </label>
-                    <Input
-                      id="phone"
-                      type="tel"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      placeholder="+91 98765 43210"
-                      className="rounded-xl text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="email" className="block text-xs font-bold text-foreground mb-1">
-                      Email Address
-                    </label>
-                    <Input
-                      id="email"
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="rohan@example.com"
-                      className="rounded-xl text-sm"
-                    />
-                    {emailInvalid && (
-                      <p className="mt-1 text-xs text-destructive">Enter a valid email address.</p>
-                    )}
-                  </div>
+        <section className="relative z-10 pt-2 pb-16 md:pb-24">
+          <div className="mx-auto w-full max-w-[1400px] px-6 lg:px-10">
+            <div className="grid items-start gap-6 lg:grid-cols-12">
+              <div className={`space-y-5 lg:col-span-7 ${toolCardCls}`}>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  {fields.map((f) => (
+                    <div key={f.id}>
+                      <label htmlFor={f.id} className={`${labelCls} mb-2`}>
+                        {f.label}
+                      </label>
+                      <Input
+                        id={f.id}
+                        type={f.type ?? "text"}
+                        autoComplete={f.autoComplete}
+                        value={f.value}
+                        onChange={(e) => f.set(e.target.value)}
+                        placeholder={f.placeholder}
+                        aria-invalid={Boolean(f.error)}
+                        aria-describedby={f.error ? `${f.id}-error` : undefined}
+                        maxLength={80}
+                        className={pillInputCls}
+                      />
+                      {f.error && (
+                        <p id={`${f.id}-error`} role="alert" className={errorCls}>
+                          {f.error}
+                        </p>
+                      )}
+                    </div>
+                  ))}
                 </div>
 
                 <div>
-                  <label htmlFor="web" className="block text-xs font-bold text-foreground mb-1">
-                    Website / Profile Link
+                  <label htmlFor="web" className={`${labelCls} mb-2`}>
+                    Website / profile link
                   </label>
                   <Input
                     id="web"
+                    type="url"
+                    inputMode="url"
+                    autoComplete="url"
                     value={website}
                     onChange={(e) => setWebsite(e.target.value)}
                     placeholder="https://qrslice.com/yourname"
-                    className="rounded-xl text-sm"
+                    aria-invalid={Boolean(websiteError)}
+                    aria-describedby={websiteError ? "web-error" : undefined}
+                    maxLength={200}
+                    className={pillInputCls}
                   />
+                  {websiteError && (
+                    <p id="web-error" role="alert" className={errorCls}>
+                      {websiteError}
+                    </p>
+                  )}
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                   <div>
-                    <label htmlFor="city" className="block text-xs font-bold text-foreground mb-1">
+                    <label htmlFor="street" className={`${labelCls} mb-2`}>
+                      Street (optional)
+                    </label>
+                    <Input
+                      id="street"
+                      maxLength={80}
+                      autoComplete="street-address"
+                      value={street}
+                      onChange={(e) => setStreet(e.target.value)}
+                      placeholder="Street address"
+                      className={pillInputCls}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="city" className={`${labelCls} mb-2`}>
                       City
                     </label>
                     <Input
                       id="city"
+                      maxLength={80}
+                      autoComplete="address-level2"
                       value={city}
                       onChange={(e) => setCity(e.target.value)}
                       placeholder="Mumbai"
-                      className="rounded-xl text-sm"
+                      className={pillInputCls}
                     />
                   </div>
                   <div>
-                    <label
-                      htmlFor="country"
-                      className="block text-xs font-bold text-foreground mb-1"
-                    >
+                    <label htmlFor="country" className={`${labelCls} mb-2`}>
                       Country
                     </label>
                     <Input
                       id="country"
+                      maxLength={80}
+                      autoComplete="country-name"
                       value={country}
                       onChange={(e) => setCountry(e.target.value)}
                       placeholder="India"
-                      className="rounded-xl text-sm"
+                      className={pillInputCls}
                     />
                   </div>
                 </div>
 
-                {/* Direct .vcf File Download */}
-                <div className="pt-4 border-t border-border flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs text-muted-foreground">
+                <p className={hintCls}>
+                  More filled fields make a denser QR. For small print sizes, keep only the details
+                  people really need.
+                </p>
+
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <span className="text-xs font-semibold text-[#6B6584]">
                     Need a standard Apple/Android contact file?
                   </span>
                   <Button
                     type="button"
                     variant="outline"
-                    size="sm"
                     onClick={handleDownloadVcf}
-                    className="gap-1.5 text-xs font-semibold"
+                    disabled={!valid}
+                    className="h-11 gap-1.5 rounded-xl border-[#C9BFFB] bg-white px-5 text-xs font-extrabold text-[#4328D9] hover:bg-[#EEEAFE] disabled:opacity-50"
                   >
                     <Download className="h-3.5 w-3.5" />
-                    Download .vcf Card
+                    Download .vcf card
                   </Button>
                 </div>
+
+                <QrDesignPanel isPro={isPro} design={design} onChange={setDesign} />
               </div>
 
-              {/* Right QR Preview (5 cols) */}
-              <div className="lg:col-span-5 min-w-0">
-                <SharedQrPreview
+              <div className="min-w-0 lg:sticky lg:top-24 lg:col-span-5">
+                <QrPreviewCard
+                  toolSlug="vcard-qr-generator"
                   payload={vCardString}
-                  darkColor="#1E1B4B"
-                  lightColor="#FFFFFF"
+                  valid={valid}
+                  invalidMessage="Fix the highlighted fields and your contact QR will appear here."
+                  design={design}
+                  isPro={isPro}
                   errorCorrectionLevel="M"
-                  frameLabel="SCAN TO SAVE CONTACT"
-                  fileNamePrefix={`vcard-qr-${(firstName || "contact").toLowerCase()}`}
+                  fileNamePrefix={`vcard-qr-${
+                    cleanField(firstName)
+                      .toLowerCase()
+                      .replace(/[^a-z0-9]+/g, "-") || "contact"
+                  }`}
                 />
               </div>
             </div>
 
-            {/* Educational Content */}
-            <div className="mt-16 grid gap-8 md:grid-cols-3">
-              <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-                <h3 className="font-bold text-foreground text-base">Paperless Networking</h3>
-                <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
-                  Ditch paper business cards that end up in the trash. Fans and clients scan your
-                  badge or phone screen to save your full contact details.
-                </p>
-              </div>
-              <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-                <h3 className="font-bold text-foreground text-base">Zero Typing Errors</h3>
-                <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
-                  Phone numbers, emails, and portfolio URLs import directly into iPhone and Android
-                  contacts with zero spelling errors.
-                </p>
-              </div>
-              <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-                <h3 className="font-bold text-foreground text-base">Universal Compatibility</h3>
-                <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
-                  Standard vCard 3.0 format recognized automatically by native camera apps across
-                  iOS, Android, and desktop scanners.
-                </p>
-              </div>
+            <div className="mt-12 grid auto-rows-fr gap-4 md:grid-cols-3">
+              {[
+                {
+                  title: "Paperless networking",
+                  body: "Clients scan your badge, card, or phone screen to save your details instead of taking a paper card.",
+                },
+                {
+                  title: "Fewer typing errors",
+                  body: "Phone, email, and website import directly into contacts, so nobody mistypes a digit.",
+                },
+                {
+                  title: "Standard vCard 3.0",
+                  body: "The payload uses the widely supported vCard 3.0 format that phone camera apps recognize.",
+                },
+              ].map((card) => (
+                <div
+                  key={card.title}
+                  className="h-full rounded-2xl border border-[#E4DEFF] bg-white p-5 shadow-sm"
+                >
+                  <h3 className="text-base font-black text-[#17142B]">{card.title}</h3>
+                  <p className="mt-2 text-sm font-medium leading-relaxed text-[#4B4566]">
+                    {card.body}
+                  </p>
+                </div>
+              ))}
             </div>
 
-            {/* FAQ Accordion */}
-            <div className="mt-12 rounded-3xl border border-border bg-card p-8">
-              <h2 className="text-xl font-bold text-violet-ink mb-6">vCard QR Code Questions</h2>
+            <div className="mt-8 rounded-2xl border border-[#E4DEFF] bg-white p-5 shadow-sm sm:p-6">
+              <h2 className="mb-4 text-xl font-black text-[#17142B]">vCard QR code questions</h2>
               <Accordion type="single" collapsible className="w-full">
                 <AccordionItem value="faq-1">
-                  <AccordionTrigger className="text-left font-semibold text-sm">
-                    What happens when someone scans a vCard QR code?
+                  <AccordionTrigger className="min-h-11 rounded-lg text-left text-sm font-bold outline-none focus-visible:ring-4 focus-visible:ring-[#5738F5]/25">
+                    What happens when someone scans a vCard QR?
                   </AccordionTrigger>
-                  <AccordionContent className="text-xs text-muted-foreground leading-relaxed">
-                    The camera app detects the contact card and displays a 1-tap "Add to Contacts"
-                    prompt with your name, phone, email, and website pre-filled.
+                  <AccordionContent className="text-sm font-medium leading-relaxed text-[#4B4566]">
+                    The camera app detects the contact card and offers to add it to contacts with
+                    the name, phone, email, and website pre-filled.
                   </AccordionContent>
                 </AccordionItem>
                 <AccordionItem value="faq-2">
-                  <AccordionTrigger className="text-left font-semibold text-sm">
+                  <AccordionTrigger className="min-h-11 rounded-lg text-left text-sm font-bold outline-none focus-visible:ring-4 focus-visible:ring-[#5738F5]/25">
                     Why is a vCard QR denser than a URL QR?
                   </AccordionTrigger>
-                  <AccordionContent className="text-xs text-muted-foreground leading-relaxed">
-                    A vCard stores multiple lines of contact details directly inside the code
-                    matrix. More data requires more matrix modules.
+                  <AccordionContent className="text-sm font-medium leading-relaxed text-[#4B4566]">
+                    It stores several lines of contact details inside the code itself. More data
+                    means more modules, so print it larger than a simple link QR.
                   </AccordionContent>
                 </AccordionItem>
                 <AccordionItem value="faq-3">
-                  <AccordionTrigger className="text-left font-semibold text-sm">
-                    vCard QR vs QRslice bio page: What is the difference?
+                  <AccordionTrigger className="min-h-11 rounded-lg text-left text-sm font-bold outline-none focus-visible:ring-4 focus-visible:ring-[#5738F5]/25">
+                    vCard QR vs a QRslice page: what is the difference?
                   </AccordionTrigger>
-                  <AccordionContent className="text-xs text-muted-foreground leading-relaxed">
-                    A vCard QR saves contact details to an address book. A QRslice page is an
-                    interactive creator hub with links, video embeds, 0% fee UPI tips, and digital
-                    store downloads.
+                  <AccordionContent className="text-sm font-medium leading-relaxed text-[#4B4566]">
+                    A vCard QR saves contact details to an address book and cannot be edited after
+                    printing. A QRslice page is a link you can update anytime. Free QR downloads
+                    carry a small &ldquo;Made with QRslice&rdquo; caption; Pro removes it.
                   </AccordionContent>
                 </AccordionItem>
               </Accordion>
             </div>
 
-            {/* Related Free Tools */}
+            <ToolGuide toolId="vcard-qr-generator" />
             <RelatedTools currentToolId="vcard-qr-generator" />
-
             <QrSliceConversionCard toolContext="business card" />
           </div>
         </section>

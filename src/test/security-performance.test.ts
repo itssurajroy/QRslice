@@ -314,7 +314,7 @@ describe("Phase 7: Security, Testing, Performance & Production Hardening Suite",
           code: "xss-test",
           destinationUrl: "javascript:alert(document.cookie)",
         }),
-      ).toThrow(/valid destination url/i);
+      ).toThrow(/valid public destination url/i);
 
       expect(() =>
         validateCreateDynamicQrInput({
@@ -322,7 +322,7 @@ describe("Phase 7: Security, Testing, Performance & Production Hardening Suite",
           code: "data-test",
           destinationUrl: "data:text/html,<script>alert(1)</script>",
         }),
-      ).toThrow(/valid destination url/i);
+      ).toThrow(/valid public destination url/i);
 
       expect(() =>
         validateCreateDynamicQrInput({
@@ -330,7 +330,7 @@ describe("Phase 7: Security, Testing, Performance & Production Hardening Suite",
           code: "ftp-test",
           destinationUrl: "ftp://evil.com/resource",
         }),
-      ).toThrow(/valid destination url/i);
+      ).toThrow(/valid public destination url/i);
     });
 
     it("enforces safe URL validation when updating dynamic QRs", () => {
@@ -347,7 +347,7 @@ describe("Phase 7: Security, Testing, Performance & Production Hardening Suite",
           profileId: "p-1",
           destinationUrl: "javascript:alert(1)",
         }),
-      ).toThrow(/valid destination url/i);
+      ).toThrow(/valid public destination url/i);
 
       expect(() =>
         validateUpdateDynamicQrInput({
@@ -355,7 +355,7 @@ describe("Phase 7: Security, Testing, Performance & Production Hardening Suite",
           profileId: "p-1",
           destinationUrl: "http://insecure-http.com",
         }),
-      ).toThrow(/valid destination url/i);
+      ).toThrow(/valid public destination url/i);
     });
   });
 

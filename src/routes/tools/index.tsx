@@ -1,40 +1,54 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState, useMemo } from "react";
-import { QrCode, Sparkles, ArrowRight, Search, CheckCircle2 } from "lucide-react";
+import { useState, useMemo, useEffect, useRef } from "react";
+import { QrCode, ArrowRight, Search, X } from "lucide-react";
 import { MarketingNav, MarketingFooter } from "@/components/landing/MarketingNav";
+import { AdSlot } from "@/components/ads/AdSlot";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import { PanelPending } from "@/components/PanelPending";
-import { ALL_TOOLS, TOOL_CATEGORIES, searchTools, type ToolCategoryId } from "@/lib/tools-catalog";
+import { ToolsPending } from "@/components/states/StateViews";
+import {
+  ALL_TOOLS,
+  TOOL_CATEGORIES,
+  POPULAR_TOOLS,
+  getCategoryCounts,
+  getToolsByPrimaryCategory,
+  searchTools,
+  type ToolCategoryId,
+} from "@/lib/tools-catalog";
+import { ToolCard } from "@/components/tools/RelatedTools";
+import { CategoryArt } from "@/components/illustrations/CategoryArt";
+import { QrDesignGallery } from "@/components/tools/QrToolKit";
 import { PUBLIC_HOST } from "@/lib/validation";
 
 const canonicalToolsUrl = `https://${PUBLIC_HOST}/tools`;
 
+// Single source of truth for the tool count shown in titles and badges.
+const TOOL_COUNT = ALL_TOOLS.length;
+
 export const Route = createFileRoute("/tools/")({
   head: () => ({
     meta: [
-      { title: "Free QR & Creator Tools Suite — 14 Free Tools | QRslice" },
+      { title: `Free QR Code Generator & Creator Tools — ${TOOL_COUNT} Tools | QRslice` },
       {
         name: "description",
-        content:
-          "Explore all 14 free QR and creator growth tools: URL QR, UPI payment QR, WiFi, WhatsApp, vCard, custom QR designer, QR scanner, UTM builder, bio generator, and income calculators.",
+        content: `Explore all ${TOOL_COUNT} free QR, business, social and calculator tools: Google review QR, menu QR, UPI, WiFi, WhatsApp, Instagram, QR scanner and safety checker, GST and EMI calculators, UTM builder and more.`,
       },
       { property: "og:title", content: "Free QR & Creator Tools Suite | QRslice" },
       {
         property: "og:description",
-        content:
-          "Explore 14 free QR, audience, and monetization tools for creators and modern businesses. 100% free with zero sign-up required.",
+        content: `Explore ${TOOL_COUNT} QR tools grouped by use: link and content, social and messaging, music, Google, business, payments, hospitality, apps and fun. Basic tools are free with no sign-up; premium QR designs are a Pro feature.`,
       },
       { property: "og:type", content: "website" },
       { property: "og:url", content: canonicalToolsUrl },
       { property: "og:site_name", content: "QRslice" },
+      { property: "og:locale", content: "en_IN" },
+      { property: "og:image", content: `https://${PUBLIC_HOST}/og-image.png` },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:image", content: `https://${PUBLIC_HOST}/og-image.png` },
       { name: "twitter:title", content: "Free QR & Creator Tools Suite | QRslice" },
       {
         name: "twitter:description",
-        content:
-          "Explore 14 free QR, audience, and monetization tools for creators. 100% free with zero sign-up required.",
+        content: `Explore ${TOOL_COUNT} QR tools grouped by use for creators and businesses. Basic tools are free with no sign-up; premium QR designs are a Pro feature.`,
       },
       { name: "robots", content: "index, follow" },
     ],
@@ -47,8 +61,7 @@ export const Route = createFileRoute("/tools/")({
           "@type": "CollectionPage",
           name: "Free QR & Creator Growth Tools Directory",
           url: canonicalToolsUrl,
-          description:
-            "Complete directory of 14 free QR code generators, scanners, UTM builders, and creator calculators.",
+          description: `Complete directory of ${TOOL_COUNT} free QR code generators grouped by use: link and content, social media and messaging, music and streaming, Google Suite, business and productivity, e-commerce and payments, hospitality, apps and code, and fun and creator tools.`,
           provider: {
             "@type": "Organization",
             name: "QRslice",
@@ -58,9 +71,11 @@ export const Route = createFileRoute("/tools/")({
       },
     ],
   }),
-  pendingComponent: PanelPending,
+  pendingComponent: ToolsPending,
   component: ToolsDirectoryPage,
 });
+
+const WIDE = "mx-auto w-full max-w-[1400px] px-4 sm:px-6 lg:px-10";
 
 export function ToolsDirectoryPage() {
   const [activeCategory, setActiveCategory] = useState<ToolCategoryId>("all");
@@ -70,68 +85,166 @@ export function ToolsDirectoryPage() {
     return searchTools(ALL_TOOLS, activeCategory, searchQuery);
   }, [activeCategory, searchQuery]);
 
+  const chipRailRef = useRef<HTMLDivElement>(null);
+  const chipRefs = useRef(new Map<ToolCategoryId, HTMLButtonElement>());
+  const resultsRef = useRef<HTMLElement>(null);
+  const firstChipSync = useRef(true);
+
+  // Keep the active chip visible inside the horizontal rail without
+  // scrolling the page itself.
+  useEffect(() => {
+    if (firstChipSync.current) {
+      firstChipSync.current = false;
+      return;
+    }
+    const rail = chipRailRef.current;
+    const chip = chipRefs.current.get(activeCategory);
+    if (!rail || !chip) return;
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    rail.scrollTo({
+      left: chip.offsetLeft - (rail.clientWidth - chip.clientWidth) / 2,
+      behavior: reduceMotion ? "auto" : "smooth",
+    });
+  }, [activeCategory]);
+
+  const selectCategory = (id: ToolCategoryId) => {
+    setActiveCategory(id);
+    // If the reader had scrolled deep into the directory, filtering can
+    // leave them past the (now shorter) results. Bring the results
+    // heading back under the sticky header + chip bar; near the top,
+    // leave the page exactly where it is.
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        const results = resultsRef.current;
+        if (results && results.getBoundingClientRect().top < 152) {
+          const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          results.scrollIntoView({
+            behavior: reduceMotion ? "auto" : "smooth",
+            block: "start",
+          });
+        }
+      });
+    });
+  };
+
+  const categoryCounts = useMemo(() => getCategoryCounts(), []);
+  const showPopular = activeCategory === "all" && searchQuery.trim() === "";
+  const categorySections = useMemo(
+    () =>
+      TOOL_CATEGORIES.filter((c) => c.id !== "all").map((c) => ({
+        ...c,
+        tools: getToolsByPrimaryCategory(c.id),
+      })),
+    [],
+  );
+
+  const stats = [
+    { value: `${TOOL_COUNT} tools`, label: "Grouped by use, from social to payments" },
+    { value: "Free to use", label: "Basic tools need no sign-up" },
+    { value: "PNG + SVG", label: "Free 512px PNG, Pro 1024px with no caption" },
+    { value: "Runs in your browser", label: "Codes are generated on your device" },
+  ];
+
   return (
-    <div className="min-h-screen bg-background text-foreground antialiased selection:bg-lavender selection:text-violet-ink">
+    <div className="min-h-screen overflow-x-clip bg-[#F4F1FF] text-[#17142B] antialiased selection:bg-[#5738F5] selection:text-white [font-family:'Plus_Jakarta_Sans',ui-sans-serif,system-ui,sans-serif]">
       <MarketingNav />
 
       <main id="main-content" tabIndex={-1}>
-        {/* Directory Hero */}
-        <section className="relative overflow-hidden pt-12 pb-12 md:pt-20 md:pb-16 text-center">
-          <div className="container-app max-w-4xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-lavender/80 px-4 py-1.5 text-xs font-bold text-violet-ink mb-4 shadow-sm">
-              <Sparkles className="h-3.5 w-3.5 text-primary" />
-              100% Free Creator Suite • 14 Free Tools • Zero Sign-Up Required
-            </div>
-            <h1 className="text-4xl font-extrabold tracking-tight text-violet-ink sm:text-5xl md:text-6xl">
+        <section className="pt-12 pb-8 text-center md:pt-16">
+          <div className={WIDE}>
+            <h1 className="text-balance text-[2rem] font-black leading-[1.05] tracking-tight text-[#17142B] sm:text-5xl lg:text-6xl">
               Free QR Code Tools
             </h1>
-            <p className="mt-4 text-lg text-muted-foreground md:text-xl max-w-2xl mx-auto">
-              Create, customize, scan, and share QR codes, calculate sponsorships, and track
-              campaigns — completely free.
+            <p className="mx-auto mt-4 max-w-2xl text-base font-medium leading-relaxed text-[#4B4566] md:text-lg">
+              {TOOL_COUNT} tools grouped by use: social, music, Google, business, payments,
+              hospitality, apps and fun. Basic tools are free with no sign-up; premium QR designs
+              are a Pro feature.
             </p>
 
-            {/* Search Bar */}
-            <div className="mt-8 mx-auto max-w-md">
+            <div className="mx-auto mt-8 max-w-xl">
               <div className="relative">
-                <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Search
+                  className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[#4328D9]"
+                  strokeWidth={2}
+                  aria-hidden="true"
+                />
                 <Input
-                  type="text"
-                  aria-label="Search free QR and creator tools"
-                  placeholder="Search tools (e.g. WiFi, UPI, vCard, Scanner, UTM, Invoice)..."
+                  type="search"
+                  aria-label="Search QR and creator tools"
+                  placeholder="Search tools: Google review, menu, GST, Instagram…"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-11 pr-4 py-6 rounded-2xl border-2 border-border bg-card shadow-sm text-sm focus:border-primary"
+                  className="h-12 rounded-xl border border-[#DDD6FE] bg-white pl-12 pr-12 text-base font-medium text-[#17142B] shadow-sm placeholder:text-[#6B6584] focus-visible:border-[#5738F5] focus-visible:ring-4 focus-visible:ring-[#5738F5]/20"
                 />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    aria-label="Clear search"
+                    onClick={() => setSearchQuery("")}
+                    className="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-xl text-[#4328D9] transition-colors duration-200 hover:bg-[#EEEAFE] focus-visible:bg-[#EEEAFE] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#5738F5]/35 motion-reduce:transition-none"
+                  >
+                    <X className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+                  </button>
+                )}
               </div>
             </div>
 
-            {/* Category Filter Pills */}
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+            <dl className="mx-auto mt-10 grid max-w-5xl grid-cols-2 overflow-hidden rounded-2xl border border-[#E4DEFF] bg-white text-left shadow-sm lg:grid-cols-4">
+              {stats.map((stat) => (
+                <div
+                  key={stat.value}
+                  className="border-[#E4DEFF] p-4 odd:border-r max-lg:[&:nth-child(-n+2)]:border-b sm:p-5 lg:border-r lg:last:border-r-0"
+                >
+                  <dt className="sr-only">{stat.label}</dt>
+                  <dd className="text-base font-black leading-snug tracking-tight text-[#17142B] sm:text-lg">
+                    {stat.value}
+                  </dd>
+                  <dd className="mt-1 text-sm font-medium leading-relaxed text-[#4B4566]">
+                    {stat.label}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </section>
+
+        {/* Sticky category filter: sits directly under the sticky header
+            (72px, 76px from sm up). One horizontal rail on every width —
+            contained scroll, no page-level horizontal overflow, no drag
+            handlers, so touch/wheel/trackpad all behave natively. */}
+        <div className="sticky top-[72px] z-40 border-b border-[#E4DEFF]/80 bg-[#F4F1FF]/95 backdrop-blur sm:top-[76px]">
+          <div className={WIDE}>
+            <div
+              ref={chipRailRef}
+              role="group"
+              aria-label="Filter tools by category"
+              className="no-scrollbar relative -mx-4 flex snap-x snap-proximity gap-2 overflow-x-auto overscroll-x-contain px-4 py-3 scroll-px-4 select-none [touch-action:pan-x] [-webkit-overflow-scrolling:touch] sm:-mx-6 sm:px-6 sm:scroll-px-6 lg:-mx-10 lg:px-10 lg:scroll-px-10"
+            >
               {TOOL_CATEGORIES.map((c) => {
-                const count =
-                  c.id === "all"
-                    ? ALL_TOOLS.length
-                    : ALL_TOOLS.filter((t) => t.categoryLabel === c.label).length;
+                const count = categoryCounts[c.id] ?? 0;
                 const isActive = activeCategory === c.id;
                 return (
                   <button
                     key={c.id}
+                    ref={(el) => {
+                      if (el) chipRefs.current.set(c.id, el);
+                      else chipRefs.current.delete(c.id);
+                    }}
                     type="button"
                     aria-label={c.label}
                     aria-pressed={isActive}
-                    onClick={() => setActiveCategory(c.id)}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold transition-all ${
+                    onClick={() => selectCategory(c.id)}
+                    className={`inline-flex min-h-11 shrink-0 snap-start items-center gap-2 whitespace-nowrap rounded-full border py-1.5 pl-1.5 pr-4 text-sm font-extrabold outline-none transition-colors duration-200 focus-visible:ring-4 focus-visible:ring-[#5738F5]/30 motion-reduce:transition-none ${
                       isActive
-                        ? "bg-primary text-primary-foreground shadow-md shadow-primary/20 scale-105"
-                        : "bg-card border border-border text-muted-foreground hover:text-foreground hover:bg-pale"
+                        ? "border-[#5738F5] bg-[#5738F5] text-white hover:bg-[#4328D9] focus-visible:bg-[#4328D9]"
+                        : "border-[#DDD6FE] bg-white text-[#4328D9] hover:border-[#5738F5] hover:bg-[#EEEAFE] focus-visible:border-[#5738F5] focus-visible:bg-[#EEEAFE]"
                     }`}
                   >
+                    <CategoryArt category={c.id} size={26} className="h-[26px] w-[26px] shrink-0" />
                     <span>{c.label}</span>
                     <span
-                      className={`rounded-full px-1.5 py-0.2 text-[10px] font-semibold ${
-                        isActive
-                          ? "bg-primary-foreground/20 text-primary-foreground"
-                          : "bg-muted text-muted-foreground"
+                      className={`rounded-full px-1.5 py-0.5 text-[11px] font-black tabular-nums ${
+                        isActive ? "bg-white/25 text-white" : "bg-[#EEEAFE] text-[#4328D9]"
                       }`}
                     >
                       {count}
@@ -141,124 +254,204 @@ export function ToolsDirectoryPage() {
               })}
             </div>
           </div>
-        </section>
+        </div>
 
-        {/* Tools Grid */}
-        <section className="pb-20 md:pb-28">
-          <div className="container-app">
-            {filteredTools.length === 0 ? (
-              <div className="rounded-3xl border border-dashed border-border py-16 text-center">
-                <QrCode className="h-12 w-12 text-muted-foreground/40 mx-auto mb-3" />
-                <p className="text-base font-bold text-foreground">No matching QR tools found</p>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Try searching for something else like "WiFi", "UPI", "vCard", "Scanner", "UTM", or
-                  "Invoice".
-                </p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setSearchQuery("");
-                    setActiveCategory("all");
-                  }}
-                  className="mt-4 rounded-xl text-xs font-bold"
-                >
-                  Reset Search
-                </Button>
-              </div>
-            ) : (
-              <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-                {filteredTools.map((tool) => {
-                  const Icon = tool.icon;
-                  return (
-                    <div
-                      key={tool.id}
-                      className="group flex flex-col justify-between rounded-3xl border border-border bg-card p-6 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:border-primary/50 hover:shadow-xl hover:shadow-primary/5"
-                    >
-                      <div>
-                        <div className="flex items-center justify-between mb-4">
-                          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-lavender text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors duration-200">
-                            <Icon className="h-6 w-6" />
-                          </div>
-                          <Badge variant="secondary" className="text-[10px] font-bold">
-                            {tool.badge}
-                          </Badge>
-                        </div>
-
-                        <h3 className="text-lg font-bold text-violet-ink group-hover:text-primary transition-colors">
-                          {tool.name}
-                        </h3>
-                        <p className="mt-1 text-xs font-semibold text-foreground/80">
-                          {tool.tagline}
+        <section ref={resultsRef} className="scroll-mt-[152px] pb-16 pt-8 md:pb-24 md:pt-10">
+          <div className={WIDE}>
+            {showPopular ? (
+              <>
+                <div className="rounded-3xl border border-[#DDD6FE] bg-[#EEEAFE] p-5 sm:p-6 lg:p-8">
+                  <div className="flex flex-wrap items-end justify-between gap-3">
+                    <div className="flex items-center gap-4">
+                      <CategoryArt
+                        category="all"
+                        size={56}
+                        className="h-12 w-12 shrink-0 sm:h-14 sm:w-14"
+                      />
+                      <div className="min-w-0">
+                        <h2 className="text-2xl font-black tracking-tight text-[#17142B]">
+                          Popular tools
+                        </h2>
+                        <p className="mt-1 text-sm font-medium leading-relaxed text-[#4B4566]">
+                          The {POPULAR_TOOLS.length} tools most people start with.
                         </p>
-                        <p className="mt-2.5 text-xs text-muted-foreground leading-relaxed">
-                          {tool.description}
-                        </p>
-
-                        <ul className="mt-4 space-y-1.5 border-t border-border/60 pt-4 text-[11px] text-muted-foreground">
-                          {tool.features.map((f, i) => (
-                            <li key={i} className="flex items-center gap-1.5">
-                              <CheckCircle2 className="h-3 w-3 text-emerald-600 shrink-0" />
-                              <span className="truncate">{f}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-
-                      <div className="mt-6 pt-4 border-t border-border/60">
-                        <Button
-                          asChild
-                          className="w-full rounded-2xl py-5 text-xs font-bold group-hover:bg-primary group-hover:text-primary-foreground transition-all shadow-xs"
-                        >
-                          <Link to={tool.href}>
-                            {tool.ctaLabel}
-                            <ArrowRight className="ml-1.5 h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
-                          </Link>
-                        </Button>
                       </div>
                     </div>
-                  );
-                })}
-              </div>
+                    <a
+                      href="#all-tools"
+                      className="group inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[#5738F5] px-4 py-2 text-sm font-extrabold text-white outline-none transition-colors duration-200 hover:bg-[#4328D9] focus-visible:bg-[#4328D9] focus-visible:ring-4 focus-visible:ring-[#5738F5]/35 motion-reduce:transition-none"
+                    >
+                      View all {TOOL_COUNT} tools
+                      <ArrowRight
+                        className="h-4 w-4 transition-transform duration-200 ease-out group-hover:translate-x-1 group-focus-visible:translate-x-1 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0 motion-reduce:group-focus-visible:translate-x-0"
+                        strokeWidth={2}
+                        aria-hidden="true"
+                      />
+                    </a>
+                  </div>
+                  <div className="mt-5 grid auto-rows-fr gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                    {POPULAR_TOOLS.map((tool) => (
+                      <ToolCard key={tool.id} tool={tool} />
+                    ))}
+                  </div>
+                </div>
+
+                <div id="all-tools" className="scroll-mt-[152px]">
+                  {categorySections.map((section) => (
+                    <section
+                      key={section.id}
+                      id={`tools-${section.id}`}
+                      aria-labelledby={`tools-${section.id}-heading`}
+                      className="mt-14 scroll-mt-[152px] first:mt-12"
+                    >
+                      <div className="flex items-start justify-between gap-4 border-b border-[#E4DEFF] pb-4">
+                        <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+                          <CategoryArt
+                            category={section.id}
+                            size={56}
+                            className="h-12 w-12 shrink-0 sm:h-14 sm:w-14"
+                          />
+                          <div className="min-w-0">
+                            <h2
+                              id={`tools-${section.id}-heading`}
+                              className="text-2xl font-black tracking-tight text-[#17142B]"
+                            >
+                              {section.label}
+                            </h2>
+                            <p className="mt-1 max-w-2xl text-sm font-medium leading-relaxed text-[#4B4566]">
+                              {section.description}
+                            </p>
+                          </div>
+                        </div>
+                        <p className="shrink-0 rounded-full border border-[#DDD6FE] bg-white px-3 py-1 text-xs font-extrabold tabular-nums text-[#4328D9]">
+                          {section.tools.length} tool
+                          {section.tools.length === 1 ? "" : "s"}
+                        </p>
+                      </div>
+                      <div className="mt-5 grid auto-rows-fr gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                        {section.tools.map((tool) => (
+                          <ToolCard key={tool.id} tool={tool} />
+                        ))}
+                      </div>
+                    </section>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="mb-5 flex items-start justify-between gap-4 border-b border-[#E4DEFF] pb-4">
+                  <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+                    <CategoryArt
+                      category={activeCategory}
+                      size={56}
+                      className="h-12 w-12 shrink-0 sm:h-14 sm:w-14"
+                    />
+                    <div className="min-w-0">
+                      <h2 className="text-2xl font-black tracking-tight text-[#17142B]">
+                        {activeCategory === "all"
+                          ? "All tools"
+                          : TOOL_CATEGORIES.find((c) => c.id === activeCategory)?.label}
+                      </h2>
+                      <p
+                        role="status"
+                        className="mt-1 text-sm font-medium leading-relaxed text-[#4B4566]"
+                      >
+                        {filteredTools.length} tool{filteredTools.length === 1 ? "" : "s"} shown
+                        {searchQuery.trim() && <> for &ldquo;{searchQuery.trim()}&rdquo;</>}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery("");
+                      selectCategory("all");
+                    }}
+                    className="inline-flex min-h-11 shrink-0 select-none items-center rounded-full border border-[#DDD6FE] bg-white px-4 py-2 text-sm font-extrabold text-[#4328D9] outline-none transition-colors duration-200 hover:border-[#5738F5] hover:bg-[#EEEAFE] focus-visible:border-[#5738F5] focus-visible:bg-[#EEEAFE] focus-visible:ring-4 focus-visible:ring-[#5738F5]/30 motion-reduce:transition-none"
+                  >
+                    Clear filters
+                  </button>
+                </div>
+
+                {filteredTools.length === 0 ? (
+                  <div className="rounded-2xl border border-dashed border-[#C9BFFB] bg-white px-5 py-12 text-center">
+                    <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-[#EEEAFE] text-[#4328D9]">
+                      <QrCode className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+                    </span>
+                    <p className="mt-4 text-base font-extrabold tracking-tight text-[#17142B]">
+                      No matching tools found
+                    </p>
+                    <p className="mx-auto mt-1 max-w-md text-sm leading-relaxed text-[#4B4566]">
+                      Try &ldquo;Google review&rdquo;, &ldquo;menu&rdquo;, &ldquo;GST&rdquo;,
+                      &ldquo;Instagram&rdquo;, &ldquo;scanner&rdquo; or &ldquo;poster&rdquo;.
+                    </p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        setSearchQuery("");
+                        setActiveCategory("all");
+                      }}
+                      className="mt-5 min-h-11 rounded-xl border-[#DDD6FE] px-5 text-sm font-extrabold text-[#4328D9] transition-colors duration-200 hover:border-[#5738F5] hover:bg-[#EEEAFE] focus-visible:border-[#5738F5] focus-visible:bg-[#EEEAFE] motion-reduce:transition-none"
+                    >
+                      Reset search
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="grid auto-rows-fr gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                    {filteredTools.map((tool) => (
+                      <ToolCard key={tool.id} tool={tool} />
+                    ))}
+                  </div>
+                )}
+              </>
             )}
 
-            {/* Bottom Call to Action Banner */}
-            <div className="mt-20 rounded-3xl border border-primary/30 bg-gradient-to-br from-card via-lavender/40 to-card p-8 md:p-12 text-center shadow-xl shadow-primary/5">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-4 py-1 text-xs font-bold text-primary mb-3">
-                <Sparkles className="h-3.5 w-3.5" />
-                Dynamic Creator Platform
-              </span>
-              <h2 className="text-2xl font-black text-violet-ink sm:text-3xl md:text-4xl">
-                Turn your QR codes into a full-time creator business
+            <div className="mt-14 md:mt-16">
+              <h2 className="text-2xl font-black tracking-tight text-[#17142B]">
+                QR design examples
               </h2>
-              <p className="mt-3 text-sm text-muted-foreground md:text-base max-w-xl mx-auto">
-                Share your links, sell digital downloads, and accept direct UPI payments with 0%
-                platform cuts.
+              <p className="mb-5 mt-1 max-w-2xl text-sm font-medium leading-relaxed text-[#4B4566]">
+                Finished designs, not plain black squares. Four presets are Free in every QR tool;
+                Pro unlocks the full library, gradient, logo and transparent exports.
               </p>
-              <div className="mt-6 flex flex-wrap justify-center gap-4">
+              <QrDesignGallery compact />
+            </div>
+
+            <div className="mt-14 rounded-2xl border border-[#E4DEFF] bg-white p-5 text-center shadow-sm sm:p-6 md:mt-16 lg:p-8">
+              <h2 className="text-balance text-2xl font-black tracking-tight text-[#17142B] sm:text-3xl">
+                Put your links on one QRslice page
+              </h2>
+              <p className="mx-auto mt-3 max-w-xl text-base font-medium leading-relaxed text-[#4B4566]">
+                Share your links and accept direct UPI support with 0% platform fees;
+                payment-gateway charges can still apply.
+              </p>
+              <div className="mt-6 flex flex-wrap justify-center gap-3">
                 <Button
                   asChild
-                  size="lg"
-                  className="rounded-full px-8 font-bold shadow-lg shadow-primary/20"
+                  className="group min-h-12 w-full rounded-xl bg-[#5738F5] px-6 text-base font-extrabold text-white outline-none transition-colors duration-200 hover:bg-[#4328D9] focus-visible:bg-[#4328D9] focus-visible:ring-4 focus-visible:ring-[#5738F5]/35 motion-reduce:transition-none sm:w-auto"
                 >
                   <Link to="/sign-up">
-                    Create Your Free QRslice Page
-                    <ArrowRight className="ml-2 h-4 w-4" />
+                    Create your free QRslice page
+                    <ArrowRight
+                      className="ml-2 h-4 w-4 transition-transform duration-200 ease-out group-hover:translate-x-1 group-focus-visible:translate-x-1 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0 motion-reduce:group-focus-visible:translate-x-0"
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    />
                   </Link>
                 </Button>
                 <Button
                   asChild
-                  size="lg"
                   variant="outline"
-                  className="rounded-full px-8 font-semibold"
+                  className="min-h-12 w-full rounded-xl border border-[#DDD6FE] bg-white px-6 text-base font-extrabold text-[#4328D9] outline-none transition-colors duration-200 hover:border-[#5738F5] hover:bg-[#EEEAFE] hover:text-[#4328D9] focus-visible:border-[#5738F5] focus-visible:bg-[#EEEAFE] focus-visible:ring-4 focus-visible:ring-[#5738F5]/35 motion-reduce:transition-none sm:w-auto"
                 >
-                  <Link to="/pricing">View Pricing Plans</Link>
+                  <Link to="/pricing">View pricing</Link>
                 </Button>
               </div>
             </div>
           </div>
         </section>
+        <AdSlot placement="tools-directory" />
       </main>
 
       <MarketingFooter />

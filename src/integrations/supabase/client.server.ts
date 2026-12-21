@@ -31,13 +31,13 @@ function createSupabaseFetch(supabaseKey: string): typeof fetch {
   };
 }
 
-function getSupabaseAdminEnv(): { url: string; serviceRoleKey: string } | null {
+function getSupabaseAdminEnv(): { url: string; secretKey: string } | null {
   const url = process.env["SUPABASE_URL"] || process.env["VITE_SUPABASE_URL"];
-  const serviceRoleKey = process.env["SUPABASE_SERVICE_ROLE_KEY"];
-  if (!url || !serviceRoleKey) {
+  const secretKey = process.env["SUPABASE_SECRET_KEY"] || process.env["SUPABASE_SERVICE_ROLE_KEY"];
+  if (!url || !secretKey) {
     return null;
   }
-  return { url, serviceRoleKey };
+  return { url, secretKey };
 }
 
 export function hasSupabaseAdminConfig(): boolean {
@@ -46,21 +46,21 @@ export function hasSupabaseAdminConfig(): boolean {
 
 function createSupabaseAdminClient(): SupabaseClient<Database> {
   const url = process.env["SUPABASE_URL"] || process.env["VITE_SUPABASE_URL"];
-  const serviceRoleKey = process.env["SUPABASE_SERVICE_ROLE_KEY"];
+  const secretKey = process.env["SUPABASE_SECRET_KEY"] || process.env["SUPABASE_SERVICE_ROLE_KEY"];
 
-  if (!url || !serviceRoleKey) {
+  if (!url || !secretKey) {
     const missing = [
       ...(!url ? ["SUPABASE_URL"] : []),
-      ...(!serviceRoleKey ? ["SUPABASE_SERVICE_ROLE_KEY"] : []),
+      ...(!secretKey ? ["SUPABASE_SECRET_KEY"] : []),
     ];
-    const message = `Missing Supabase admin environment variable(s): ${missing.join(", ")}. Server-side admin operations require SUPABASE_SERVICE_ROLE_KEY and will not fall back to publishable keys.`;
+    const message = `Missing Supabase admin environment variable(s): ${missing.join(", ")}. Server-side admin operations require SUPABASE_SECRET_KEY and will not fall back to publishable keys.`;
     console.error(`[Supabase] ${message}`);
     throw new Error(message);
   }
 
-  return createClient<Database>(url, serviceRoleKey, {
+  return createClient<Database>(url, secretKey, {
     global: {
-      fetch: createSupabaseFetch(serviceRoleKey),
+      fetch: createSupabaseFetch(secretKey),
     },
     auth: {
       storage: undefined,
@@ -80,7 +80,7 @@ let _supabaseAdminCacheKey: string | undefined;
 export const supabaseAdmin = new Proxy({} as SupabaseClient<Database>, {
   get(_, prop, receiver) {
     const env = getSupabaseAdminEnv();
-    const cacheKey = env ? `${env.url}::${env.serviceRoleKey}` : "";
+    const cacheKey = env ? `${env.url}::${env.secretKey}` : "";
     if (!_supabaseAdmin || _supabaseAdminCacheKey !== cacheKey) {
       _supabaseAdmin = createSupabaseAdminClient();
       _supabaseAdminCacheKey = cacheKey;

@@ -40,7 +40,7 @@ function sanitizeClientOrderNotes(rawNotes: unknown): Record<string, string> {
 
 /**
  * TanStack Start Server Function to create Razorpay Order
- * Authenticated and bounds-validated.
+ * Admin-only (server-checked) and bounds-validated.
  */
 export const createRazorpayOrderFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -59,8 +59,8 @@ export const createRazorpayOrderFn = createServerFn({ method: "POST" })
     }
 
     const currency = d?.currency ? String(d.currency).trim().toUpperCase() : "INR";
-    if (!/^[A-Z]{3}$/.test(currency)) {
-      throw new Error("Invalid currency code.");
+    if (currency !== "INR") {
+      throw new Error("Sandbox orders are INR only.");
     }
 
     const receipt = d?.receipt ? String(d.receipt).trim().slice(0, 40) : undefined;
@@ -75,7 +75,8 @@ export const createRazorpayOrderFn = createServerFn({ method: "POST" })
     };
   })
   .handler(async ({ data, context }) => {
-    const { createRazorpayOrder } = await import("./razorpay.server");
+    const { assertSandboxAdmin, createRazorpayOrder } = await import("./razorpay.server");
+    await assertSandboxAdmin(context.userId);
     return await createRazorpayOrder({
       ...data,
       notes: {
@@ -87,9 +88,14 @@ export const createRazorpayOrderFn = createServerFn({ method: "POST" })
   });
 
 /**
- * TanStack Start Server Function to verify payment signature
+ * TanStack Start Server Function to verify payment signature.
+ * Admin-only like order creation: this endpoint is a signature oracle
+ * (it confirms whether a guessed HMAC is valid), so it must never be
+ * reachable unauthenticated. Real checkout verification happens
+ * server-side inside the billing/store flows, not through this fn.
  */
 export const verifyRazorpayPaymentFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .validator((d: VerifyPaymentParams) => {
     const order_id = String(d?.order_id || d?.razorpay_order_id || "").trim();
     const payment_id = String(d?.payment_id || d?.razorpay_payment_id || "").trim();
@@ -106,7 +112,20 @@ export const verifyRazorpayPaymentFn = createServerFn({ method: "POST" })
       razorpay_signature: signature,
     };
   })
-  .handler(async ({ data }) => {
-    const { verifyRazorpaySignature } = await import("./razorpay.server");
+  .handler(async ({ data, context }) => {
+    const { assertSandboxAdmin, verifyRazorpaySignature } = await import("./razorpay.server");
+    await assertSandboxAdmin(context.userId);
+    const { hasSupabaseAdminConfig, supabaseAdmin } =
+      await import("@/integrations/supabase/client.server");
+    if (!hasSupabaseAdminConfig()) {
+      throw new Error("Payment verification is temporarily unavailable.");
+    }
+    const { data: allowed, error: rateError } = await supabaseAdmin.rpc("hit_rate", {
+      _key: `razorpay_verify:${context.userId}`,
+      _limit: 10,
+    });
+    if (rateError || allowed !== true) {
+      throw new Error("Too many verification attempts. Please wait and try again.");
+    }
     return verifyRazorpaySignature(data);
   });

@@ -2,15 +2,7 @@ import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { createClientOnlyFn, useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import {
-  Check,
-  CreditCard,
-  Sparkles,
-  ShieldCheck,
-  Loader2,
-  AlertCircle,
-  FlaskConical,
-} from "lucide-react";
+import { Check, CreditCard, ShieldCheck, Loader2, AlertCircle, FlaskConical } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -241,17 +233,17 @@ export function CheckoutModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[calc(100vw-2rem)] max-w-lg max-h-[90vh] overflow-y-auto rounded-3xl p-5 sm:p-8">
+      <DialogContent className="max-w-lg rounded-2xl sm:p-8">
         <DialogHeader>
           <div className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-violet-100 text-violet-700 shrink-0">
-              <Sparkles className="h-4 w-4" />
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#EEEAFE] text-[#4328D9] shrink-0">
+              <CreditCard className="h-4 w-4" />
             </span>
             <DialogTitle className="text-xl font-bold">
               Upgrade to {selectedPlan === "business" ? "Business" : "Pro"}
             </DialogTitle>
           </div>
-          <DialogDescription className="text-xs text-muted-foreground">
+          <DialogDescription className="text-sm text-muted-foreground">
             {CANONICAL_FEE_NOTE}
           </DialogDescription>
         </DialogHeader>
@@ -260,7 +252,7 @@ export function CheckoutModal({
           {errorMessage && (
             <div
               role="alert"
-              className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive flex items-start gap-2"
+              className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive flex items-start gap-2"
             >
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
               <span>{errorMessage}</span>
@@ -301,7 +293,7 @@ export function CheckoutModal({
                   type="button"
                   onClick={handleConfirmSandboxUpgrade}
                   disabled={loading}
-                  className="sm:flex-1 h-11 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-bold"
+                  className="sm:flex-1 h-11 rounded-xl bg-[#5738F5] text-white font-bold"
                 >
                   {loading ? (
                     <>
@@ -326,9 +318,9 @@ export function CheckoutModal({
                   type="button"
                   aria-pressed={billingCycle === "monthly"}
                   onClick={() => setBillingCycle("monthly")}
-                  className={`flex-1 rounded-lg py-1.5 px-2 text-xs font-semibold transition-all cursor-pointer ${
+                  className={`min-h-11 flex-1 rounded-lg px-2 py-2 text-sm font-semibold transition-all cursor-pointer ${
                     billingCycle === "monthly"
-                      ? "bg-white text-violet-900 shadow-sm"
+                      ? "bg-white text-[#17142B] shadow-sm"
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
@@ -338,9 +330,9 @@ export function CheckoutModal({
                   type="button"
                   aria-pressed={billingCycle === "annual"}
                   onClick={() => setBillingCycle("annual")}
-                  className={`flex-1 rounded-lg py-1.5 px-2 text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                  className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-sm font-semibold transition-all cursor-pointer ${
                     billingCycle === "annual"
-                      ? "bg-white text-violet-900 shadow-sm"
+                      ? "bg-white text-[#17142B] shadow-sm"
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
@@ -357,26 +349,26 @@ export function CheckoutModal({
                   type="button"
                   aria-pressed={selectedPlan === "pro"}
                   onClick={() => setSelectedPlan("pro")}
-                  className={`text-left cursor-pointer rounded-2xl border p-4 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-600 ${
+                  className={`text-left cursor-pointer rounded-2xl border p-4 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5738F5] ${
                     selectedPlan === "pro"
-                      ? "border-violet-600 bg-violet-50/50 shadow-sm ring-2 ring-violet-500/20"
-                      : "border-border bg-card hover:border-violet-200"
+                      ? "border-[#5738F5] bg-[#EEEAFE]/60 shadow-sm ring-2 ring-[#5738F5]/20"
+                      : "border-border bg-card hover:border-[#C9BFFB]"
                   }`}
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold uppercase tracking-wider text-violet-700">
+                    <span className="text-xs font-bold uppercase tracking-wider text-[#4328D9]">
                       Pro
                     </span>
-                    {selectedPlan === "pro" && <Check className="h-4 w-4 text-violet-600" />}
+                    {selectedPlan === "pro" && <Check className="h-4 w-4 text-[#5738F5]" />}
                   </div>
-                  <div className="mt-2 text-2xl font-black text-foreground">
+                  <div className="mt-2 text-2xl font-bold text-foreground">
                     ₹{proPrice.toLocaleString("en-IN")}
                   </div>
                   <p className="text-[11px] text-muted-foreground">
                     {billingCycle === "annual" ? "per year (₹119/mo • Save 20%)" : "per month"}
                   </p>
                   <p className="mt-2 text-[11px] font-medium text-slate-600">
-                    Digital store, clicks analytics, audio/video embeds &amp; custom themes.
+                    Full analytics, media kit, audio/video embeds &amp; custom themes.
                   </p>
                 </button>
 
@@ -384,19 +376,19 @@ export function CheckoutModal({
                   type="button"
                   aria-pressed={selectedPlan === "business"}
                   onClick={() => setSelectedPlan("business")}
-                  className={`text-left cursor-pointer rounded-2xl border p-4 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-600 ${
+                  className={`text-left cursor-pointer rounded-2xl border p-4 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5738F5] ${
                     selectedPlan === "business"
-                      ? "border-violet-600 bg-violet-50/50 shadow-sm ring-2 ring-violet-500/20"
-                      : "border-border bg-card hover:border-violet-200"
+                      ? "border-[#5738F5] bg-[#EEEAFE]/60 shadow-sm ring-2 ring-[#5738F5]/20"
+                      : "border-border bg-card hover:border-[#C9BFFB]"
                   }`}
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold uppercase tracking-wider text-violet-700">
+                    <span className="text-xs font-bold uppercase tracking-wider text-[#4328D9]">
                       Business
                     </span>
-                    {selectedPlan === "business" && <Check className="h-4 w-4 text-violet-600" />}
+                    {selectedPlan === "business" && <Check className="h-4 w-4 text-[#5738F5]" />}
                   </div>
-                  <div className="mt-2 text-2xl font-black text-foreground">
+                  <div className="mt-2 text-2xl font-bold text-foreground">
                     ₹{businessPrice.toLocaleString("en-IN")}
                   </div>
                   <p className="text-[11px] text-muted-foreground">
@@ -417,12 +409,14 @@ export function CheckoutModal({
                   {planInfo.features.slice(0, 6).map((feat) => (
                     <li key={feat} className="flex items-center gap-2 min-w-0">
                       <Check className="h-3.5 w-3.5 text-emerald-600 flex-none" />
-                      <span className="truncate">{feat}</span>
+                      <span className="break-words" title={feat}>
+                        {feat}
+                      </span>
                     </li>
                   ))}
                   {selectedPlan === "business" && (
-                    <li className="flex items-center gap-2 text-violet-900 font-semibold min-w-0">
-                      <Check className="h-3.5 w-3.5 text-violet-600 flex-none" />
+                    <li className="flex items-center gap-2 text-[#17142B] font-semibold min-w-0">
+                      <Check className="h-3.5 w-3.5 text-[#5738F5] flex-none" />
                       <span>3 Profiles (Link Pages)</span>
                     </li>
                   )}
@@ -430,7 +424,7 @@ export function CheckoutModal({
               </div>
 
               {/* Canonical Pricing Rule Note */}
-              <div className="rounded-xl border border-violet-200 bg-violet-50/60 p-3 text-xs text-violet-900">
+              <div className="rounded-xl border border-[#DDD6FE] bg-[#EEEAFE]/60 p-3 text-sm text-[#17142B]">
                 {CANONICAL_FEE_NOTE}
               </div>
 
@@ -438,7 +432,7 @@ export function CheckoutModal({
               <Button
                 type="button"
                 disabled={loading}
-                className="w-full h-12 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-bold text-sm shadow-md transition-all active:scale-[0.99]"
+                className="w-full h-12 rounded-xl bg-[#5738F5] hover:bg-[#4328D9] text-white font-bold text-sm shadow-sm transition-all active:scale-[0.99]"
                 onClick={handleCheckout}
               >
                 {loading ? (

@@ -235,6 +235,25 @@ async function authenticateSupabaseApiRequest(
 }
 
 /**
+ * Sandbox order creation is admin-only. The route UI gate is not a
+ * security boundary, so both sandbox entry points re-check the role
+ * server-side against user_roles (admin and not suspended).
+ */
+export async function assertSandboxAdmin(userId: string): Promise<void> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: roleRow, error } = await supabaseAdmin
+    .from("user_roles")
+    .select("role, suspended")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error || !roleRow || roleRow.role !== "admin" || roleRow.suspended) {
+    const forbidden: any = new Error("Forbidden: Admin access required for the payment sandbox.");
+    forbidden.statusCode = 403;
+    throw forbidden;
+  }
+}
+
+/**
  * Razorpay credentials configuration from environment variables.
  * Key ID is public/sharable with frontend; Key Secret must NEVER be exposed to clients.
  */
@@ -389,6 +408,41 @@ export async function createRazorpayOrder(params: CreateOrderParams): Promise<Cr
   const error: any = new Error(lastErr?.message || "Failed to create Razorpay order.");
   error.statusCode = lastErr?.statusCode || 500;
   throw error;
+}
+
+/**
+ * Issues a full refund for a captured payment through Razorpay.
+ * Callers must only mark an order refunded after this succeeds, so a
+ * local status change can never fake a buyer refund.
+ */
+export async function createRazorpayRefund(params: {
+  paymentId: string;
+  amountPaise: number;
+}): Promise<{ refund_id: string; status?: string }> {
+  const { keyId, keySecret } = getRazorpayCredentials();
+  if (!keyId || !keySecret) {
+    throw new Error("Razorpay API credentials are not configured on server.");
+  }
+  const paymentId = String(params.paymentId || "").trim();
+  const amount = Math.round(Number(params.amountPaise));
+  if (!paymentId || !Number.isFinite(amount) || amount <= 0) {
+    throw new Error("A payment ID and a positive refund amount are required.");
+  }
+  const authHeader = "Basic " + Buffer.from(`${keyId}:${keySecret}`).toString("base64");
+  const response = await fetch(
+    `https://api.razorpay.com/v1/payments/${encodeURIComponent(paymentId)}/refund`,
+    {
+      method: "POST",
+      signal: AbortSignal.timeout(RAZORPAY_TIMEOUT_MS),
+      headers: { Authorization: authHeader, "Content-Type": "application/json" },
+      body: JSON.stringify({ amount, speed: "normal" }),
+    },
+  );
+  const data = (await response.json().catch(() => ({}))) as any;
+  if (!response.ok || !data.id) {
+    throw new Error(data.error?.description || data.message || "Razorpay refund failed.");
+  }
+  return { refund_id: String(data.id), status: data.status };
 }
 
 /**
@@ -600,10 +654,17 @@ export async function handleCreateOrderRequest(request: Request): Promise<Respon
   }
 
   try {
+    await assertSandboxAdmin(authUser.userId);
     const body = rawBody ? JSON.parse(rawBody) : {};
+    if (body.currency && String(body.currency).trim().toUpperCase() !== "INR") {
+      return new Response(JSON.stringify({ error: "Sandbox orders are INR only." }), {
+        status: 400,
+        headers: corsHeaders,
+      });
+    }
     const result = await createRazorpayOrder({
       amount: body.amount,
-      currency: body.currency,
+      currency: "INR",
       receipt: body.receipt,
       notes: {
         ...sanitizeClientOrderNotes(body.notes),
@@ -654,7 +715,43 @@ export async function handleVerifyPaymentRequest(request: Request): Promise<Resp
     });
   }
 
+  // Signature verification is a HMAC oracle, so this sandbox endpoint
+  // requires the same authenticated admin as order creation. Real
+  // checkout verification runs server-side in the billing/store flows.
+  const authUser = await authenticateSupabaseApiRequest(request);
+  if (!authUser) {
+    return new Response(JSON.stringify({ success: false, error: "Unauthorized." }), {
+      status: 401,
+      headers: corsHeaders,
+    });
+  }
+
   try {
+    await assertSandboxAdmin(authUser.userId);
+    const { hasSupabaseAdminConfig, supabaseAdmin } =
+      await import("@/integrations/supabase/client.server");
+    if (!hasSupabaseAdminConfig()) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: "Payment verification is temporarily unavailable.",
+        }),
+        { status: 503, headers: corsHeaders },
+      );
+    }
+    const { data: allowed, error: rateError } = await supabaseAdmin.rpc("hit_rate", {
+      _key: `razorpay_verify:${authUser.userId}`,
+      _limit: 10,
+    });
+    if (rateError || allowed !== true) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: "Too many verification attempts. Please wait and try again.",
+        }),
+        { status: 429, headers: corsHeaders },
+      );
+    }
     const rawBody = await request.text();
     if (rawBody.length > MAX_API_BODY_BYTES) {
       return new Response(JSON.stringify({ success: false, error: "Payload too large." }), {
@@ -690,12 +787,9 @@ export function verifyRazorpayWebhookSignature(params: {
   signature: string;
   secret?: string;
 }): boolean {
-  const secret =
-    params.secret ||
-    process.env["RAZORPAY_WEBHOOK_SECRET"] ||
-    process.env["RAZORPAY_KEY_SECRET"] ||
-    process.env["RAZORPAY_SECRET"] ||
-    "";
+  // Dedicated webhook secret only, fail closed: never fall back to the
+  // API key secret (a leaked key secret must not forge webhook events).
+  const secret = params.secret || process.env["RAZORPAY_WEBHOOK_SECRET"] || "";
 
   if (!secret || !params.signature || !params.rawBody) {
     return false;
@@ -752,11 +846,8 @@ export async function handleRazorpayWebhookRequest(request: Request): Promise<Re
       request.headers.get("X-Razorpay-Signature") ||
       "";
 
-    const webhookSecret =
-      process.env["RAZORPAY_WEBHOOK_SECRET"] ||
-      process.env["RAZORPAY_KEY_SECRET"] ||
-      process.env["RAZORPAY_SECRET"] ||
-      "";
+    // Dedicated webhook secret only, fail closed (see verify helper).
+    const webhookSecret = process.env["RAZORPAY_WEBHOOK_SECRET"] || "";
 
     if (!webhookSecret) {
       logGatewayEvent("error", "razorpay_webhook_secret_missing", {});
@@ -784,6 +875,7 @@ export async function handleRazorpayWebhookRequest(request: Request): Promise<Re
 
     const event = JSON.parse(rawBody);
     const eventType = String(event?.event || "");
+    let processingFailed = false;
 
     const isSandboxToolEvent =
       event?.payload?.payment?.entity?.notes?.purpose === "sandbox_tool" ||
@@ -825,8 +917,10 @@ export async function handleRazorpayWebhookRequest(request: Request): Promise<Re
             eventType,
             orderId: orderId || undefined,
             status: outcome.status,
+            ignored: outcome.ignored,
           });
         } catch (subErr: any) {
+          processingFailed = true;
           logGatewayEvent("error", "razorpay_webhook_subscription_error", {
             eventType,
             message: subErr?.message || "Unknown error",
@@ -846,18 +940,42 @@ export async function handleRazorpayWebhookRequest(request: Request): Promise<Re
             alreadyFulfilled: outcome.alreadyFulfilled,
           });
         } catch (fulfilErr: any) {
+          // Fulfilment failed: never acknowledge success. Still attempt
+          // subscription provisioning when the notes carry a plan (it is
+          // idempotent and validates amount/ownership itself), but the
+          // response stays non-2xx so Razorpay retries and fulfilment
+          // is re-attempted; a provisioning failure is logged, not
+          // swallowed.
+          processingFailed = true;
+          logGatewayEvent("error", "razorpay_webhook_fulfil_error", {
+            eventType,
+            orderId,
+            paymentId,
+            message: fulfilErr?.message || "Unknown error",
+          });
           if (notes?.plan && (notes?.userId || notes?.user_id)) {
-            const { syncSubscriptionWebhookCore } = await import("./billing.functions");
-            await syncSubscriptionWebhookCore(event).catch(() => undefined);
-          } else {
-            logGatewayEvent("error", "razorpay_webhook_fulfil_error", {
-              eventType,
-              orderId,
-              paymentId,
-              message: fulfilErr?.message || "Unknown error",
-            });
+            try {
+              const { syncSubscriptionWebhookCore } = await import("./billing.functions");
+              await syncSubscriptionWebhookCore(event);
+            } catch (subErr: any) {
+              logGatewayEvent("error", "razorpay_webhook_subscription_error", {
+                eventType,
+                orderId,
+                message: subErr?.message || "Unknown error",
+              });
+            }
           }
         }
+      } else {
+        // A captured/paid event we cannot route (no order/payment id)
+        // was not processed; fail so it is retried and visible instead
+        // of being silently acknowledged.
+        processingFailed = true;
+        logGatewayEvent("error", "razorpay_webhook_missing_order_payment_id", {
+          eventType,
+          hasOrderId: Boolean(orderId),
+          hasPaymentId: Boolean(paymentId),
+        });
       }
     } else if (eventType === "refund.processed") {
       const refundEntity = event.payload?.refund?.entity;
@@ -874,16 +992,44 @@ export async function handleRazorpayWebhookRequest(request: Request): Promise<Re
           } else {
             query = query.eq("razorpay_order_id", String(orderId));
           }
-          const { data: order } = await query.maybeSingle();
+          const { data: order, error: orderError } = await query.maybeSingle();
+          // Supabase errors do not throw: surface them so the catch
+          // below answers non-2xx and Razorpay retries, instead of a
+          // failed lookup reading as "no such order" and returning 200.
+          if (orderError) {
+            throw new Error(
+              `Refund order lookup failed (${orderError.code || "unknown"}): ${orderError.message || "database error"}`,
+            );
+          }
 
-          if (order && (order.status === "paid" || order.status === "fulfilled")) {
-            await supabaseAdmin
+          if (!order) {
+            // No store order for this payment (e.g. a subscription
+            // refund): nothing to revoke, idempotent success.
+            logGatewayEvent("info", "razorpay_webhook_refund_no_store_order", {
+              eventType,
+              paymentId: paymentId ? String(paymentId) : undefined,
+            });
+          } else if (order.status === "paid" || order.status === "fulfilled") {
+            const { error: refundUpdateError } = await supabaseAdmin
               .from("orders")
               .update({ status: "refunded" })
               .eq("id", order.id)
               .in("status", ["paid", "fulfilled"]);
+            if (refundUpdateError) {
+              throw new Error(
+                `Refund order update failed (${refundUpdateError.code || "unknown"}): ${refundUpdateError.message || "database error"}`,
+              );
+            }
 
-            await supabaseAdmin.from("download_tokens").delete().eq("order_id", order.id);
+            const { error: tokenDeleteError } = await supabaseAdmin
+              .from("download_tokens")
+              .delete()
+              .eq("order_id", order.id);
+            if (tokenDeleteError) {
+              throw new Error(
+                `Refund download-token delete failed (${tokenDeleteError.code || "unknown"}): ${tokenDeleteError.message || "database error"}`,
+              );
+            }
 
             logGatewayEvent("info", "razorpay_webhook_refund_processed", {
               eventType,
@@ -892,11 +1038,17 @@ export async function handleRazorpayWebhookRequest(request: Request): Promise<Re
             });
           }
         } catch (refundErr: any) {
+          processingFailed = true;
           logGatewayEvent("error", "razorpay_webhook_refund_error", {
             eventType,
             message: refundErr?.message || "Unknown error",
           });
         }
+      } else {
+        processingFailed = true;
+        logGatewayEvent("error", "razorpay_webhook_refund_missing_ids", {
+          eventType,
+        });
       }
     } else if (
       eventType === "subscription.activated" ||
@@ -916,6 +1068,7 @@ export async function handleRazorpayWebhookRequest(request: Request): Promise<Re
           ignored: outcome.ignored,
         });
       } catch (subErr: any) {
+        processingFailed = true;
         logGatewayEvent("error", "razorpay_webhook_subscription_error", {
           eventType,
           message: subErr?.message || "Unknown error",
@@ -923,49 +1076,45 @@ export async function handleRazorpayWebhookRequest(request: Request): Promise<Re
       }
     }
 
-    return new Response(JSON.stringify({ status: "ok" }), {
-      status: 200,
+    // Non-2xx makes Razorpay retry, so a transient fulfilment or
+    // provisioning failure is never silently dropped.
+    return new Response(JSON.stringify({ status: processingFailed ? "retry" : "ok" }), {
+      status: processingFailed ? 500 : 200,
       headers: webhookHeaders,
     });
   } catch (err: any) {
-    logGatewayEvent("error", "razorpay_webhook_parse_error", {
-      message: err?.message || "Malformed webhook payload",
-    });
+    // Malformed JSON is a permanent 400; anything else reaching here
+    // (body read, dynamic import, unexpected processing error) is
+    // transient from Razorpay's perspective and must be a retryable
+    // 500, never a success. Message only: no payload or secret logged.
+    const isParseError = err instanceof SyntaxError;
+    logGatewayEvent(
+      "error",
+      isParseError ? "razorpay_webhook_parse_error" : "razorpay_webhook_processing_error",
+      {
+        message: err?.message || "Malformed webhook payload",
+      },
+    );
     return new Response(JSON.stringify({ error: "Webhook processing error" }), {
-      status: 400,
+      status: isParseError ? 400 : 500,
       headers: webhookHeaders,
     });
   }
 }
 
 /**
- * Lightweight readiness & configuration probe (never reveals secrets)
+ * Liveness probe. Deliberately minimal: no configuration, service, or
+ * timestamp detail for unauthenticated callers to fingerprint.
  */
 export function handleHealthRequest(requestId?: string): Response {
-  const { keyId, keySecret } = getRazorpayCredentials();
-  const hasSupabase = Boolean(
-    (process.env["SUPABASE_URL"] || process.env["VITE_SUPABASE_URL"]) &&
-    (process.env["SUPABASE_PUBLISHABLE_KEY"] || process.env["VITE_SUPABASE_PUBLISHABLE_KEY"]),
-  );
-  return new Response(
-    JSON.stringify({
-      status: "ok",
-      timestamp: new Date().toISOString(),
-      services: {
-        supabaseConfigured: hasSupabase,
-        razorpayConfigured: Boolean(keyId && keySecret),
-        webhookConfigured: Boolean(process.env["RAZORPAY_WEBHOOK_SECRET"] || keySecret),
-      },
-    }),
-    {
-      status: 200,
-      headers: {
-        "Content-Type": "application/json",
-        "Cache-Control": "no-store",
-        ...(requestId ? { "X-Request-Id": requestId } : {}),
-      },
+  return new Response(JSON.stringify({ status: "ok" }), {
+    status: 200,
+    headers: {
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+      ...(requestId ? { "X-Request-Id": requestId } : {}),
     },
-  );
+  });
 }
 
 /**
@@ -1028,19 +1177,34 @@ export async function handleNodeApiRequest(req: any, res: any): Promise<boolean>
       body: req.method !== "GET" && req.method !== "HEAD" ? bodyStr : undefined,
     });
 
-    let webRes: Response;
-    if (urlPath === "/api/create-order") {
-      webRes = await handleCreateOrderRequest(webRequest);
-    } else if (urlPath === "/api/verify-payment") {
-      webRes = await handleVerifyPaymentRequest(webRequest);
-    } else {
-      webRes = await handleRazorpayWebhookRequest(webRequest);
-    }
+    try {
+      let webRes: Response;
+      if (urlPath === "/api/create-order") {
+        webRes = await handleCreateOrderRequest(webRequest);
+      } else if (urlPath === "/api/verify-payment") {
+        webRes = await handleVerifyPaymentRequest(webRequest);
+      } else {
+        webRes = await handleRazorpayWebhookRequest(webRequest);
+      }
 
-    res.statusCode = webRes.status;
-    res.setHeader("X-Request-Id", requestId);
-    webRes.headers.forEach((value, key) => res.setHeader(key, value));
-    res.end(await webRes.text());
+      res.statusCode = webRes.status;
+      res.setHeader("X-Request-Id", requestId);
+      webRes.headers.forEach((value, key) => res.setHeader(key, value));
+      res.end(await webRes.text());
+    } catch (err: any) {
+      // Never leave the socket hanging (or imply success) if a handler
+      // throws: a webhook caller must see a retryable non-2xx.
+      logGatewayEvent("error", "razorpay_node_api_error", {
+        urlPath,
+        message: err?.message || "Unknown error",
+      });
+      if (!res.headersSent) {
+        res.statusCode = 500;
+        res.setHeader("Content-Type", "application/json");
+        res.setHeader("X-Request-Id", requestId);
+      }
+      res.end(JSON.stringify({ error: "Internal server error" }));
+    }
   });
 
   return true;

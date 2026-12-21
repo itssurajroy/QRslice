@@ -23,12 +23,12 @@ import {
 } from "@/components/ui/alert-dialog";
 import { AvailabilityText } from "@/components/dashboard/ClaimUsername";
 import { useUsernameAvailability } from "@/components/dashboard/useUsernameAvailability";
-import { THEMES, isPaid } from "@/lib/plans";
+import { isPaid, planDisplayName } from "@/lib/plans";
+import { THEME_DEFS, themeById } from "@/lib/themes";
 import { CheckoutModal } from "@/components/dashboard/CheckoutModal";
 import { isSafeUrl, isValidUpiId, PUBLIC_HOST } from "@/lib/validation";
 import { uploadImage } from "@/lib/upload";
 import type { Profile } from "@/lib/types";
-import { allowedTheme } from "@/lib/access";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export const Route = createFileRoute("/_authenticated/dashboard/profile")({
@@ -83,7 +83,12 @@ function ProfileEditor() {
     youtube: profile.youtube ?? "",
     x_url: profile.x_url ?? "",
     linkedin: profile.linkedin ?? "",
-    theme: allowedTheme(profile.plan, profile.theme),
+    // Keep the stored theme unless it is unknown or Pro on a Free plan.
+    // (The legacy 7-theme list reset newer themes to Violet on autosave.)
+    theme: (() => {
+      const def = themeById(profile.theme);
+      return def && (!def.pro || isPaid(profile.plan)) ? def.id : "violet";
+    })(),
     background: isPaid(profile.plan) ? (profile.background ?? "") : "",
     avatar_url: profile.avatar_url,
   }));
@@ -148,7 +153,7 @@ function ProfileEditor() {
     const ok = await saveProfileData(form);
     setSavingProfile(false);
     if (ok) {
-      toast.success("Profile saved!");
+      toast.success("Profile saved.");
     }
   }
 
@@ -157,20 +162,26 @@ function ProfileEditor() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-black text-foreground">Profile Editor</h1>
-        <p className="text-xs text-muted-foreground mt-0.5">
-          Customize your public handle, bio, theme, payments, and SEO sharing preview.
+        <span className="text-xs font-semibold text-[#4328D9]">
+          {planDisplayName(profile.plan)} plan · @{profile.username}
+        </span>
+        <h1 className="mt-3 text-2xl font-bold tracking-tight text-[#17142B] sm:text-3xl">
+          Profile editor
+        </h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Handle, bio, theme, payments and sharing preview.
         </p>
       </div>
       <UsernameCard profile={profile} />
       <Card
         title="Edit profile"
+        desc="Photo, display name and bio shown at the top of your page."
         action={
           <Button
             size="sm"
             onClick={handleManualSave}
             disabled={savingProfile}
-            className="gap-1.5 text-xs font-bold"
+            className="gap-1.5 rounded-full px-5 text-xs font-bold text-white bg-[#5738F5] hover:bg-[#4328D9]"
           >
             {savingProfile ? "Saving..." : "Save Profile"}
           </Button>
@@ -179,19 +190,23 @@ function ProfileEditor() {
         <div className="space-y-4">
           <div className="flex items-center gap-4">
             {form.avatar_url ? (
-              <img src={form.avatar_url} alt="" className="h-20 w-20 rounded-full object-cover" />
+              <img
+                src={form.avatar_url}
+                alt=""
+                className="h-20 w-20 rounded-full object-cover ring-4 ring-lavender"
+              />
             ) : (
-              <div className="flex h-20 w-20 items-center justify-center rounded-full bg-lavender text-2xl font-bold text-violet-ink">
+              <div className="flex h-20 w-20 items-center justify-center rounded-full bg-[#5738F5] text-2xl font-bold text-white ring-4 ring-lavender">
                 {(form.display_name || profile.username).charAt(0).toUpperCase()}
               </div>
             )}
             <div className="space-y-1">
-              <label className="inline-flex cursor-pointer items-center rounded-xl border border-border px-4 py-2 text-sm font-semibold hover:bg-pale">
+              <label className="inline-flex min-h-11 cursor-pointer items-center rounded-full border border-primary/20 bg-white px-5 py-2.5 text-sm font-bold text-[#4328D9] transition hover:bg-lavender focus-within:ring-4 focus-within:ring-[#5738F5]/30">
                 {uploading ? "Uploading..." : "Upload photo"}
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
-                  className="hidden"
+                  className="sr-only"
                   disabled={uploading}
                   onChange={async (e) => {
                     const f = e.target.files?.[0];
@@ -201,7 +216,7 @@ function ProfileEditor() {
                     try {
                       const url = await uploadImage(f, "avatars", 512);
                       set("avatar_url", url);
-                      toast.success("Avatar uploaded!");
+                      toast.success("Avatar uploaded.");
                     } catch (err) {
                       toast.error((err as Error).message || "Failed to upload avatar image.");
                     } finally {
@@ -245,29 +260,31 @@ function ProfileEditor() {
         </div>
       </Card>
 
-      <Card title="Theme">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {THEMES.map((t) => {
+      <Card title="Theme" desc="Pick a theme for your page. The preview updates as you choose.">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-4">
+          {THEME_DEFS.map((t) => {
             const locked = t.pro && !paid;
             return (
               <button
                 key={t.id}
                 type="button"
                 onClick={() => (locked ? setCheckoutOpen(true) : set("theme", t.id))}
-                className={`rounded-xl border-2 p-2 text-left ${form.theme === t.id ? "border-primary" : "border-border"}`}
+                aria-pressed={form.theme === t.id}
+                aria-label={locked ? `${t.name} theme, Pro` : `${t.name} theme`}
+                className={`min-w-0 rounded-2xl border-2 p-3 text-left transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#5738F5]/35 ${form.theme === t.id ? "border-primary bg-lavender/50 ring-4 ring-primary/15" : "border-primary/10 bg-white hover:border-primary/40"}`}
               >
                 <div
-                  className={`theme-${t.id} flex h-16 flex-col items-center justify-center gap-1 rounded-lg bg-page`}
+                  className={`theme-${t.id} flex h-16 flex-col items-center justify-center gap-1.5 rounded-2xl bg-page`}
                 >
                   <div className="h-2 w-10 rounded-full bg-page-btn" />
                   <div className="h-2 w-10 rounded-full bg-page-btn" />
                 </div>
-                <div className="mt-2 flex items-center justify-between text-sm font-semibold">
-                  {t.name}
+                <div className="mt-2 flex items-center justify-between gap-1 text-sm font-semibold">
+                  <span className="min-w-0 break-words">{t.name}</span>
                   {locked && (
                     <span className="flex items-center gap-1">
                       <Lock className="h-3 w-3" />
-                      <span className="label-tiny rounded-full bg-violet-ink px-2 py-0.5 text-[10px] text-primary-foreground">
+                      <span className="label-tiny rounded-full bg-[#5738F5] px-2 py-0.5 text-[10px] text-white">
                         Pro
                       </span>
                     </span>
@@ -291,7 +308,12 @@ function ProfileEditor() {
               {!paid && (
                 <>
                   <ProBadge />
-                  <Button size="sm" variant="outline" onClick={() => setCheckoutOpen(true)}>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="rounded-full px-4 font-bold"
+                    onClick={() => setCheckoutOpen(true)}
+                  >
                     Upgrade
                   </Button>
                 </>
@@ -309,7 +331,7 @@ function ProfileEditor() {
             size="sm"
             onClick={handleManualSave}
             disabled={savingProfile}
-            className="gap-1.5 text-xs font-bold"
+            className="gap-1.5 rounded-full px-5 text-xs font-bold text-white bg-[#5738F5] hover:bg-[#4328D9]"
           >
             {savingProfile ? "Saving..." : "Save Payments"}
           </Button>
@@ -326,12 +348,13 @@ function ProfileEditor() {
 
       <Card
         title="Social links"
+        desc="Profile links shown as icons under your bio."
         action={
           <Button
             size="sm"
             onClick={handleManualSave}
             disabled={savingProfile}
-            className="gap-1.5 text-xs font-bold"
+            className="gap-1.5 rounded-full px-5 text-xs font-bold text-white bg-[#5738F5] hover:bg-[#4328D9]"
           >
             {savingProfile ? "Saving..." : "Save Socials"}
           </Button>
@@ -383,18 +406,20 @@ function SeoCard({ profile }: { profile: Profile }) {
   const [saving, setSaving] = useState(false);
   const [initialized, setInitialized] = useState(false);
 
-  const { data: seoBlock } = useQuery({
+  const seoQuery = useQuery({
     queryKey: ["seo-block", profile.id],
     queryFn: async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("blocks")
         .select("*")
         .eq("profile_id", profile.id)
         .eq("type", "seo")
         .maybeSingle();
+      if (error) throw error;
       return data;
     },
   });
+  const seoBlock = seoQuery.data;
 
   useEffect(() => {
     if (seoBlock && !initialized) {
@@ -406,7 +431,12 @@ function SeoCard({ profile }: { profile: Profile }) {
     }
   }, [seoBlock, initialized]);
 
+  const lastSavedSeo = useRef<string | null>(null);
+
   async function saveSeo(t = title, d = desc, img = ogImage) {
+    if (seoQuery.isLoading || seoQuery.isError) return;
+    const key = JSON.stringify([t.trim(), d.trim(), img]);
+    if (lastSavedSeo.current === key) return;
     setSaving(true);
     const payload = {
       meta_title: t.trim() || null,
@@ -434,9 +464,10 @@ function SeoCard({ profile }: { profile: Profile }) {
     if (error) {
       toast.error(error.message || SAVE_ERROR);
     } else {
+      lastSavedSeo.current = key;
       await qc.invalidateQueries({ queryKey: ["seo-block", profile.id] });
       flashSaved();
-      toast.success("SEO settings saved!");
+      toast.success("Sharing settings saved.");
     }
   }
 
@@ -452,13 +483,24 @@ function SeoCard({ profile }: { profile: Profile }) {
           size="sm"
           disabled={saving || uploading}
           onClick={() => saveSeo(title, desc, ogImage)}
-          className="gap-1.5 text-xs font-bold"
+          className="gap-1.5 rounded-full px-5 text-xs font-bold text-white bg-[#5738F5] hover:bg-[#4328D9]"
         >
           {saving ? "Saving..." : "Save SEO"}
         </Button>
       }
     >
       <div className="space-y-4">
+        {seoQuery.isLoading && (
+          <p className="text-xs font-semibold text-muted-foreground">Loading saved SEO settings…</p>
+        )}
+        {seoQuery.isError && (
+          <p role="alert" className="text-xs font-semibold text-destructive">
+            Couldn&apos;t load saved SEO settings. Saving is paused so nothing is overwritten.{" "}
+            <button type="button" className="underline" onClick={() => seoQuery.refetch()}>
+              Try again
+            </button>
+          </p>
+        )}
         <Field
           label="Page Title (Meta Title)"
           htmlFor="seo-title"
@@ -499,7 +541,7 @@ function SeoCard({ profile }: { profile: Profile }) {
         >
           <div className="space-y-3">
             {ogImage && (
-              <div className="relative w-full max-w-sm overflow-hidden rounded-xl border border-border">
+              <div className="relative w-full max-w-sm overflow-hidden rounded-2xl border border-primary/10">
                 <img
                   src={ogImage}
                   alt="Social Preview"
@@ -508,7 +550,7 @@ function SeoCard({ profile }: { profile: Profile }) {
                 <Button
                   size="sm"
                   variant="destructive"
-                  className="absolute top-2 right-2 text-xs h-7"
+                  className="absolute top-2 right-2 min-h-11 text-xs"
                   onClick={async () => {
                     setOgImage(null);
                     await saveSeo(title, desc, null);
@@ -538,7 +580,7 @@ function SeoCard({ profile }: { profile: Profile }) {
                   setUploading(false);
                 }
               }}
-              className="text-sm"
+              className="max-w-full text-sm file:mr-3 file:rounded-full file:border-0 file:bg-[#EEEAFE] file:px-4 file:py-2 file:text-xs file:font-bold file:text-[#4328D9]"
             />
           </div>
         </Field>
@@ -546,27 +588,33 @@ function SeoCard({ profile }: { profile: Profile }) {
         {/* Live Search & Social Share Card Preview */}
         <div className="pt-2">
           <p className="text-xs font-bold text-foreground mb-2">Live Preview (Search & Social)</p>
-          <div className="rounded-xl border border-border/80 bg-pale/40 p-4 space-y-3">
+          <div className="space-y-3 rounded-2xl border border-primary/10 bg-lavender/40 p-4">
             {/* Google snippet preview */}
-            <div className="rounded-lg bg-background p-3 border border-border text-left shadow-sm">
-              <span className="text-[11px] text-muted-foreground block truncate">
+            <div className="rounded-2xl border border-primary/10 bg-white p-3.5 text-left shadow-sm">
+              <span
+                className="text-[11px] text-muted-foreground block truncate"
+                title={`https://${PUBLIC_HOST}/${profile.username}`}
+              >
                 https://{PUBLIC_HOST}/{profile.username}
               </span>
-              <p className="text-sm font-semibold text-[#1a0dab] dark:text-[#8ab4f8] truncate mt-0.5">
+              <p
+                className="text-sm font-semibold text-[#1a0dab] truncate mt-0.5"
+                title={previewTitle}
+              >
                 {previewTitle}
               </p>
               <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5">{previewDesc}</p>
             </div>
 
             {/* Social card preview */}
-            <div className="overflow-hidden rounded-lg border border-border bg-card shadow-sm max-w-sm">
+            <div className="max-w-sm overflow-hidden rounded-2xl border border-primary/10 bg-white shadow-sm">
               <div className="aspect-[1.91/1] w-full bg-lavender flex items-center justify-center overflow-hidden">
                 {ogImage ? (
                   <img src={ogImage} alt="" className="h-full w-full object-cover" />
                 ) : (
                   <div className="flex flex-col items-center justify-center p-4 text-center">
                     <span className="text-sm font-bold text-violet-ink">
-                      qrslice.com/{profile.username}
+                      {PUBLIC_HOST}/{profile.username}
                     </span>
                     <span className="text-[11px] text-primary mt-1 font-semibold">
                       One link. Everything you are.
@@ -578,7 +626,12 @@ function SeoCard({ profile }: { profile: Profile }) {
                 <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider block">
                   {PUBLIC_HOST}
                 </span>
-                <p className="text-xs font-bold text-foreground truncate mt-0.5">{previewTitle}</p>
+                <p
+                  className="text-xs font-bold text-foreground truncate mt-0.5"
+                  title={previewTitle}
+                >
+                  {previewTitle}
+                </p>
                 <p className="text-[11px] text-muted-foreground line-clamp-1 mt-0.5">
                   {previewDesc}
                 </p>
@@ -592,6 +645,7 @@ function SeoCard({ profile }: { profile: Profile }) {
             size="sm"
             disabled={saving || uploading}
             onClick={() => saveSeo(title, desc, ogImage)}
+            className="rounded-full px-5 text-xs font-bold text-white bg-[#5738F5] hover:bg-[#4328D9]"
           >
             {saving ? "Saving..." : "Save SEO settings"}
           </Button>
@@ -633,19 +687,24 @@ function UsernameCard({ profile }: { profile: Profile }) {
       title="Your link"
       action={
         !editing && (
-          <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
+          <Button
+            size="sm"
+            variant="outline"
+            className="rounded-full px-4 font-bold"
+            onClick={() => setEditing(true)}
+          >
             Change
           </Button>
         )
       }
     >
       {!editing ? (
-        <p className="font-semibold text-violet-ink">
+        <p className="inline-flex max-w-full break-all rounded-2xl border border-primary/15 bg-lavender/70 px-4 py-2 font-bold text-[#4328D9] sm:rounded-full">
           {PUBLIC_HOST}/{profile.username}
         </p>
       ) : (
         <div className="space-y-2">
-          <div className="flex items-center rounded-xl border border-input focus-within:ring-2 focus-within:ring-ring">
+          <div className="flex items-center rounded-full border border-primary/20 bg-white focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/15">
             <span className="pl-3 text-muted-foreground">{PUBLIC_HOST}/</span>
             <input
               aria-label="Username"

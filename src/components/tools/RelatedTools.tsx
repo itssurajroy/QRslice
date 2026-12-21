@@ -1,22 +1,64 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Sparkles } from "lucide-react";
-import { getRelatedTools, getToolById, generateToolJsonLd } from "@/lib/tools-catalog";
+import { ArrowRight } from "lucide-react";
+import { getRelatedTools, type ToolItem } from "@/lib/tools-catalog";
 
-export function ToolJsonLd({ toolId }: { toolId: string }) {
-  const tool = getToolById(toolId);
-  if (!tool) return null;
-  const schema = generateToolJsonLd(tool);
+/**
+ * Kept for existing callers. Tool structured data is emitted once by
+ * buildToolHead in the route head (SoftwareApplication + breadcrumb);
+ * rendering it here too duplicated the same schema in the body.
+ */
+export function ToolJsonLd(_props: { toolId: string }) {
+  return null;
+}
+
+/**
+ * One tool card for the directory, popular row and related-tools grids.
+ * Hover and keyboard focus get the same treatment: a small lift, violet
+ * border, filled icon tile, sliding arrow and a deeper shadow. All
+ * movement is disabled under prefers-reduced-motion.
+ */
+export function ToolCard({ tool }: { tool: ToolItem }) {
+  const Icon = tool.icon;
   return (
-    <script
-      type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
-    />
+    <Link
+      to={tool.href}
+      draggable={false}
+      className="group flex h-full min-h-[228px] flex-col rounded-2xl border border-[#E4DEFF] bg-white p-5 shadow-sm outline-none select-none [touch-action:pan-y] transition duration-200 ease-out hover:-translate-y-1 hover:border-[#5738F5] hover:shadow-[0_16px_36px_rgba(67,40,217,0.16)] focus-visible:-translate-y-1 focus-visible:border-[#5738F5] focus-visible:shadow-[0_16px_36px_rgba(67,40,217,0.16)] focus-visible:ring-4 focus-visible:ring-[#5738F5]/35 motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:focus-visible:translate-y-0"
+    >
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#EEEAFE] text-[#4328D9] transition-colors duration-200 group-hover:bg-[#5738F5] group-hover:text-white group-focus-visible:bg-[#5738F5] group-focus-visible:text-white motion-reduce:transition-none">
+          <Icon className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+        </div>
+        <span className="min-w-0 max-w-[60%] truncate text-right text-[11px] font-extrabold uppercase leading-snug tracking-wider text-[#6B6584]">
+          {tool.categoryLabel}
+        </span>
+      </div>
+      <h3 className="mt-4 line-clamp-2 text-base font-extrabold leading-snug tracking-tight text-[#17142B] transition-colors duration-200 group-hover:text-[#4328D9] group-focus-visible:text-[#4328D9] motion-reduce:transition-none">
+        {tool.name}
+      </h3>
+      <p className="mt-1.5 line-clamp-2 text-sm font-medium leading-relaxed text-[#4B4566]">
+        {tool.tagline}
+      </p>
+      <div className="mt-auto pt-4">
+        <p className="border-t border-[#E4DEFF] pt-3 text-xs font-bold text-[#6B6584]">
+          {tool.outputLabel}
+        </p>
+        <span className="mt-2.5 inline-flex items-center gap-1.5 text-sm font-extrabold text-[#4328D9]">
+          {tool.ctaLabel || "Open tool"}
+          <ArrowRight
+            className="h-4 w-4 transition-transform duration-200 ease-out group-hover:translate-x-1 group-focus-visible:translate-x-1 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0 motion-reduce:group-focus-visible:translate-x-0"
+            strokeWidth={2}
+            aria-hidden="true"
+          />
+        </span>
+      </div>
+    </Link>
   );
 }
 
 export function RelatedTools({
   currentToolId,
-  limit = 3,
+  limit = 4,
   className = "",
 }: {
   currentToolId: string;
@@ -27,51 +69,30 @@ export function RelatedTools({
   if (!related || related.length === 0) return null;
 
   return (
-    <section className={`mt-16 border-t border-border/70 pt-12 ${className}`}>
-      <div className="flex flex-col items-center text-center mb-8">
-        <div className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary mb-2">
-          <Sparkles className="h-3.5 w-3.5" />
-          Complementary Tools
-        </div>
-        <h2 className="text-2xl font-black text-violet-ink sm:text-3xl">Related Free Tools</h2>
-        <p className="mt-2 text-xs md:text-sm text-muted-foreground max-w-xl">
-          Boost your workflow with complementary 100% free QR, audience, and monetization utilities.
-        </p>
+    <section
+      className={`mt-12 rounded-2xl border border-[#E4DEFF] bg-white p-5 shadow-sm sm:p-6 lg:p-8 [font-family:'Plus_Jakarta_Sans',ui-sans-serif,system-ui,sans-serif] ${className}`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-balance text-2xl font-black tracking-tight text-[#17142B]">
+          Related tools
+        </h2>
+        <Link
+          to="/tools"
+          className="group inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[#DDD6FE] bg-white px-4 py-2 text-sm font-extrabold text-[#4328D9] outline-none transition-colors duration-200 hover:border-[#5738F5] hover:bg-[#EEEAFE] focus-visible:border-[#5738F5] focus-visible:bg-[#EEEAFE] focus-visible:ring-4 focus-visible:ring-[#5738F5]/35 motion-reduce:transition-none"
+        >
+          View all tools
+          <ArrowRight
+            className="h-4 w-4 transition-transform duration-200 ease-out group-hover:translate-x-1 group-focus-visible:translate-x-1 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0 motion-reduce:group-focus-visible:translate-x-0"
+            strokeWidth={2}
+            aria-hidden="true"
+          />
+        </Link>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {related.map((tool) => {
-          const Icon = tool.icon;
-          return (
-            <Link
-              key={tool.id}
-              to={tool.href}
-              className="group relative flex flex-col justify-between rounded-2xl border border-border bg-card p-5 transition-all hover:border-primary/40 hover:shadow-md hover:-translate-y-0.5"
-            >
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-lavender/80 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
-                    <Icon className="h-5 w-5" />
-                  </div>
-                  <span className="rounded-full bg-pale px-2.5 py-0.5 text-[10px] font-bold text-muted-foreground border border-border">
-                    {tool.badge}
-                  </span>
-                </div>
-                <h3 className="font-bold text-foreground text-sm group-hover:text-primary transition-colors">
-                  {tool.name}
-                </h3>
-                <p className="mt-1.5 text-xs text-muted-foreground line-clamp-2 leading-relaxed">
-                  {tool.tagline}
-                </p>
-              </div>
-
-              <div className="mt-4 flex items-center gap-1 text-xs font-bold text-primary">
-                <span>{tool.ctaLabel || "Try Tool"}</span>
-                <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
-              </div>
-            </Link>
-          );
-        })}
+      <div className="mt-5 grid auto-rows-fr gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {related.map((tool) => (
+          <ToolCard key={tool.id} tool={tool} />
+        ))}
       </div>
     </section>
   );

@@ -1,5 +1,17 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render as rtlRender, screen, fireEvent, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+
+// PublicPageView branding renders Logo, which reads site settings via
+// React Query, so every render needs a QueryClientProvider.
+const render = (ui: React.ReactElement) =>
+  rtlRender(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      {ui}
+    </QueryClientProvider>,
+  );
 import React from "react";
 import type { Block, BlockData, Profile } from "@/lib/types";
 import { PublicPageView } from "@/components/profile/PublicPageView";

@@ -17,7 +17,7 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
     const access = await checkAccess();
     return { access };
   },
-  head: () => panelHead("Dashboard", "Manage your QRslice creator page."),
+  head: () => panelHead("Dashboard", "Your QRslice page."),
   pendingComponent: DashboardPending,
   component: DashboardLayout,
 });

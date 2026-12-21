@@ -1147,7 +1147,31 @@ export type Database = {
       };
     };
     Views: {
-      [_ in never]: never;
+      public_profiles: {
+        Row: {
+          avatar_url: string | null;
+          background: string | null;
+          bio: string;
+          created_at: string;
+          custom_domain: string | null;
+          display_name: string;
+          id: string;
+          instagram: string | null;
+          linkedin: string | null;
+          plan: string;
+          qr_color: string | null;
+          remove_branding: boolean;
+          theme: string;
+          updated_at: string;
+          username: string;
+          verified_badge: string | null;
+          verified_at: string | null;
+          verified_category: string | null;
+          x_url: string | null;
+          youtube: string | null;
+        };
+        Relationships: [];
+      };
     };
     Functions: {
       account_active: { Args: { _user: string }; Returns: boolean };

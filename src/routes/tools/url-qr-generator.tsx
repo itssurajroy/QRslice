@@ -1,15 +1,6 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import {
-  Link as LinkIcon,
-  Sparkles,
-  ExternalLink,
-  ShieldCheck,
-  Check,
-  ArrowRight,
-  Sliders,
-  HelpCircle,
-} from "lucide-react";
+import { Link as LinkIcon, ExternalLink } from "lucide-react";
 import { MarketingNav, MarketingFooter } from "@/components/landing/MarketingNav";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,98 +10,83 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { SharedQrPreview, QrSliceConversionCard } from "@/components/qr/SharedQrComponents";
+import { QrSliceConversionCard } from "@/components/qr/SharedQrComponents";
 import type { QrErrorCorrectionLevel } from "@/lib/qr-engine";
 import { buildToolHead } from "@/lib/tools-catalog";
+import { useToolOpen } from "@/lib/tool-analytics";
 import { RelatedTools, ToolJsonLd } from "@/components/tools/RelatedTools";
-import { safeUrl } from "@/lib/validation";
+import { ToolGuide } from "@/components/tools/ToolGuide";
+import {
+  QrDesignPanel,
+  QrPreviewCard,
+  ToolHero,
+  defaultDesign,
+  errorCls,
+  hintCls,
+  labelCls,
+  pillInputCls,
+  toolCardCls,
+  useQrPlan,
+  type QrDesign,
+} from "@/components/tools/QrToolKit";
+import { validateQrUrlInput } from "@/lib/validation";
 
 export const Route = createFileRoute("/tools/url-qr-generator")({
   head: () => buildToolHead("url-qr-generator"),
   component: UrlQrGeneratorPage,
 });
 
-const COLOR_PRESETS = [
-  { name: "Violet Ink", hex: "#2E1065" },
-  { name: "Primary Violet", hex: "#7C3AED" },
-  { name: "Deep Navy", hex: "#0F172A" },
-  { name: "Pure Black", hex: "#000000" },
-  { name: "Forest Green", hex: "#059669" },
-  { name: "Crimson", hex: "#E11D48" },
-];
-
-const BG_PRESETS = [
-  { name: "Pure White", hex: "#FFFFFF" },
-  { name: "Soft Lavender", hex: "#EDE9FE" },
-  { name: "Light Gray", hex: "#F8FAFC" },
-  { name: "Transparent", hex: "#00000000" },
-];
-
 function UrlQrGeneratorPage() {
+  useToolOpen("url-qr-generator");
+  const { isPro } = useQrPlan();
   const [urlInput, setUrlInput] = useState("https://qrslice.com");
-  const [darkColor, setDarkColor] = useState("#2E1065");
-  const [lightColor, setLightColor] = useState("#FFFFFF");
   const [ecLevel, setEcLevel] = useState<QrErrorCorrectionLevel>("M");
+  const [design, setDesign] = useState<QrDesign>(() => defaultDesign("SCAN ME"));
 
-  const sanitizedUrl = urlInput.trim();
-  const candidateUrl =
-    sanitizedUrl.startsWith("http://") || sanitizedUrl.startsWith("https://")
-      ? sanitizedUrl
-      : sanitizedUrl
-        ? `https://${sanitizedUrl}`
-        : "";
-  const verifiedUrl = safeUrl(candidateUrl);
-  const testUrl = verifiedUrl || "https://qrslice.com";
+  const validation = validateQrUrlInput(urlInput);
+  const verifiedUrl = validation.ok ? validation.url : null;
+  const valid = validation.ok;
+  const urlError = validation.ok ? null : validation.error;
 
   return (
-    <div className="min-h-screen bg-background text-foreground antialiased selection:bg-lavender selection:text-violet-ink">
+    <div className="min-h-screen bg-[#F4F1FF] [font-family:'Plus_Jakarta_Sans',ui-sans-serif,system-ui,sans-serif] text-[#17142B] antialiased selection:bg-[#EEEAFE]">
       <ToolJsonLd toolId="url-qr-generator" />
       <MarketingNav />
 
       <main id="main-content" tabIndex={-1}>
-        {/* Header */}
-        <section className="relative overflow-hidden pt-12 pb-8 md:pt-20 md:pb-12 text-center">
-          <div className="container-app max-w-3xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-lavender/80 px-4 py-1.5 text-xs font-bold text-violet-ink mb-4">
-              <Sparkles className="h-3.5 w-3.5 text-primary" />
-              100% Free URL QR Code Generator
-            </div>
-            <h1 className="text-3xl font-extrabold tracking-tight text-violet-ink sm:text-4xl md:text-5xl">
-              URL QR Code Generator
-            </h1>
-            <p className="mt-3 text-base text-muted-foreground md:text-lg">
-              Instantly turn any website link into a scannable, custom-colored QR code with genuine
-              vector SVG and PNG downloads.
-            </p>
-          </div>
-        </section>
+        <ToolHero
+          title="URL QR Code Generator"
+          subtitle="Turn any website link into a scannable QR code with PNG and genuine vector SVG downloads. No sign-up needed."
+        />
 
-        {/* Interactive Tool Main Area */}
-        <section className="pb-16 md:pb-24">
-          <div className="container-app max-w-5xl">
-            <div className="grid gap-8 lg:grid-cols-12 items-start">
-              {/* Left Controls (7 cols) */}
-              <div className="lg:col-span-7 min-w-0 space-y-6 rounded-3xl border border-border bg-card p-5 sm:p-6 md:p-8 shadow-sm">
+        <section className="relative z-10 pt-2 pb-16 md:pb-24">
+          <div className="mx-auto w-full max-w-[1400px] px-6 lg:px-10">
+            <div className="grid items-start gap-6 lg:grid-cols-12">
+              <div className={`space-y-6 lg:col-span-7 ${toolCardCls}`}>
                 <div>
-                  <label htmlFor="url-input" className="block text-sm font-bold text-foreground">
-                    Target Website URL
+                  <label htmlFor="url-input" className={labelCls}>
+                    Target website URL
                   </label>
-                  <div className="mt-2 flex items-center rounded-2xl border border-border bg-background p-1.5 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20">
-                    <LinkIcon className="h-4 w-4 ml-3 text-muted-foreground shrink-0" />
+                  <div className="relative mt-2">
+                    <LinkIcon className="pointer-events-none absolute left-5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B6584]" />
                     <Input
                       id="url-input"
                       type="url"
+                      inputMode="url"
+                      autoComplete="url"
                       value={urlInput}
                       onChange={(e) => setUrlInput(e.target.value)}
                       placeholder="https://yourwebsite.com/landing"
-                      className="border-0 shadow-none focus-visible:ring-0 text-sm min-w-0"
+                      aria-invalid={Boolean(urlError)}
+                      aria-describedby={urlError ? "url-input-error" : "url-input-hint"}
+                      className={`${pillInputCls} pl-12 ${verifiedUrl ? "pr-24" : ""}`}
                     />
                     {verifiedUrl && (
                       <Button
                         size="sm"
                         variant="ghost"
                         asChild
-                        className="gap-1 text-xs text-primary shrink-0"
+                        className="absolute right-2 top-1/2 h-9 -translate-y-1/2 gap-1 rounded-xl px-3 text-xs font-extrabold text-[#4328D9] hover:bg-[#EEEAFE]"
                       >
                         <a href={verifiedUrl} target="_blank" rel="noopener noreferrer">
                           Test <ExternalLink className="h-3.5 w-3.5" />
@@ -118,96 +94,30 @@ function UrlQrGeneratorPage() {
                       </Button>
                     )}
                   </div>
-                  {sanitizedUrl && !verifiedUrl && (
-                    <p className="mt-1.5 text-xs text-destructive">
-                      Enter a valid public https:// URL to preview and test safely.
+                  {urlError ? (
+                    <p id="url-input-error" role="alert" className={errorCls}>
+                      {urlError}
+                    </p>
+                  ) : (
+                    <p id="url-input-hint" className={hintCls}>
+                      The QR encodes this exact link. It never expires and has no redirect.
                     </p>
                   )}
                 </div>
 
-                {/* Color Customization */}
-                <div className="pt-4 border-t border-border">
-                  <span className="block text-sm font-bold text-foreground mb-3">
-                    Foreground QR Color
+                <div>
+                  <span id="url-ec-label" className={labelCls}>
+                    Error correction level
                   </span>
-                  <div className="flex flex-wrap items-center gap-2 mb-3">
-                    {COLOR_PRESETS.map((p) => (
-                      <button
-                        key={p.hex}
-                        type="button"
-                        onClick={() => setDarkColor(p.hex)}
-                        className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ${
-                          darkColor === p.hex
-                            ? "border-primary bg-lavender text-violet-ink ring-2 ring-primary/20"
-                            : "border-border hover:bg-pale"
-                        }`}
-                      >
-                        <span
-                          className="h-3 w-3 rounded-full border"
-                          style={{ backgroundColor: p.hex }}
-                        />
-                        {p.name}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-3">
-                    <label htmlFor="url-qr-hex" className="text-xs text-muted-foreground">
-                      Custom Hex:
-                    </label>
-                    <input
-                      type="color"
-                      aria-label="Custom foreground color picker"
-                      value={
-                        darkColor.startsWith("#") && darkColor.length === 7 ? darkColor : "#2E1065"
-                      }
-                      onChange={(e) => setDarkColor(e.target.value)}
-                      className="h-8 w-12 rounded cursor-pointer border border-border bg-transparent p-0.5"
-                    />
-                    <Input
-                      id="url-qr-hex"
-                      value={darkColor}
-                      onChange={(e) => setDarkColor(e.target.value)}
-                      className="w-32 text-xs font-mono"
-                    />
-                  </div>
-                </div>
-
-                {/* Background Color */}
-                <div className="pt-4 border-t border-border">
-                  <span className="block text-sm font-bold text-foreground mb-3">
-                    Background Color
-                  </span>
-                  <div className="flex flex-wrap items-center gap-2 mb-3">
-                    {BG_PRESETS.map((p) => (
-                      <button
-                        key={p.hex}
-                        type="button"
-                        onClick={() => setLightColor(p.hex)}
-                        className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ${
-                          lightColor === p.hex
-                            ? "border-primary bg-lavender text-violet-ink ring-2 ring-primary/20"
-                            : "border-border hover:bg-pale"
-                        }`}
-                      >
-                        <span
-                          className="h-3 w-3 rounded-full border"
-                          style={{ backgroundColor: p.hex === "#00000000" ? "#fff" : p.hex }}
-                        />
-                        {p.name}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Error Correction Level */}
-                <div className="pt-4 border-t border-border">
-                  <span className="block text-sm font-bold text-foreground mb-2">
-                    Error Correction Level
-                  </span>
-                  <p className="text-xs text-muted-foreground mb-3">
-                    Higher redundancy allows the QR code to be scanned even if damaged or obscured.
+                  <p className={hintCls}>
+                    Higher redundancy keeps the code scannable if it is scratched or partly covered.
+                    A center logo (Pro) always uses High.
                   </p>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <div
+                    role="group"
+                    aria-labelledby="url-ec-label"
+                    className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4"
+                  >
                     {[
                       { id: "L" as const, name: "Low", pct: "7%" },
                       { id: "M" as const, name: "Medium", pct: "15%" },
@@ -218,95 +128,109 @@ function UrlQrGeneratorPage() {
                         key={level.id}
                         type="button"
                         onClick={() => setEcLevel(level.id)}
-                        className={`flex flex-col items-center rounded-xl border p-2.5 text-center transition ${
+                        aria-pressed={ecLevel === level.id}
+                        className={`flex min-h-11 flex-col items-center justify-center rounded-xl border px-3 py-2.5 text-center outline-none transition focus-visible:ring-4 focus-visible:ring-[#5738F5]/30 ${
                           ecLevel === level.id
-                            ? "border-primary bg-lavender/50 text-violet-ink font-bold"
-                            : "border-border hover:bg-pale text-muted-foreground"
+                            ? "border-[#5738F5] bg-[#5738F5] font-extrabold text-white shadow-sm"
+                            : "border-[#DDD6FE] bg-white font-bold text-[#4B4566] hover:bg-[#EEEAFE]/60"
                         }`}
                       >
                         <span className="text-xs">{level.name}</span>
-                        <span className="text-[10px] opacity-75">{level.pct}</span>
+                        <span className="text-[10px] opacity-80">{level.pct} recovery</span>
                       </button>
                     ))}
                   </div>
                 </div>
+
+                <QrDesignPanel isPro={isPro} design={design} onChange={setDesign} />
               </div>
 
-              {/* Right Live Preview (5 cols) */}
-              <div className="lg:col-span-5 min-w-0">
-                <SharedQrPreview
-                  payload={testUrl}
-                  darkColor={darkColor}
-                  lightColor={lightColor}
+              <div className="min-w-0 lg:sticky lg:top-24 lg:col-span-5">
+                <QrPreviewCard
+                  toolSlug="url-qr-generator"
+                  payload={verifiedUrl ?? ""}
+                  valid={valid}
+                  invalidMessage="Enter a valid URL and your QR code will appear here."
+                  design={design}
+                  isPro={isPro}
                   errorCorrectionLevel={ecLevel}
                   fileNamePrefix="qrslice-url-qr"
                 />
               </div>
             </div>
 
-            {/* Educational Content & Use Cases */}
-            <div className="mt-16 grid gap-8 md:grid-cols-3">
-              <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-                <h3 className="font-bold text-foreground text-base">Print &amp; Merch Ready</h3>
-                <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
-                  Download vector SVG or 1024px PNG for posters, packaging, stickers, and business
-                  cards without pixelation.
-                </p>
-              </div>
-              <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-                <h3 className="font-bold text-foreground text-base">Video Outros &amp; Streams</h3>
-                <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
-                  Drop your QR code onto YouTube outros, stream overlays, or slides so viewers scan
-                  and open your link instantly.
-                </p>
-              </div>
-              <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-                <h3 className="font-bold text-foreground text-base">Permanent &amp; Direct</h3>
-                <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
-                  Static codes embed your URL directly into the matrix. Zero redirects, zero
-                  expiration, and zero middleman limits.
-                </p>
-              </div>
+            <div className="mt-12 grid auto-rows-fr gap-4 md:grid-cols-3">
+              {[
+                {
+                  title: "Print and merch ready",
+                  body: "Download vector SVG for posters, packaging, stickers, and business cards. Free PNG is 512px; Pro PNG is 1024px.",
+                },
+                {
+                  title: "Video outros and streams",
+                  body: "Drop your QR code onto YouTube outros, stream overlays, or slides so viewers scan and open your link.",
+                },
+                {
+                  title: "Permanent and direct",
+                  body: "Static codes embed your URL directly into the matrix. No redirects and no expiration.",
+                },
+              ].map((card) => (
+                <div
+                  key={card.title}
+                  className="h-full rounded-2xl border border-[#E4DEFF] bg-white p-5 shadow-sm"
+                >
+                  <h3 className="text-base font-black text-[#17142B]">{card.title}</h3>
+                  <p className="mt-2 text-sm font-medium leading-relaxed text-[#4B4566]">
+                    {card.body}
+                  </p>
+                </div>
+              ))}
             </div>
 
-            {/* FAQ Accordion */}
-            <div className="mt-12 rounded-3xl border border-border bg-card p-8">
-              <h2 className="text-xl font-bold text-violet-ink mb-6">Frequently Asked Questions</h2>
+            <div className="mt-8 rounded-2xl border border-[#E4DEFF] bg-white p-5 shadow-sm sm:p-6">
+              <h2 className="mb-4 text-xl font-black text-[#17142B]">Frequently asked questions</h2>
               <Accordion type="single" collapsible className="w-full">
                 <AccordionItem value="faq-1">
-                  <AccordionTrigger className="text-left font-semibold text-sm">
+                  <AccordionTrigger className="min-h-11 rounded-lg text-left text-sm font-bold outline-none focus-visible:ring-4 focus-visible:ring-[#5738F5]/25">
                     Do these URL QR codes ever expire?
                   </AccordionTrigger>
-                  <AccordionContent className="text-xs text-muted-foreground leading-relaxed">
-                    No. The destination URL is encoded directly into the QR matrix. It works forever
-                    with zero expiration and zero redirects.
+                  <AccordionContent className="text-sm font-medium leading-relaxed text-[#4B4566]">
+                    No. The destination URL is encoded directly into the QR matrix, so it works
+                    without expiration or redirects.
                   </AccordionContent>
                 </AccordionItem>
                 <AccordionItem value="faq-2">
-                  <AccordionTrigger className="text-left font-semibold text-sm">
-                    PNG vs SVG: Which one should I download?
+                  <AccordionTrigger className="min-h-11 rounded-lg text-left text-sm font-bold outline-none focus-visible:ring-4 focus-visible:ring-[#5738F5]/25">
+                    PNG vs SVG: which one should I download?
                   </AccordionTrigger>
-                  <AccordionContent className="text-xs text-muted-foreground leading-relaxed">
-                    Download PNG (1024px) for screens, social posts, and slides. Download SVG for
-                    merchandise, packaging, apparel tags, and print shops.
+                  <AccordionContent className="text-sm font-medium leading-relaxed text-[#4B4566]">
+                    Download PNG for screens, social posts, and slides (512px on Free, 1024px on
+                    Pro). Download SVG for merchandise, packaging, apparel tags, and print shops.
                   </AccordionContent>
                 </AccordionItem>
                 <AccordionItem value="faq-3">
-                  <AccordionTrigger className="text-left font-semibold text-sm">
+                  <AccordionTrigger className="min-h-11 rounded-lg text-left text-sm font-bold outline-none focus-visible:ring-4 focus-visible:ring-[#5738F5]/25">
                     Can I change the destination link after printing?
                   </AccordionTrigger>
-                  <AccordionContent className="text-xs text-muted-foreground leading-relaxed">
+                  <AccordionContent className="text-sm font-medium leading-relaxed text-[#4B4566]">
                     Static QR codes cannot be edited once printed. For links you can update anytime
-                    without reprinting, claim a free dynamic QRslice page.
+                    without reprinting, create a free QRslice page and encode that page link
+                    instead.
+                  </AccordionContent>
+                </AccordionItem>
+                <AccordionItem value="faq-4">
+                  <AccordionTrigger className="min-h-11 rounded-lg text-left text-sm font-bold outline-none focus-visible:ring-4 focus-visible:ring-[#5738F5]/25">
+                    Why does my free download say &ldquo;Made with QRslice&rdquo;?
+                  </AccordionTrigger>
+                  <AccordionContent className="text-sm font-medium leading-relaxed text-[#4B4566]">
+                    Free downloads carry a small caption below the code. Pro and Business plans
+                    remove the caption and unlock custom colors, frames, and a center logo.
                   </AccordionContent>
                 </AccordionItem>
               </Accordion>
             </div>
 
-            {/* Related Free Tools */}
+            <ToolGuide toolId="url-qr-generator" />
             <RelatedTools currentToolId="url-qr-generator" />
-
-            {/* Conversion CTA */}
             <QrSliceConversionCard toolContext="website link" />
           </div>
         </section>

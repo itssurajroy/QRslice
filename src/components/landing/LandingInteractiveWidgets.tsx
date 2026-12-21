@@ -1,35 +1,53 @@
-import React, { useState, useMemo } from "react";
+import React, { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import {
-  QrCode,
-  Sparkles,
-  Download,
-  Copy,
-  Check,
-  ArrowRight,
-  TrendingUp,
-  Percent,
-  CheckCircle2,
-  X,
-  IndianRupee,
-  Layers,
-  Smartphone,
-  ShieldCheck,
-  Zap,
-  ShoppingBag,
-  ExternalLink,
-  Sliders,
-} from "lucide-react";
+import { QrCode, Download, Check, ArrowRight, CheckCircle2 } from "lucide-react";
+import QRCode from "qrcode";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
 import { toast } from "sonner";
 import { renderCompositeQrSvg } from "@/lib/qr-engine";
+import { openAuthModal } from "@/components/auth/AuthModal";
 
 /**
  * 1. Live Interactive Mini QR Builder Widget
  * Lets landing page visitors generate, customize, and test a real dynamic QR code right on the homepage.
  */
+/**
+ * Synchronous first-paint QR for the demo's default state, built with
+ * QRCode.create (already bundled via @/lib/qr-engine). This makes a real,
+ * scannable QR render on the very first paint — server and client alike —
+ * instead of an empty box while the framed composite SVG resolves async.
+ * The framed composite then swaps in via the layout effect below.
+ */
+function buildInitialDemoQrSvg(): string {
+  try {
+    const qr = QRCode.create("https://qrslice.com/creator", {
+      errorCorrectionLevel: "M",
+    });
+    const size = qr.modules.size;
+    const data = qr.modules.data;
+    const margin = 2;
+    const total = size + margin * 2;
+    let path = "";
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        if (data[y * size + x]) {
+          path += `M${x + margin} ${y + margin}h1v1h-1z`;
+        }
+      }
+    }
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" role="img" aria-label="QR code for https://qrslice.com/creator"><rect width="100%" height="100%" fill="#FFFFFF"/><path d="${path}" fill="#5738F5"/></svg>`;
+  } catch {
+    return "";
+  }
+}
+
+// Run before paint on the client so the framed composite replaces the
+// synchronous QR without a visible blank/loading state; plain effect on SSR.
+const useIsomorphicLayoutEffect =
+  typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
+
 export function LiveMiniQrDemo() {
   const [targetUrl, setTargetUrl] = useState("https://qrslice.com/creator");
   const [darkColor, setDarkColor] = useState("#5738F5");
@@ -37,10 +55,13 @@ export function LiveMiniQrDemo() {
     "banner-bottom",
   );
   const [frameLabel, setFrameLabel] = useState("SCAN ME");
-  const [svgOutput, setSvgOutput] = useState<string>("");
+  const [svgOutput, setSvgOutput] = useState<string>(buildInitialDemoQrSvg);
+  const [qrError, setQrError] = useState(false);
 
-  // Generate genuine vector SVG live
-  React.useEffect(() => {
+  // Generate genuine framed vector SVG live. The previous SVG stays on
+  // screen while the next one renders, so the preview never blanks and
+  // the download button never sits disabled waiting on a re-render.
+  useIsomorphicLayoutEffect(() => {
     let active = true;
     const payload = targetUrl.trim() || "https://qrslice.com";
     void renderCompositeQrSvg({
@@ -53,10 +74,14 @@ export function LiveMiniQrDemo() {
       errorCorrectionLevel: "M",
     })
       .then((svg) => {
-        if (active) setSvgOutput(svg);
+        if (active) {
+          setSvgOutput(svg);
+          setQrError(false);
+        }
       })
       .catch(() => {
-        if (active) setSvgOutput("");
+        // Keep the last good QR on screen, but say so instead of failing silently.
+        if (active) setQrError(true);
       });
     return () => {
       active = false;
@@ -74,7 +99,7 @@ export function LiveMiniQrDemo() {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    toast.success("Vector SVG downloaded successfully!");
+    toast.success("SVG downloaded.");
   };
 
   const COLOR_PRESETS = [
@@ -86,20 +111,15 @@ export function LiveMiniQrDemo() {
   ];
 
   return (
-    <div className="grid gap-8 lg:grid-cols-12 items-center rounded-3xl border border-border bg-card p-5 sm:p-10 shadow-xl">
+    <div className="grid items-center gap-8 rounded-3xl border border-[#E4DEFF] bg-white p-5 shadow-sm sm:p-8 lg:grid-cols-12">
       {/* Controls (7 cols) */}
       <div className="lg:col-span-7 min-w-0 space-y-6">
         <div>
-          <div className="inline-flex items-center gap-2 rounded-full bg-lavender/80 px-3.5 py-1 text-xs font-bold text-violet-ink mb-3">
-            <Sparkles className="h-3.5 w-3.5 text-primary" />
-            Interactive QR Playground • Test Live
-          </div>
-          <h3 className="text-2xl font-extrabold text-violet-ink sm:text-3xl">
-            Design your branded QR identity in seconds
+          <h3 className="text-2xl font-extrabold tracking-tight text-[#17142B] sm:text-3xl">
+            Try the QR maker
           </h3>
-          <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
-            Test our real-time vector QR engine right now. Customize colors, add call-to-action
-            frames, and export ready-to-print vector SVGs for free.
+          <p className="mt-2 text-sm leading-relaxed text-[#17142B]/70">
+            Pick a colour and frame. The preview is a real QR code — scan it to check.
           </p>
         </div>
 
@@ -118,7 +138,7 @@ export function LiveMiniQrDemo() {
               value={targetUrl}
               onChange={(e) => setTargetUrl(e.target.value)}
               placeholder="https://yourwebsite.com or username"
-              className="rounded-xl border-2 border-border bg-background py-5 pl-4 pr-10 text-sm font-semibold focus:border-primary"
+              className="h-12 rounded-full border-2 border-[#17142B]/10 bg-white pl-5 pr-10 text-sm font-semibold text-[#17142B] focus:border-[#5738F5]"
             />
             <QrCode className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           </div>
@@ -137,7 +157,7 @@ export function LiveMiniQrDemo() {
                 aria-label={`Set QR color to ${p.label}`}
                 aria-pressed={darkColor === p.hex}
                 onClick={() => setDarkColor(p.hex)}
-                className={`flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-bold transition-all ${
+                className={`flex min-h-10 items-center gap-2 rounded-full px-3.5 py-2 text-xs font-bold transition-all ${
                   darkColor === p.hex
                     ? "ring-2 ring-primary ring-offset-2 scale-105 shadow-sm text-white"
                     : "bg-pale border border-border text-foreground hover:bg-muted"
@@ -171,10 +191,10 @@ export function LiveMiniQrDemo() {
                 type="button"
                 aria-pressed={frameStyle === f.id}
                 onClick={() => setFrameStyle(f.id as any)}
-                className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all ${
+                className={`min-h-10 rounded-full px-4 py-2 text-xs font-extrabold transition-all ${
                   frameStyle === f.id
-                    ? "bg-primary text-primary-foreground shadow-sm"
-                    : "bg-pale border border-border text-muted-foreground hover:text-foreground"
+                    ? "bg-[#5738F5] text-white shadow-[0_10px_20px_-8px_rgba(87,56,245,0.7)]"
+                    : "border border-[#17142B]/10 bg-white text-[#17142B]/60 hover:border-[#5738F5]/40 hover:text-[#4328D9]"
                 }`}
               >
                 {f.label}
@@ -197,7 +217,7 @@ export function LiveMiniQrDemo() {
               value={frameLabel}
               onChange={(e) => setFrameLabel(e.target.value.toUpperCase().slice(0, 24))}
               placeholder="SCAN ME"
-              className="max-w-xs rounded-xl text-xs font-bold"
+              className="h-11 max-w-xs rounded-full border-[#17142B]/10 px-5 text-xs font-bold tracking-wider"
             />
           </div>
         )}
@@ -206,14 +226,19 @@ export function LiveMiniQrDemo() {
           <Button
             type="button"
             onClick={handleDownloadSvg}
-            className="rounded-xl px-5 py-5 font-bold shadow-md shadow-primary/20"
+            disabled={!svgOutput}
+            className="h-12 rounded-full bg-[#5738F5] px-6 text-[15px] font-bold text-white hover:bg-[#4328D9] disabled:opacity-60"
           >
             <Download className="mr-2 h-4 w-4" />
-            Download Vector SVG
+            {svgOutput ? "Download SVG" : "Preparing QR…"}
           </Button>
-          <Button asChild variant="outline" className="rounded-xl px-5 py-5 font-semibold">
+          <Button
+            asChild
+            variant="outline"
+            className="h-12 rounded-full border-[#17142B]/15 px-6 text-[15px] font-extrabold text-[#17142B] hover:bg-[#EEEAFE] hover:text-[#4328D9]"
+          >
             <Link to="/tools/custom-qr-generator">
-              Open Full Studio
+              Open the full tool
               <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
             </Link>
           </Button>
@@ -221,17 +246,34 @@ export function LiveMiniQrDemo() {
       </div>
 
       {/* Live Preview Box (5 cols) */}
-      <div className="lg:col-span-5 min-w-0 flex flex-col items-center justify-center p-5 sm:p-6 bg-gradient-to-br from-pale/60 via-background to-lavender/40 rounded-2xl border border-border/80">
-        <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest mb-4">
-          Live Rendered Vector Output
+      <div className="flex min-w-0 flex-col items-center justify-center rounded-3xl bg-[#F4F1FF] p-5 sm:p-7 lg:col-span-5">
+        <span className="mb-4 text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#4328D9]/70">
+          Live preview
         </span>
-        <div
-          className="w-full max-w-[14rem] sm:max-w-[16rem] aspect-square rounded-2xl bg-white p-3 shadow-2xl flex items-center justify-center border border-slate-100 overflow-hidden"
-          dangerouslySetInnerHTML={{ __html: svgOutput }}
-        />
-        <div className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
-          <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-          <span>Scannable on all iOS & Android cameras</span>
+        {svgOutput ? (
+          <div
+            aria-label="Live QR code preview"
+            className="flex aspect-square w-full max-w-[14rem] items-center justify-center overflow-hidden rounded-3xl bg-white p-3 shadow-sm sm:max-w-[16rem] [&>svg]:block [&>svg]:h-full [&>svg]:w-full"
+            dangerouslySetInnerHTML={{ __html: svgOutput }}
+          />
+        ) : (
+          <div
+            aria-busy="true"
+            className="flex aspect-square w-full max-w-[14rem] animate-pulse flex-col items-center justify-center gap-3 rounded-[24px] bg-white p-3 text-[#4328D9] ring-1 ring-[#EEEAFE] sm:max-w-[16rem]"
+          >
+            <QrCode className="h-10 w-10 text-[#5738F5]/50" />
+            <span className="text-xs font-bold">Preparing your QR…</span>
+          </div>
+        )}
+        {qrError && (
+          <p role="alert" className="mt-4 max-w-xs text-center text-xs font-bold text-destructive">
+            That destination could not be encoded. Showing the last working QR — check the text and
+            try again.
+          </p>
+        )}
+        <div className="mt-4 flex items-center gap-2 text-xs font-semibold text-[#17142B]/70">
+          <CheckCircle2 className="h-4 w-4 text-primary" />
+          <span>Scannable on iOS &amp; Android cameras</span>
         </div>
       </div>
     </div>
@@ -252,18 +294,13 @@ export function LiveEarningsSimulator() {
   const annualSavings = Math.round(annualRevenue * (comparisonFeePct / 100));
 
   return (
-    <div className="rounded-3xl border border-border bg-card p-6 sm:p-10 shadow-sm max-w-5xl mx-auto">
+    <div className="mx-auto max-w-5xl rounded-3xl border border-[#E4DEFF] bg-white p-6 shadow-sm sm:p-8">
       <div className="text-center max-w-2xl mx-auto mb-8">
-        <div className="inline-flex items-center gap-2 rounded-full bg-lavender px-3.5 py-1 text-xs font-bold text-violet-ink mb-3">
-          <Percent className="h-3.5 w-3.5 text-primary" />
-          Earnings Estimator
-        </div>
-        <h3 className="text-2xl font-extrabold text-[#17142B] sm:text-3xl">
-          Estimate your creator earnings
+        <h3 className="text-2xl font-extrabold tracking-tight text-[#17142B] sm:text-3xl">
+          What a platform fee would cost
         </h3>
         <p className="mt-2 text-base text-muted-foreground">
-          Adjust monthly supporters and average price to compare keeping your revenue vs paying a
-          percentage platform fee.
+          QRslice takes 0%. Move the sliders to see what a percentage fee would take.
         </p>
       </div>
 
@@ -306,7 +343,7 @@ export function LiveEarningsSimulator() {
           <div className="space-y-3">
             <div className="flex justify-between items-center gap-3 text-sm">
               <label htmlFor="calc-price" className="font-bold text-foreground">
-                Average Price or Tip (₹)
+                Average Tip (₹)
               </label>
               <Input
                 id="calc-price"
@@ -322,7 +359,7 @@ export function LiveEarningsSimulator() {
               />
             </div>
             <Slider
-              aria-label="Average Price or Tip in INR"
+              aria-label="Average Tip in INR"
               value={[Math.min(2000, avgOrderVal)]}
               min={10}
               max={2000}
@@ -339,7 +376,7 @@ export function LiveEarningsSimulator() {
           <div className="space-y-3">
             <div className="flex justify-between items-center gap-3 text-sm">
               <label htmlFor="calc-fee" className="font-bold text-foreground">
-                Example Platform Fee Compared (%)
+                Example platform fee (%)
               </label>
               <Input
                 id="calc-fee"
@@ -371,41 +408,41 @@ export function LiveEarningsSimulator() {
         </div>
 
         {/* Output Card (5 cols) — stretched to align with left column */}
-        <div className="lg:col-span-5 min-w-0 h-full rounded-2xl bg-[#17142B] p-6 sm:p-7 text-white shadow-sm flex flex-col justify-between gap-6">
+        <div className="flex h-full min-w-0 flex-col justify-between gap-6 rounded-3xl bg-[#4328D9] p-6 text-white sm:p-7 lg:col-span-5">
           <div>
-            <span className="text-xs font-bold text-purple-200 uppercase tracking-wider">
+            <span className="text-xs font-bold text-[#DDD3FF] uppercase tracking-wider">
               Estimated Monthly Total
             </span>
-            <div className="mt-2 text-3xl sm:text-4xl font-extrabold text-emerald-300 tabular-nums">
+            <div className="mt-2 text-3xl sm:text-4xl font-extrabold text-white tabular-nums">
               ₹{monthlyRevenue.toLocaleString("en-IN")}
-              <span className="text-sm text-purple-200 font-normal"> /mo</span>
+              <span className="text-sm text-[#DDD3FF] font-normal"> /mo</span>
             </div>
-            <p className="mt-1.5 text-sm text-purple-100">
-              {supporters.toLocaleString("en-IN")} paying supporters × ₹
+            <p className="mt-1.5 text-sm text-[#EEEAFE]">
+              {supporters.toLocaleString("en-IN")}
+              {" paying supporters × ₹"}
               {avgOrderVal.toLocaleString("en-IN")}
             </p>
           </div>
 
           <div className="border-t border-white/15 pt-5">
-            <span className="text-xs font-bold text-amber-300 uppercase tracking-wider">
+            <span className="text-xs font-bold text-[#DDD3FF] uppercase tracking-wider">
               Annual Fee Difference ({comparisonFeePct}%)
             </span>
             <div className="mt-1 text-2xl font-extrabold text-white tabular-nums">
               +₹{annualSavings.toLocaleString("en-IN")}
             </div>
-            <p className="mt-1.5 text-xs text-purple-200 leading-relaxed">
-              Estimate only. Does not include payment gateway charges (~2%) where applicable.
+            <p className="mt-1.5 text-xs text-[#DDD3FF] leading-relaxed">
+              Estimate only. UPI tips go straight to your UPI ID with 0% platform fee.
             </p>
           </div>
 
           <Button
-            asChild
-            className="w-full rounded-xl py-5 font-bold bg-primary hover:bg-primary-deep text-white"
+            type="button"
+            className="h-12 w-full rounded-full bg-white text-[15px] font-bold text-[#4328D9] hover:bg-[#EEEAFE]"
+            onClick={() => openAuthModal("sign-up")}
           >
-            <Link to="/sign-up">
-              Create Free Account
-              <ArrowRight className="ml-2 h-4 w-4" />
-            </Link>
+            Start free
+            <ArrowRight className="ml-2 h-4 w-4" />
           </Button>
         </div>
       </div>
@@ -414,83 +451,79 @@ export function LiveEarningsSimulator() {
 }
 
 /**
- * 3. Feature Comparison Matrix: QRslice vs Legacy Linktrees
+ * 3. Plan capability summary. QRslice plans only — no competitor claims,
+ * which go stale and cannot be verified from here.
  */
 export function PlatformComparisonMatrix() {
   const MATRIX = [
+    { feature: "Platform fee on UPI tips", free: "0%", pro: "0%", business: "0%" },
     {
-      feature: "Platform Commission on Sales & Tips",
-      qrslice: "0% Permanently",
-      linktree: "5% to 10%",
-      beacons: "9% on Free Tier",
+      feature: "Direct UPI support button",
+      free: "Included",
+      pro: "Included",
+      business: "Included",
     },
+    { feature: "Email lead capture", free: "Not included", pro: "Included", business: "Included" },
+    { feature: "Media kit", free: "Not included", pro: "Included", business: "Included" },
     {
-      feature: "Direct UPI Payments (GPay, PhonePe, Paytm)",
-      qrslice: "Native Deep-Links & Zero Fee",
-      linktree: "No native UPI",
-      beacons: "No native UPI",
+      feature: "Page QR download",
+      free: "512px PNG",
+      pro: "High-res and custom colours",
+      business: "High-res and custom colours",
     },
-    {
-      feature: "Dynamic QR Studio with Destination Editing",
-      qrslice: "Included on Business",
-      linktree: "Static QR only",
-      beacons: "Basic QR only",
-    },
-    {
-      feature: "Multi-Page Tabs (Links, Shop, About, Contact)",
-      qrslice: "Included on Business",
-      linktree: "Single page only",
-      beacons: "Tabs with fee",
-    },
-    {
-      feature: "High-Res Vector SVG & 2048px Print Export",
-      qrslice: "Included on Pro (512px on Free)",
-      linktree: "PNG only",
-      beacons: "Basic PNG only",
-    },
-    {
-      feature: "Automated Creator Media Kit with Live Stats",
-      qrslice: "Included on Pro",
-      linktree: "Paid Add-on",
-      beacons: "Paid Add-on",
-    },
-    {
-      feature: "Custom Domain with Automated SSL",
-      qrslice: "Included on Business",
-      linktree: "$24/mo Pro Tier",
-      beacons: "$30/mo Pro Tier",
-    },
+    { feature: "Custom domain", free: "Not included", pro: "Not included", business: "Included" },
+    { feature: "Monthly price", free: "₹0", pro: "₹149/mo", business: "₹299/mo" },
   ];
 
   return (
-    <div className="overflow-x-auto rounded-3xl border border-border bg-card shadow-sm max-w-5xl mx-auto">
-      <table className="w-full text-left border-collapse text-xs sm:text-sm">
-        <thead>
-          <tr className="border-b border-border bg-pale/60 text-violet-ink">
-            <th className="py-4 px-6 font-extrabold text-sm sm:text-base">Capability</th>
-            <th className="py-4 px-6 font-extrabold text-sm sm:text-base text-primary bg-lavender/40">
-              QRslice
-            </th>
-            <th className="py-4 px-6 font-bold text-muted-foreground">Linktree</th>
-            <th className="py-4 px-6 font-bold text-muted-foreground">Beacons</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border">
-          {MATRIX.map((row, idx) => (
-            <tr key={idx} className="hover:bg-pale/30 transition-colors">
-              <td className="py-3.5 px-6 font-bold text-foreground">{row.feature}</td>
-              <td className="py-3.5 px-6 font-extrabold text-primary bg-lavender/20">
-                <div className="flex items-center gap-1.5">
-                  <Check className="h-4 w-4 text-emerald-600 flex-none stroke-[2.5]" />
-                  <span>{row.qrslice}</span>
-                </div>
-              </td>
-              <td className="py-3.5 px-6 text-muted-foreground font-medium">{row.linktree}</td>
-              <td className="py-3.5 px-6 text-muted-foreground font-medium">{row.beacons}</td>
+    <div className="mx-auto max-w-5xl">
+      <p className="mb-3 text-center text-xs font-bold text-[#4B4763] sm:hidden">
+        Swipe sideways to compare all three plans
+      </p>
+      <div className="overflow-x-auto rounded-3xl border border-[#E4DEFF] bg-white shadow-sm">
+        <table className="w-full min-w-[640px] border-collapse text-left text-xs sm:text-sm">
+          <caption className="sr-only">QRslice plan capability summary</caption>
+          <thead>
+            <tr className="border-b border-[#EEEAFE] bg-[#EEEAFE]/50 text-[#17142B]">
+              <th
+                scope="col"
+                className="px-6 py-5 text-sm font-extrabold tracking-tight sm:text-base"
+              >
+                Capability
+              </th>
+              <th scope="col" className="px-6 py-5 font-extrabold">
+                Free
+              </th>
+              <th
+                scope="col"
+                className="bg-[#5738F5] px-6 py-5 text-sm font-extrabold tracking-tight text-white sm:text-base"
+              >
+                Pro
+              </th>
+              <th scope="col" className="px-6 py-5 font-extrabold">
+                Business
+              </th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody className="divide-y divide-[#17142B]/5">
+            {MATRIX.map((row) => (
+              <tr key={row.feature} className="transition-colors hover:bg-[#EEEAFE]/40">
+                <td className="px-6 py-4 font-bold text-[#17142B]">{row.feature}</td>
+                <td className="px-6 py-4 font-medium text-[#4B4763]">{row.free}</td>
+                <td className="bg-[#EEEAFE]/50 px-6 py-4 font-extrabold text-[#4328D9]">
+                  <div className="flex items-center gap-1.5">
+                    <span className="flex h-5 w-5 flex-none items-center justify-center rounded-full bg-[#5738F5]">
+                      <Check className="h-3 w-3 stroke-[3] text-white" aria-hidden="true" />
+                    </span>
+                    <span>{row.pro}</span>
+                  </div>
+                </td>
+                <td className="px-6 py-4 font-medium text-[#4B4763]">{row.business}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
@@ -619,28 +652,6 @@ function InstagramBrandIcon({ className = "w-10 h-10" }: { className?: string })
   );
 }
 
-function TikTokBrandIcon({ className = "w-10 h-10" }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
-      <rect width="24" height="24" rx="6" fill="#000000" />
-      <g transform="translate(0.5, 0.5)">
-        <path
-          fill="#25F4EE"
-          d="M12.5 4.5v9.1a3.4 3.4 0 1 1-2.4-3.2v2.2a1.4 1.4 0 1 0 .9 1.3V4.5h1.5z"
-        />
-        <path
-          fill="#FE2C55"
-          d="M13.5 5.5v9.1a3.4 3.4 0 1 1-2.4-3.2v2.2a1.4 1.4 0 1 0 .9 1.3V5.5c.9.6 1.9 1 3.1 1v-2c-1 0-1.8-.4-2.3-1h-.8z"
-        />
-        <path
-          fill="#FFFFFF"
-          d="M13 5v9.1a3.4 3.4 0 1 1-2.4-3.2v2.2a1.4 1.4 0 1 0 .9 1.3V5c.9.6 1.9 1 3.1 1v-2c-1 0-1.8-.4-2.3-1h-.8z"
-        />
-      </g>
-    </svg>
-  );
-}
-
 function AppleMusicBrandIcon({ className = "w-10 h-10" }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
@@ -706,7 +717,6 @@ export function IntegrationsEcosystem() {
     { name: "PhonePe", tag: "Direct UPI", Icon: PhonePeBrandIcon },
     { name: "Paytm", tag: "UPI & Wallet", Icon: PaytmBrandIcon },
     { name: "Instagram", tag: "Reels & Bio", Icon: InstagramBrandIcon },
-    { name: "TikTok", tag: "Short Videos", Icon: TikTokBrandIcon },
     { name: "Apple Music", tag: "Music Embeds", Icon: AppleMusicBrandIcon },
     { name: "WhatsApp", tag: "Direct Chat", Icon: WhatsAppBrandIcon },
     { name: "Razorpay", tag: "Card Checkout", Icon: RazorpayBrandIcon },
@@ -715,17 +725,17 @@ export function IntegrationsEcosystem() {
   ];
 
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3.5 max-w-5xl mx-auto">
+    <div className="mx-auto grid max-w-5xl grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
       {INTEGRATIONS.map((item) => (
         <div
           key={item.name}
-          className="group flex flex-col items-center justify-center p-4 rounded-2xl border border-border bg-card shadow-xs hover:border-primary/50 hover:shadow-md transition-all text-center"
+          className="group flex flex-col items-center justify-center rounded-3xl border border-[#EEEAFE] bg-white p-4 text-center shadow-[0_12px_28px_-18px_rgba(23,20,43,0.35)] ring-1 ring-[#17142B]/5 transition-all hover:-translate-y-0.5 hover:border-[#5738F5]/40 hover:shadow-[0_20px_36px_-18px_rgba(87,56,245,0.45)]"
         >
           <div className="w-11 h-11 flex items-center justify-center mb-2 transition-transform duration-200 group-hover:scale-110 drop-shadow-xs">
             <item.Icon className="w-10 h-10" />
           </div>
-          <span className="font-bold text-xs text-foreground">{item.name}</span>
-          <span className="text-[10px] text-muted-foreground mt-0.5">{item.tag}</span>
+          <span className="text-xs font-extrabold tracking-tight text-[#17142B]">{item.name}</span>
+          <span className="mt-0.5 text-[11px] font-semibold text-[#17142B]/65">{item.tag}</span>
         </div>
       ))}
     </div>

@@ -7,10 +7,8 @@ import {
   Twitter,
   Link as LinkIcon,
   ArrowUpRight,
-  Sparkles,
   Heart,
   Mail,
-  ShoppingBag,
   Music,
   Tag,
   Globe,
@@ -20,6 +18,7 @@ import {
   X,
   QrCode,
   Play,
+  Share2,
 } from "lucide-react";
 import { UpiPaymentModal } from "./UpiPaymentModal";
 import type {
@@ -40,7 +39,7 @@ import {
   sanitizeHtml,
 } from "@/lib/validation";
 import { isPaid } from "@/lib/plans";
-import { allowedTheme } from "@/lib/access";
+import { themeById } from "@/lib/themes";
 import { ProfileQr } from "@/components/qr/ProfileQr";
 import { VerifiedBadge } from "./VerifiedBadge";
 import {
@@ -89,7 +88,7 @@ function SocialRow({ items }: { items: { network: string; url: string }[] }) {
             target="_blank"
             rel="noopener noreferrer"
             aria-label={s.network}
-            className="flex h-11 w-11 items-center justify-center rounded-full border border-border/50 bg-page-card/90 text-page-fg shadow-sm backdrop-blur-md transition-all duration-200 hover:-translate-y-1 hover:scale-105 hover:shadow-md"
+            className="flex h-11 w-11 items-center justify-center rounded-full border border-border/50 bg-page-card/90 text-page-fg shadow-sm transition-colors hover:bg-page-btn/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-page-btn focus-visible:ring-offset-2"
           >
             <Icon className="h-5 w-5" />
           </a>
@@ -107,7 +106,10 @@ function UpiBox({ profile, block, preview }: { profile: P; block?: Block; previe
   const [modalTab, setModalTab] = useState<"apps" | "scan">("apps");
 
   const d = (block?.data ?? {}) as BlockData;
-  const effectiveUpiId = d.upi_id?.trim() || profile.upi_id || (preview ? "creator@upi" : null);
+  // Sample UPI id only inside an explicit template UPI block preview, never
+  // as a fake default widget on a real profile that has no UPI set up.
+  const effectiveUpiId =
+    d.upi_id?.trim() || profile.upi_id || (preview && block ? "creator@upi" : null);
   if (!effectiveUpiId) return null;
 
   const currentAmount = custom ? Number(custom) : amount;
@@ -123,16 +125,18 @@ function UpiBox({ profile, block, preview }: { profile: P; block?: Block; previe
   };
 
   return (
-    <div className="mt-3 rounded-3xl border border-border/70 bg-page-card/95 p-5 shadow-sm backdrop-blur-lg">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <div className="flex h-7 w-7 items-center justify-center rounded-full bg-page-btn/15 text-page-btn">
-            <Heart className="h-3.5 w-3.5 fill-current" />
+    <div className="mt-3 rounded-3xl border border-border/70 bg-page-card/95 p-5 shadow-sm">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-page-btn/15 text-page-btn">
+            <Heart className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
           </div>
-          <h3 className="text-base font-bold text-page-fg">{block?.title || "Support My Work"}</h3>
+          <h3 className="min-w-0 break-words text-base font-bold leading-snug text-page-fg">
+            {block?.title || "Support my work"}
+          </h3>
         </div>
-        <span className="rounded-full bg-page-btn/10 px-2 py-0.5 text-[11px] font-bold text-page-btn">
-          0% Platform Fee
+        <span className="shrink-0 rounded-full bg-page-btn/10 px-2 py-0.5 text-[11px] font-bold text-page-btn">
+          0% platform fee
         </span>
       </div>
 
@@ -145,7 +149,8 @@ function UpiBox({ profile, block, preview }: { profile: P; block?: Block; previe
               setAmount(a);
               setCustom("");
             }}
-            className={`rounded-2xl border py-2.5 text-xs font-bold transition-all ${
+            aria-pressed={!custom && amount === a}
+            className={`min-h-11 rounded-2xl border py-2.5 text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-page-btn focus-visible:ring-offset-2 ${
               !custom && amount === a
                 ? "border-page-btn bg-page-btn text-page-btn-fg shadow-sm"
                 : "border-border/60 bg-page/40 text-page-fg hover:border-page-btn/50"
@@ -167,7 +172,11 @@ function UpiBox({ profile, block, preview }: { profile: P; block?: Block; previe
         />
       </div>
 
-      {err && <p className="mt-2 text-xs font-semibold text-destructive">{err}</p>}
+      {err && (
+        <p role="alert" className="mt-2 text-xs font-semibold leading-relaxed text-destructive">
+          {err}
+        </p>
+      )}
 
       <div className="mt-3.5 flex items-center gap-2">
         <button
@@ -175,7 +184,11 @@ function UpiBox({ profile, block, preview }: { profile: P; block?: Block; previe
           onClick={() => pay("apps")}
           className="flex-1 flex h-12 items-center justify-center gap-2 rounded-2xl bg-page-btn font-bold text-page-btn-fg shadow-md transition-all hover:opacity-95 hover:shadow-lg active:scale-[0.99]"
         >
-          <span>Send ₹{custom ? Number(custom) || 0 : amount} via UPI</span>
+          <span>
+            {"Send ₹"}
+            {custom ? Number(custom) || 0 : amount}
+            {" via UPI"}
+          </span>
         </button>
         <button
           type="button"
@@ -205,7 +218,7 @@ function UpiBox({ profile, block, preview }: { profile: P; block?: Block; previe
         className="mt-2.5 flex h-11 w-full items-center justify-center gap-2 rounded-2xl border border-emerald-500/40 bg-emerald-500/10 font-bold text-emerald-600 hover:bg-emerald-500/20 transition-all text-xs"
       >
         <MessageCircle className="h-4 w-4" />
-        <span>Chat on WhatsApp</span>
+        <span>Share on WhatsApp</span>
       </a>
 
       <p className="mt-2.5 text-center text-[11px] text-page-muted">
@@ -223,7 +236,7 @@ function EmailCapture({ block, onLead }: { block: Block; onLead?: PageActions["o
 
   return (
     <form
-      className="mt-2 rounded-3xl border border-border/70 bg-page-card/95 p-5 shadow-sm backdrop-blur-lg"
+      className="mt-2 rounded-3xl border border-border/70 bg-page-card/95 p-5 shadow-sm"
       onSubmit={async (e) => {
         e.preventDefault();
         if (!isValidEmail(email)) {
@@ -291,7 +304,7 @@ function VideoEmbedBlock({ block, preview }: { block: Block; preview?: boolean }
       return (
         <div
           data-testid="video-embed"
-          className="overflow-hidden rounded-2xl border border-border/70 bg-page-card/90 p-2.5 shadow-sm backdrop-blur-md"
+          className="overflow-hidden rounded-2xl border border-border/70 bg-page-card/90 p-2.5 shadow-sm"
         >
           {block.title && (
             <p className="px-1.5 py-1 text-xs font-bold text-page-fg truncate mb-1">
@@ -314,7 +327,7 @@ function VideoEmbedBlock({ block, preview }: { block: Block; preview?: boolean }
   return (
     <div
       data-testid="video-embed"
-      className="overflow-hidden rounded-2xl border border-border/70 bg-page-card/90 p-2.5 shadow-sm backdrop-blur-md"
+      className="overflow-hidden rounded-2xl border border-border/70 bg-page-card/90 p-2.5 shadow-sm"
     >
       {block.title && (
         <p className="px-1.5 py-1 text-xs font-bold text-page-fg truncate mb-1">{block.title}</p>
@@ -345,7 +358,7 @@ function AudioEmbedBlock({ block }: { block: Block }) {
   return (
     <div
       data-testid="audio-embed"
-      className="overflow-hidden rounded-2xl border border-border/70 bg-page-card/90 p-2.5 shadow-sm backdrop-blur-md"
+      className="overflow-hidden rounded-2xl border border-border/70 bg-page-card/90 p-2.5 shadow-sm"
     >
       {block.title && (
         <p className="px-1.5 py-1 text-xs font-bold text-page-fg truncate mb-1.5">{block.title}</p>
@@ -382,7 +395,7 @@ function PriceListBlock({
   return (
     <div
       data-testid="price-list-block"
-      className="rounded-3xl border border-border/70 bg-page-card/95 p-5 shadow-sm backdrop-blur-lg"
+      className="rounded-3xl border border-border/70 bg-page-card/95 p-5 shadow-sm"
     >
       <div className="flex items-center gap-2 mb-3">
         <div className="flex h-7 w-7 items-center justify-center rounded-full bg-page-btn/15 text-page-btn">
@@ -478,7 +491,7 @@ function CountdownBlock({
   return (
     <div
       data-testid="countdown-block"
-      className="rounded-3xl border border-border/70 bg-page-card/95 p-5 shadow-sm backdrop-blur-lg text-center"
+      className="rounded-3xl border border-border/70 bg-page-card/95 p-5 shadow-sm text-center"
     >
       <div className="flex items-center justify-center gap-1.5 mb-2">
         <Timer className="h-4 w-4 text-page-btn" />
@@ -488,7 +501,6 @@ function CountdownBlock({
       {isExpired ? (
         <div className="py-2">
           <div className="inline-flex items-center gap-2 rounded-2xl bg-page-btn/15 px-4 py-2 text-sm font-bold text-page-btn">
-            <Sparkles className="h-4 w-4" />
             <span>{expiredMsg}</span>
           </div>
         </div>
@@ -560,7 +572,7 @@ function CustomHtmlBlock({ block, preview }: { block: Block; preview?: boolean }
   return (
     <div
       data-testid="custom-html-block"
-      className="relative rounded-2xl border border-border/70 bg-page-card/90 p-4 shadow-sm backdrop-blur-md overflow-x-auto"
+      className="relative rounded-2xl border border-border/70 bg-page-card/90 p-4 shadow-sm overflow-x-auto"
     >
       {preview && (
         <span className="absolute top-2 right-2 rounded-full bg-page-btn/10 px-2 py-0.5 text-[9px] font-bold text-page-btn">
@@ -600,7 +612,7 @@ function SocialGridBlock({
   return (
     <div
       data-testid="social-grid-block"
-      className="rounded-3xl border border-border/70 bg-page-card/95 p-4 shadow-sm backdrop-blur-lg"
+      className="rounded-3xl border border-border/70 bg-page-card/95 p-4 shadow-sm"
     >
       {block.title && (
         <p className="px-1 pb-2.5 text-xs font-bold text-page-muted uppercase tracking-wider">
@@ -737,7 +749,7 @@ function PollBlock({
   return (
     <div
       data-testid="poll-block"
-      className="rounded-3xl border border-border/70 bg-page-card/95 p-5 shadow-sm backdrop-blur-lg"
+      className="rounded-3xl border border-border/70 bg-page-card/95 p-5 shadow-sm"
     >
       <div className="flex items-center gap-2 mb-3">
         <div className="flex h-7 w-7 items-center justify-center rounded-full bg-page-btn/15 text-page-btn">
@@ -815,7 +827,7 @@ function AnnouncementBlock({
   return (
     <div
       data-testid="announcement-block"
-      className="relative flex items-center justify-between gap-3 rounded-2xl border border-page-btn/40 bg-page-card/95 px-4 py-3 shadow-md backdrop-blur-md"
+      className="relative flex items-center justify-between gap-3 rounded-2xl border border-page-btn/40 bg-page-card/95 px-4 py-3 shadow-md"
     >
       <div className="flex items-center gap-2.5 min-w-0">
         <span className="flex-none rounded-full bg-page-btn px-2 py-0.5 text-[10px] font-black uppercase text-page-btn-fg tracking-wider">
@@ -862,23 +874,48 @@ function AnnouncementBlock({
 export function PublicPageView({
   profile,
   blocks,
-  products,
   views,
   actions,
   preview,
+  hostedLinks,
 }: {
   profile: P;
   blocks: Block[];
-  products: PublicProduct[];
+  // Accepted for caller compatibility; store products are not rendered.
+  products?: PublicProduct[];
   views?: number;
   actions?: PageActions;
   preview?: boolean;
+  /** Published hosted pages (menu, pay, ...) linked from this profile. */
+  hostedLinks?: { type: string; slug: string; title: string }[];
 }) {
-  const theme = preview ? profile.theme || "violet" : allowedTheme(profile.plan, profile.theme);
+  // Single theme registry (lib/themes): 12 Free + 6 Pro. Unknown ids and
+  // Pro themes on a Free plan fall back to Violet on the live page.
+  const themeDef = themeById(profile.theme);
+  const theme = preview
+    ? (themeDef?.id ?? "violet")
+    : themeDef && (!themeDef.pro || isPaid(profile.plan))
+      ? themeDef.id
+      : "violet";
+  // A custom background colour (Pro) replaces the theme gradient entirely.
   const bgStyle =
     isPaid(profile.plan) && profile.background
-      ? { backgroundColor: profile.background }
+      ? { backgroundColor: profile.background, backgroundImage: "none" }
       : undefined;
+
+  const sharePage = async () => {
+    const url = `https://qrslice.com/${profile.username}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: profile.display_name || `@${profile.username}`, url });
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      toast.success("Page link copied");
+    } catch {
+      // User dismissed the share sheet; nothing to report.
+    }
+  };
 
   const socials = [
     { network: "instagram", url: profile.instagram ?? "" },
@@ -892,12 +929,8 @@ export function PublicPageView({
 
   // Multi-Page Navigation for Business Plan
   const isBusiness = profile.plan === "business";
-  const [activeTab, setActiveTab] = useState<"links" | "shop" | "about" | "contact">("links");
+  const [activeTab, setActiveTab] = useState<"links" | "about" | "contact">("links");
   const [avatarError, setAvatarError] = useState(false);
-
-  const publishedProducts = useMemo(() => {
-    return (products ?? []).filter((p) => !p.status || p.status === "published");
-  }, [products]);
 
   // Trust & safety report modal
   const [reportModalOpen, setReportModalOpen] = useState(false);
@@ -932,7 +965,6 @@ export function PublicPageView({
 
   const BUSINESS_TABS = [
     { id: "links" as const, label: "Links" },
-    { id: "shop" as const, label: "Shop" },
     { id: "about" as const, label: "About" },
     { id: "contact" as const, label: "Contact" },
   ];
@@ -954,11 +986,10 @@ export function PublicPageView({
         if (!isNaN(eDate.getTime()) && eDate.getTime() < Date.now()) return false;
       }
     }
+    // Legacy store product blocks are hidden (store is a future rebuild).
+    if (b.type === "product") return false;
     // Pro/Business locked block types
-    if (
-      ["product", "price_list", "custom_html", "audio"].includes(b.type) &&
-      !isPaid(profile.plan)
-    ) {
+    if (["price_list", "custom_html", "audio", "email"].includes(b.type) && !isPaid(profile.plan)) {
       return false;
     }
     // Business locked block types
@@ -975,6 +1006,8 @@ export function PublicPageView({
     // If block explicitly assigned to a tab
     if (d.tab) {
       if (d.tab === "all") return true;
+      // Legacy "shop" tab assignment now shows on Links.
+      if (d.tab === "shop") return activeTab === "links";
       return d.tab === activeTab;
     }
     // Default tab distribution
@@ -990,9 +1023,8 @@ export function PublicPageView({
           "social",
           "poll",
           "announcement",
+          "price_list",
         ].includes(b.type);
-      case "shop":
-        return ["product", "price_list"].includes(b.type);
       case "about":
         return ["header", "image", "custom_html", "qr"].includes(b.type);
       case "contact":
@@ -1002,38 +1034,69 @@ export function PublicPageView({
     }
   };
 
+  const visibleBlocks = blocks
+    .filter(isBlockEntitled)
+    .filter(matchesCurrentTab)
+    .sort((a, b) => {
+      const aPinned = ((a.data ?? {}) as BlockData).is_pinned ? 1 : 0;
+      const bPinned = ((b.data ?? {}) as BlockData).is_pinned ? 1 : 0;
+      if (aPinned !== bPinned) return bPinned - aPinned;
+      return (a.position ?? 0) - (b.position ?? 0);
+    });
+  const isEmptyPage = visibleBlocks.length === 0;
+
   return (
-    <div className={`theme-${theme} min-h-full bg-page text-page-fg antialiased`} style={bgStyle}>
-      <div className="mx-auto flex max-w-[480px] flex-col gap-3.5 px-4 pb-12 pt-10">
+    <div
+      className={`theme-${theme} page-theme-surface relative min-h-dvh w-full overflow-x-clip text-page-fg antialiased [font-family:'Plus_Jakarta_Sans',system-ui,sans-serif] ${preview ? "" : "sm:py-10"}`}
+      style={bgStyle}
+    >
+      <div
+        className={`relative mx-auto flex w-full max-w-[560px] flex-col gap-3.5 px-4 pb-[max(3rem,env(safe-area-inset-bottom))] pt-8 sm:max-w-[620px] ${
+          preview
+            ? ""
+            : "sm:rounded-3xl sm:border sm:border-page-fg/15 sm:bg-page-card sm:px-6 sm:py-10 sm:shadow-[0_12px_32px_-16px_rgba(23,20,43,0.18)]"
+        }`}
+      >
+        {/* Banner + share */}
+        <div className="relative">
+          <div aria-hidden className="h-24 overflow-hidden rounded-3xl bg-page-btn sm:h-32" />
+          {!preview && (
+            <button
+              type="button"
+              onClick={sharePage}
+              aria-label="Share this page"
+              className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-full bg-page-card text-page-fg shadow-sm transition-colors hover:bg-page-btn/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-page-btn focus-visible:ring-offset-2"
+            >
+              <Share2 className="h-5 w-5" aria-hidden="true" />
+            </button>
+          )}
+        </div>
         {/* Creator Header Profile Card */}
-        <div className="mb-2 flex flex-col items-center text-center">
+        <div className="mb-2 -mt-14 flex flex-col items-center text-center sm:-mt-16">
           <div className="relative">
-            {profile.avatar_url && !avatarError ? (
+            {safeUrl(profile.avatar_url) && !avatarError ? (
               <img
-                src={profile.avatar_url}
+                src={safeUrl(profile.avatar_url)!}
                 alt={profile.display_name || profile.username}
                 loading="lazy"
                 decoding="async"
                 onError={() => setAvatarError(true)}
-                className="h-24 w-24 rounded-full object-cover shadow-lg ring-[3px] ring-page-btn ring-offset-4 ring-offset-page transition-transform hover:scale-105 duration-200"
+                className="h-24 w-24 rounded-full object-cover shadow-md sm:h-28 sm:w-28 ring-4 ring-page-card"
               />
             ) : (
-              <div className="flex h-24 w-24 items-center justify-center rounded-full bg-page-card/90 text-3xl font-black text-page-fg shadow-lg ring-[3px] ring-page-btn ring-offset-4 ring-offset-page">
+              <div className="flex h-24 w-24 items-center justify-center rounded-full bg-page-card text-3xl font-bold text-page-fg shadow-md ring-4 ring-page-card sm:h-28 sm:w-28">
                 {(profile.display_name || profile.username).charAt(0).toUpperCase()}
               </div>
             )}
-            <div className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-page-btn text-page-btn-fg shadow">
-              <Sparkles className="h-3.5 w-3.5" />
-            </div>
           </div>
 
-          <div className="mt-4 flex items-center justify-center gap-1.5">
+          <div className="mt-4 flex max-w-full items-center justify-center gap-1.5 px-2">
             {preview ? (
-              <h2 className="text-xl font-extrabold leading-tight tracking-tight sm:text-2xl text-page-fg">
+              <h2 className="min-w-0 break-words text-balance text-xl font-extrabold leading-tight tracking-tight text-page-fg sm:text-2xl">
                 {profile.display_name || `@${profile.username}`}
               </h2>
             ) : (
-              <h1 className="text-xl font-extrabold leading-tight tracking-tight sm:text-2xl text-page-fg">
+              <h1 className="min-w-0 break-words text-balance text-xl font-extrabold leading-tight tracking-tight text-page-fg sm:text-2xl">
                 {profile.display_name || `@${profile.username}`}
               </h1>
             )}
@@ -1046,24 +1109,28 @@ export function PublicPageView({
               />
             )}
           </div>
-          <p className="mt-0.5 text-xs font-semibold uppercase tracking-wider text-page-muted">
+          <p className="mt-1 max-w-full break-all px-2 text-[13px] font-semibold normal-case tracking-wide text-page-muted">
             @{profile.username}
           </p>
 
           {profile.bio && (
-            <p className="mt-2.5 max-w-sm text-sm leading-relaxed text-page-fg/80">{profile.bio}</p>
+            <p className="mt-2.5 max-w-sm whitespace-pre-line break-words px-2 text-sm leading-relaxed text-page-fg/80">
+              {profile.bio}
+            </p>
           )}
 
-          <div className="mt-4">
-            <SocialRow items={socials} />
-          </div>
+          {socials.some((s) => safeUrl(s.url)) && (
+            <div className="mt-4">
+              <SocialRow items={socials} />
+            </div>
+          )}
         </div>
 
         {/* Multi-Page Navigation Tabs for Business Plan */}
         {isBusiness && (
           <nav
             aria-label="Creator page tabs"
-            className="flex items-center justify-center gap-1 rounded-2xl border border-border/70 bg-page-card/90 p-1.5 shadow-sm backdrop-blur-md"
+            className="flex items-center justify-center gap-1 rounded-2xl border border-border/70 bg-page-card/90 p-1.5 shadow-sm"
           >
             {BUSINESS_TABS.map((tab) => {
               const active = activeTab === tab.id;
@@ -1071,11 +1138,12 @@ export function PublicPageView({
                 <button
                   key={tab.id}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`flex-1 rounded-xl px-3 py-1.5 text-xs font-bold transition-all ${
+                  className={`min-h-11 flex-1 rounded-xl px-2 py-2.5 text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-page-btn ${
                     active
                       ? "bg-page-btn text-page-btn-fg shadow-sm"
-                      : "text-page-muted hover:text-page-fg"
+                      : "text-page-muted hover:bg-page-fg/5 hover:text-page-fg"
                   }`}
                 >
                   {tab.label}
@@ -1086,23 +1154,16 @@ export function PublicPageView({
         )}
 
         {/* Content Blocks */}
+        {isEmptyPage && (
+          <div className="rounded-3xl border border-dashed border-page-fg/25 bg-page-card px-6 py-10 text-center">
+            <p className="text-base font-bold text-page-fg">Links coming soon</p>
+            <p className="mx-auto mt-1 max-w-xs break-words text-sm leading-relaxed text-page-muted">
+              {profile.display_name || `@${profile.username}`} is setting up this page. Check back
+              shortly for links and updates.
+            </p>
+          </div>
+        )}
         {(() => {
-          const visibleBlocks = blocks
-            .filter(isBlockEntitled)
-            .filter(matchesCurrentTab)
-            .sort((a, b) => {
-              const aPinned = ((a.data ?? {}) as BlockData).is_pinned ? 1 : 0;
-              const bPinned = ((b.data ?? {}) as BlockData).is_pinned ? 1 : 0;
-              if (aPinned !== bPinned) return bPinned - aPinned;
-              return (a.position ?? 0) - (b.position ?? 0);
-            });
-          if (isBusiness && visibleBlocks.length === 0 && activeTab === "shop") {
-            return (
-              <div className="rounded-2xl border border-dashed border-border/70 p-6 text-center text-xs text-page-muted">
-                No shop items yet.
-              </div>
-            );
-          }
           return visibleBlocks.map((b, idx) => {
             const d = (b.data ?? {}) as BlockData;
             const prevCollection =
@@ -1150,13 +1211,20 @@ export function PublicPageView({
                           actions.onLinkClick(b, url);
                         }
                       }}
-                      className="group relative flex min-h-14 items-center justify-between rounded-2xl bg-page-btn px-5 py-3.5 font-bold text-page-btn-fg shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:opacity-95 active:scale-[0.99]"
+                      title={b.title}
+                      className="page-link group relative flex min-h-14 items-center justify-between gap-3 bg-page-btn px-5 py-3.5 font-bold text-page-btn-fg transition-colors hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-page-btn focus-visible:ring-offset-2"
                     >
-                      <div className="flex items-center gap-3 min-w-0">
-                        {d.icon && <span className="text-lg flex-none">{d.icon}</span>}
-                        <span className="truncate text-sm sm:text-base">{b.title}</span>
+                      <div className="flex min-w-0 items-center gap-3">
+                        {d.icon && (
+                          <span aria-hidden="true" className="flex-none text-lg leading-none">
+                            {d.icon}
+                          </span>
+                        )}
+                        <span className="truncate text-sm leading-snug sm:text-base">
+                          {b.title}
+                        </span>
                       </div>
-                      <ArrowUpRight className="h-4 w-4 flex-none opacity-70 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100" />
+                      <ArrowUpRight className="h-4 w-4 flex-none opacity-70 transition-opacity group-hover:opacity-100" />
                     </a>
                   </div>
                 );
@@ -1238,96 +1306,6 @@ export function PublicPageView({
                 );
               case "social":
                 return <SocialRow key={b.id} items={d.socials ?? []} />;
-              case "product": {
-                const p = products.find((x) => x.id === b.product_id);
-                if (!p) {
-                  if (preview) {
-                    return (
-                      <div
-                        key={b.id}
-                        className="flex gap-3.5 rounded-2xl border border-border/70 bg-page-card/90 p-3.5 shadow-sm backdrop-blur-md transition-all hover:shadow-md"
-                      >
-                        <div className="flex h-20 w-20 flex-none items-center justify-center rounded-xl bg-page-btn/15 text-page-btn">
-                          <ShoppingBag className="h-8 w-8" />
-                        </div>
-                        <div className="flex min-w-0 flex-1 flex-col justify-between">
-                          <div>
-                            <div className="flex items-center gap-1.5">
-                              <span className="rounded bg-page-btn/10 px-1.5 py-0.5 text-[10px] font-bold text-page-btn">
-                                Digital Product
-                              </span>
-                            </div>
-                            <p className="truncate text-sm font-bold text-page-fg mt-1">
-                              {b.title || "Featured Digital Product"}
-                            </p>
-                            <p className="text-xs font-extrabold text-page-btn mt-0.5">
-                              ₹{b.price_inr || 249}
-                            </p>
-                          </div>
-                          <div className="flex items-center justify-between pt-1">
-                            <span className="text-[10px] text-page-muted font-medium">
-                              Instant Download
-                            </span>
-                            <span className="rounded-lg bg-page-btn px-2.5 py-1 text-[11px] font-bold text-page-btn-fg shadow-xs">
-                              Buy &rarr;
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  }
-                  return null;
-                }
-                const productUrl = `/${profile.username}/store/${p.slug || p.id}`;
-                const coverImg = p.cover_url || p.image_url;
-                return (
-                  <div
-                    key={b.id}
-                    className="flex gap-3.5 rounded-2xl border border-border/70 bg-page-card/90 p-3.5 shadow-sm backdrop-blur-md transition-all hover:shadow-md"
-                  >
-                    {coverImg ? (
-                      <img
-                        src={coverImg}
-                        alt={p.title}
-                        loading="lazy"
-                        decoding="async"
-                        className="h-20 w-20 flex-none rounded-xl object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-20 w-20 flex-none items-center justify-center rounded-xl bg-page-btn/15 text-page-btn">
-                        <ShoppingBag className="h-8 w-8" />
-                      </div>
-                    )}
-                    <div className="flex min-w-0 flex-1 flex-col justify-between">
-                      <div>
-                        <div className="flex items-center gap-1.5">
-                          <span className="rounded bg-page-btn/10 px-1.5 py-0.5 text-[10px] font-bold text-page-btn">
-                            Digital Product
-                          </span>
-                        </div>
-                        <p className="truncate text-sm font-bold text-page-fg mt-1">{p.title}</p>
-                        <p className="text-xs font-extrabold text-page-btn mt-0.5">
-                          {p.price_inr === 0 ? "Free" : `₹${p.price_inr}`}
-                        </p>
-                      </div>
-                      <a
-                        href={productUrl}
-                        onClick={(e) => {
-                          if (preview) {
-                            e.preventDefault();
-                          }
-                          if (actions?.onLinkClick) {
-                            actions.onLinkClick(b, productUrl);
-                          }
-                        }}
-                        className="mt-2 inline-flex items-center justify-center self-start rounded-xl bg-page-btn px-4 py-1.5 text-xs font-bold text-page-btn-fg shadow-sm transition hover:opacity-95 cursor-pointer"
-                      >
-                        Buy Now
-                      </a>
-                    </div>
-                  </div>
-                );
-              }
               case "upi":
                 return <UpiBox key={b.id} profile={profile} block={b} preview={preview} />;
               case "email":
@@ -1354,73 +1332,6 @@ export function PublicPageView({
           });
         })()}
 
-        {/* G8 — Dedicated Store section (shown if creator has at least 1 published product) */}
-        {publishedProducts.length > 0 &&
-          (!isBusiness || activeTab === "shop" || activeTab === "links") && (
-            <div className="mt-4 space-y-3">
-              <div className="flex items-center justify-between px-1">
-                <div className="flex items-center gap-2">
-                  <ShoppingBag className="h-4 w-4 text-page-btn" />
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-page-fg/80">
-                    Store
-                  </h3>
-                </div>
-                <span className="text-[11px] font-semibold text-page-muted">
-                  {publishedProducts.length}{" "}
-                  {publishedProducts.length === 1 ? "product" : "products"}
-                </span>
-              </div>
-              <div className="grid gap-3">
-                {publishedProducts.map((p) => {
-                  const coverImg = p.cover_url || p.image_url;
-                  const productUrl = `/${profile.username}/store/${p.slug || p.id}`;
-                  return (
-                    <div
-                      key={p.id}
-                      className="flex gap-3.5 rounded-2xl border border-border/70 bg-page-card/90 p-3.5 shadow-sm backdrop-blur-md transition-all hover:shadow-md"
-                    >
-                      {coverImg ? (
-                        <img
-                          src={coverImg}
-                          alt={p.title}
-                          loading="lazy"
-                          decoding="async"
-                          className="h-20 w-20 flex-none rounded-xl object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-20 w-20 flex-none items-center justify-center rounded-xl bg-page-btn/15 text-page-btn">
-                          <ShoppingBag className="h-8 w-8" />
-                        </div>
-                      )}
-                      <div className="flex min-w-0 flex-1 flex-col justify-between">
-                        <div>
-                          <p className="truncate text-sm font-bold text-page-fg">{p.title}</p>
-                          {p.summary && (
-                            <p className="text-xs text-page-muted line-clamp-1 mt-0.5">
-                              {p.summary}
-                            </p>
-                          )}
-                          <p className="text-xs font-extrabold text-page-btn mt-1">
-                            {p.price_inr === 0 ? "Free" : `₹${p.price_inr}`}
-                          </p>
-                        </div>
-                        <a
-                          href={productUrl}
-                          onClick={(e) => {
-                            if (preview) e.preventDefault();
-                          }}
-                          className="mt-2 inline-flex items-center justify-center self-start rounded-xl bg-page-btn px-4 py-1.5 text-xs font-bold text-page-btn-fg shadow-sm transition hover:opacity-95 cursor-pointer"
-                        >
-                          Buy
-                        </a>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
         {/* Default UPI and QR widgets (when not already added as custom blocks) */}
         {(!isBusiness || activeTab === "contact") && !anyUpiBlock && (
           <UpiBox profile={profile} preview={preview} />
@@ -1435,17 +1346,32 @@ export function PublicPageView({
           </p>
         )}
 
+        {!preview && hostedLinks && hostedLinks.length > 0 && (
+          <nav aria-label="Hosted pages" className="mt-5 flex flex-wrap justify-center gap-2">
+            {hostedLinks.map((link) => (
+              <a
+                key={link.type}
+                href={`/${profile.username}/${link.type}${link.slug ? `/${link.slug}` : ""}`}
+                className="inline-flex min-h-11 items-center rounded-full border border-page-fg/15 bg-page-fg/[0.04] px-4 py-2 text-sm font-extrabold text-page-fg transition-colors hover:bg-page-fg/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-page-btn"
+              >
+                {link.title || link.type.charAt(0).toUpperCase() + link.type.slice(1)}
+              </a>
+            ))}
+          </nav>
+        )}
+
         {(!isPaid(profile.plan) || !profile.remove_branding) && (
           <div className="mt-4 flex justify-center">
             <a
               href="/sign-up?ref=creator_footer"
-              className="inline-flex items-center gap-2 rounded-full border border-page-fg/10 bg-page-fg/[0.04] px-3.5 py-1.5 text-xs font-semibold text-page-muted backdrop-blur-xs transition-colors hover:bg-page-fg/[0.08] hover:text-page-fg shadow-xs"
+              className="inline-flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-full border border-page-fg/10 bg-page-fg/[0.04] px-4 py-2 text-center text-xs font-semibold leading-snug text-page-muted shadow-xs transition-colors hover:bg-page-fg/[0.08] hover:text-page-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-page-btn"
             >
               <Logo variant="icon" size="xs" link={false} />
-              <span>Create your free QR & Link in Bio</span>
-              <span className="opacity-40">•</span>
-              <span className="font-bold">QRslice</span>
-              <span className="sr-only">Powered by QRslice</span>
+              <span>Create your free QR &amp; link in bio</span>
+              <span aria-hidden="true" className="opacity-40">
+                •
+              </span>
+              <span className="font-bold normal-case">QRslice</span>
             </a>
           </div>
         )}
@@ -1455,7 +1381,7 @@ export function PublicPageView({
           <button
             type="button"
             onClick={() => setReportModalOpen(true)}
-            className="text-[11px] font-medium text-page-muted hover:text-page-fg hover:underline transition-colors"
+            className="rounded-full px-3 py-2 text-[11px] font-medium text-page-muted transition-colors hover:text-page-fg hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-page-btn"
           >
             Report this page
           </button>

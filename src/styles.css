@@ -4,8 +4,61 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* ==========================================================================
+   QRslice design system — the single source of truth (Slice A foundations).
+   Every page/component must use these tokens; do not invent local values.
+
+   Colour      Violet + violet-tinted neutrals only for site chrome.
+               Semantic green/red are for success/error states only.
+               (User profile themes below are content, not site chrome.)
+   Spacing     4px base scale: 4 8 12 16 20 24 32 40 48 64 80 96.
+               Card padding 24, control padding-x 14/20, section 64/96.
+   Type        12 caption / 14 small+UI / 16 body / 18 lead+h3 /
+               20 h3-lg / 24 h2-sm / 30 h2 / 36 h1-sm / 48 h1 / 60 display.
+               Weights: 400 body, 500 medium, 600 UI labels, 700 headings
+               and buttons, 800 display/h1 only. No other weights.
+   Radius      8 chips/tabs-inner, 12 controls (button/input/select),
+               16 cards, 20 dialogs/popovers, full = badges/eyebrows only.
+   Shadow      shadow-card for cards, shadow-pop for dialogs/menus,
+               shadow-sm for raised tabs. No coloured glow, no gradients
+               on site chrome.
+   Container   container-app = 1280px max, gutters 16 / 24 / 32.
+               container-narrow = 768px for prose/forms. Nothing wider.
+   Focus       2px solid primary outline, 2px offset, everywhere
+               (white on violet bands). Inputs add a 3px violet halo.
+   Buttons     primary violet, secondary lavender, outline white+border,
+               ghost transparent. Sizes sm 36 / md 44 / lg 48 tall
+               (44px minimum still enforced on touch + dashboard).
+   Bands       Alternate white / pale-lavender / violet-deep only.
+   ========================================================================== */
 @theme inline {
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --spacing: 0.25rem;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.75rem;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 2rem;
+  --text-3xl: 1.875rem;
+  --text-3xl--line-height: 2.25rem;
+  --text-4xl: 2.25rem;
+  --text-4xl--line-height: 2.5rem;
+  --text-5xl: 3rem;
+  --text-5xl--line-height: 1.05;
+  --text-6xl: 3.75rem;
+  --text-6xl--line-height: 1.02;
+  --shadow-sm: 0 1px 2px rgba(23, 20, 43, 0.06);
+  --shadow-card: 0 1px 2px rgba(23, 20, 43, 0.05), 0 8px 24px -12px rgba(23, 20, 43, 0.14);
+  --shadow-pop: 0 4px 16px -4px rgba(23, 20, 43, 0.16), 0 16px 40px -16px rgba(23, 20, 43, 0.22);
+  --container-app: 80rem;
+  --container-narrow: 48rem;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -68,6 +121,12 @@
   --primary-deep: #4328d9; /* Deep Purple */
   --lavender: #eeeafe; /* Lavender */
   --pale: #f7f5ff;
+  --surface-lavender: #f4f1ff; /* Page background */
+  /* Mirrored from @theme (inline theme vars are not emitted), so plain
+     CSS var(--shadow-card) and the shadow-card utility stay identical. */
+  --shadow-card: 0 1px 2px rgba(23, 20, 43, 0.05), 0 8px 24px -12px rgba(23, 20, 43, 0.14);
+  --shadow-pop: 0 4px 16px -4px rgba(23, 20, 43, 0.16), 0 16px 40px -16px rgba(23, 20, 43, 0.22);
+  --focus-halo: 0 0 0 3px rgba(87, 56, 245, 0.18);
   --ink: #17142b;
   --success: oklch(0.55 0.17 149.2); /* #15803D - AA contrast */
 
@@ -81,19 +140,19 @@
   --secondary: var(--lavender);
   --secondary-foreground: var(--violet-ink);
   --muted: var(--pale);
-  --muted-foreground: #52525b; /* Zinc-600 — WCAG AA >7:1 on white */
+  --muted-foreground: #4b4763; /* Violet-grey, AA on white */
   --accent: var(--lavender);
   --accent-foreground: var(--violet-ink);
   --destructive: oklch(0.577 0.215 27.3); /* #DC2626 */
   --destructive-foreground: oklch(1 0 0);
-  --border: oklch(0.928 0.006 264.5); /* #E5E7EB */
-  --input: oklch(0.928 0.006 264.5);
+  --border: #e4def8; /* Lavender-grey border, on-brand */
+  --input: #e4def8;
   --ring: var(--primary);
   --chart-1: var(--primary);
   --chart-2: var(--violet-ink);
   --chart-3: oklch(0.75 0.12 293);
   --chart-4: var(--success);
-  --chart-5: oklch(0.7 0.15 60);
+  --chart-5: oklch(0.62 0.04 293); /* Violet-grey neutral, no stray hues */
   --sidebar: oklch(1 0 0);
   --sidebar-foreground: var(--ink);
   --sidebar-primary: var(--primary);
@@ -112,12 +171,57 @@
   --page-card: oklch(1 0 0);
 }
 
-/* Enhanced Public profile themes - Solid Colours Only */
+/* Public profile themes.
+   Tokens consumed by PublicPageView (and the dashboard previews, which use
+   the exact same classes, so preview == live page):
+     --page-bg        page background; may be a gradient
+     --page-fg        primary text
+     --page-muted     secondary text
+     --page-btn       solid button colour (also used at low opacity)
+     --page-btn-bg    optional gradient for full button surfaces
+     --page-btn-fg    button text
+     --page-card      card surface (solid or rgba; used at low opacity too)
+     --page-card-bg   optional gradient for full card surfaces
+     --page-card-border / --page-card-shadow
+     --page-font      optional font stack for the whole page
+     --page-btn-radius optional link-button corner radius
+   Tailwind's bg-page / bg-page-btn utilities compile to background-color,
+   which silently drops gradients, so .page-theme-surface re-applies the
+   tokens with the background shorthand. Every themed surface (public page,
+   gallery mock, settings swatch) carries that class. */
+.page-theme-surface {
+  background: var(--page-bg);
+  background-size: var(--page-bg-size, auto);
+  color: var(--page-fg);
+  font-family: var(--page-font, inherit);
+  animation: var(--page-bg-animation, none);
+}
+.page-theme-surface .bg-page-btn {
+  background: var(--page-btn-bg, var(--page-btn));
+}
+.page-theme-surface .bg-page-card {
+  background: var(--page-card-bg, var(--page-card));
+  border-color: var(--page-card-border, var(--border));
+  box-shadow: var(--page-card-shadow, none);
+}
+.page-theme-surface .page-link {
+  border-radius: var(--page-btn-radius, 1rem);
+  border: var(--page-btn-border, none);
+  box-shadow: var(--page-btn-shadow, 0 1px 2px rgba(0, 0, 0, 0.08));
+}
+@keyframes qs-theme-pan {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+/* ---- Free themes ---- */
 .theme-violet {
-  --page-bg: #f6f3ff;
-  --page-fg: #171714;
-  --page-muted: #6b7280;
+  --page-bg: radial-gradient(120% 90% at 50% 0%, #ede9fe 0%, #f6f3ff 55%, #fbfaff 100%);
+  --page-fg: #17142b;
+  --page-muted: #5b5670;
   --page-btn: #7c3aed;
+  --page-btn-bg: linear-gradient(135deg, #5738f5, #7c3aed);
   --page-btn-fg: #ffffff;
   --page-card: #ffffff;
   --page-card-border: #e9d5ff;
@@ -125,69 +229,223 @@
 }
 
 .theme-violet-ink {
-  --page-bg: #f6f3ff;
-  --page-fg: #171714;
-  --page-muted: #6b7280;
+  --page-bg: radial-gradient(120% 90% at 50% 0%, #e6e1fb 0%, #f6f3ff 60%, #ffffff 100%);
+  --page-fg: #17142b;
+  --page-muted: #5b5670;
   --page-btn: #2e1065;
+  --page-btn-bg: linear-gradient(135deg, #2e1065, #17142b);
   --page-btn-fg: #ffffff;
   --page-card: #ffffff;
   --page-card-border: #e5e7eb;
-  --page-card-shadow: 0 4px 14px -2px rgba(46, 16, 101, 0.08);
+  --page-card-shadow: 0 4px 14px -2px rgba(46, 16, 101, 0.1);
 }
 
 .theme-lavender {
-  --page-bg: #ede9fe;
-  --page-fg: #171714;
-  --page-muted: #6b7280;
+  --page-bg: linear-gradient(180deg, #ddd6fe 0%, #ede9fe 45%, #f5f3ff 100%);
+  --page-fg: #2e1065;
+  --page-muted: #6d5aa8;
   --page-btn: #7c3aed;
+  --page-btn-bg: linear-gradient(135deg, #8b5cf6, #6d28d9);
   --page-btn-fg: #ffffff;
-  --page-card: #ffffff;
+  --page-card: rgba(255, 255, 255, 0.92);
   --page-card-border: #ddd6fe;
-  --page-card-shadow: 0 4px 14px -2px rgba(46, 16, 101, 0.06);
+  --page-card-shadow: 0 10px 25px -8px rgba(76, 29, 149, 0.18);
 }
 
-.theme-midnight {
-  --page-bg: radial-gradient(circle at 50% 0%, #0f172a 0%, #020617 100%);
-  --page-fg: #f8fafc;
-  --page-muted: #94a3b8;
-  --page-btn: #38bdf8;
-  --page-btn-fg: #0f172a;
-  --page-card: rgba(30, 41, 59, 0.75);
-  --page-card-border: rgba(56, 189, 248, 0.2);
-  --page-card-shadow: 0 12px 30px -5px rgba(0, 0, 0, 0.6);
+.theme-porcelain {
+  --page-bg: linear-gradient(180deg, #ffffff 0%, #fafafa 100%);
+  --page-fg: #17142b;
+  --page-muted: #6b7280;
+  --page-btn: #17142b;
+  --page-btn-fg: #ffffff;
+  --page-card: #ffffff;
+  --page-card-border: #e7e5e4;
+  --page-card-shadow: 0 2px 10px -2px rgba(23, 20, 43, 0.07);
+  --page-btn-radius: 999px;
+}
+
+.theme-blush {
+  --page-bg: linear-gradient(180deg, #fce7f3 0%, #fdf2f8 50%, #fff7fb 100%);
+  --page-fg: #500f2e;
+  --page-muted: #9d4a6e;
+  --page-btn: #be185d;
+  --page-btn-bg: linear-gradient(135deg, #db2777, #9d174d);
+  --page-btn-fg: #ffffff;
+  --page-card: rgba(255, 255, 255, 0.94);
+  --page-card-border: #fbcfe8;
+  --page-card-shadow: 0 10px 25px -8px rgba(190, 24, 93, 0.16);
+  --page-btn-radius: 999px;
+}
+
+.theme-ocean {
+  --page-bg: linear-gradient(180deg, #bae6fd 0%, #e0f2fe 45%, #f0f9ff 100%);
+  --page-fg: #082f49;
+  --page-muted: #38637f;
+  --page-btn: #0369a1;
+  --page-btn-bg: linear-gradient(135deg, #0284c7, #0f766e);
+  --page-btn-fg: #ffffff;
+  --page-card: rgba(255, 255, 255, 0.94);
+  --page-card-border: #bae6fd;
+  --page-card-shadow: 0 10px 25px -8px rgba(3, 105, 161, 0.18);
 }
 
 .theme-mint {
-  --page-bg: linear-gradient(180deg, #f0fdf4 0%, #dcfce7 100%);
+  --page-bg: linear-gradient(180deg, #bbf7d0 0%, #dcfce7 45%, #f0fdf4 100%);
   --page-fg: #064e3b;
-  --page-muted: #047857;
+  --page-muted: #2f6f57;
   --page-btn: #059669;
+  --page-btn-bg: linear-gradient(135deg, #10b981, #047857);
   --page-btn-fg: #ffffff;
-  --page-card: rgba(255, 255, 255, 0.92);
-  --page-card-border: rgba(5, 150, 105, 0.2);
-  --page-card-shadow: 0 10px 25px -5px rgba(5, 150, 105, 0.08);
+  --page-card: rgba(255, 255, 255, 0.94);
+  --page-card-border: #a7f3d0;
+  --page-card-shadow: 0 10px 25px -8px rgba(5, 150, 105, 0.18);
 }
 
 .theme-sunset {
-  --page-bg: linear-gradient(135deg, #fff7ed 0%, #ffedd5 50%, #fed7aa 100%);
+  --page-bg: linear-gradient(160deg, #fed7aa 0%, #ffedd5 45%, #fff7ed 100%);
   --page-fg: #7c2d12;
-  --page-muted: #c2410c;
+  --page-muted: #9a4a21;
   --page-btn: #ea580c;
+  --page-btn-bg: linear-gradient(135deg, #f97316, #dc2626);
   --page-btn-fg: #ffffff;
-  --page-card: rgba(255, 255, 255, 0.92);
-  --page-card-border: rgba(234, 88, 12, 0.2);
-  --page-card-shadow: 0 10px 25px -5px rgba(234, 88, 12, 0.08);
+  --page-card: rgba(255, 255, 255, 0.94);
+  --page-card-border: #fed7aa;
+  --page-card-shadow: 0 10px 25px -8px rgba(234, 88, 12, 0.2);
+}
+
+.theme-sand {
+  --page-bg: linear-gradient(180deg, #f3ead9 0%, #faf6ef 55%, #fffdf8 100%);
+  --page-fg: #292524;
+  --page-muted: #78716c;
+  --page-btn: #44403c;
+  --page-btn-fg: #fffdf8;
+  --page-card: #fffdf8;
+  --page-card-border: #e7ddcb;
+  --page-card-shadow: 0 4px 14px -4px rgba(68, 64, 60, 0.14);
+  --page-font: Georgia, "Times New Roman", serif;
+}
+
+.theme-midnight {
+  --page-bg: radial-gradient(120% 90% at 50% 0%, #1e3a5f 0%, #0f172a 45%, #020617 100%);
+  --page-fg: #f8fafc;
+  --page-muted: #a8bdd4;
+  --page-btn: #38bdf8;
+  --page-btn-bg: linear-gradient(135deg, #38bdf8, #2563eb);
+  --page-btn-fg: #ffffff;
+  --page-card: rgba(30, 41, 59, 0.82);
+  --page-card-border: rgba(56, 189, 248, 0.28);
+  --page-card-shadow: 0 12px 30px -8px rgba(0, 0, 0, 0.65);
 }
 
 .theme-mono {
-  --page-bg: #0a0a0a;
+  --page-bg: radial-gradient(120% 90% at 50% 0%, #262626 0%, #0a0a0a 60%);
   --page-fg: #ededed;
-  --page-muted: #a1a1a1;
+  --page-muted: #b5b5b5;
   --page-btn: #ffffff;
   --page-btn-fg: #000000;
-  --page-card: rgba(23, 23, 23, 0.85);
-  --page-card-border: rgba(255, 255, 255, 0.12);
-  --page-card-shadow: 0 12px 30px -5px rgba(0, 0, 0, 0.8);
+  --page-card: rgba(23, 23, 23, 0.9);
+  --page-card-border: rgba(255, 255, 255, 0.16);
+  --page-card-shadow: 0 12px 30px -8px rgba(0, 0, 0, 0.85);
+  --page-btn-radius: 0.5rem;
+}
+
+.theme-forest {
+  --page-bg: radial-gradient(120% 90% at 50% 0%, #0b4a36 0%, #052e22 55%, #03211a 100%);
+  --page-fg: #ecfdf5;
+  --page-muted: #9fd8bf;
+  --page-btn: #34d399;
+  --page-btn-bg: linear-gradient(135deg, #34d399, #059669);
+  --page-btn-fg: #03211a;
+  --page-card: rgba(11, 61, 46, 0.88);
+  --page-card-border: rgba(52, 211, 153, 0.3);
+  --page-card-shadow: 0 12px 30px -8px rgba(0, 0, 0, 0.55);
+}
+
+/* ---- Pro themes ---- */
+.theme-aurora {
+  --page-bg: linear-gradient(120deg, #17142b, #4328d9, #7c3aed, #0ea5a4, #17142b);
+  --page-bg-size: 300% 300%;
+  --page-bg-animation: qs-theme-pan 18s ease infinite;
+  --page-fg: #f5f3ff;
+  --page-muted: #c9c2f2;
+  --page-btn: #a78bfa;
+  --page-btn-bg: linear-gradient(135deg, #c4b5fd, #818cf8);
+  --page-btn-fg: #1e1040;
+  --page-card: rgba(36, 20, 87, 0.72);
+  --page-card-border: rgba(167, 139, 250, 0.4);
+  --page-card-shadow: 0 16px 36px -10px rgba(0, 0, 0, 0.6);
+}
+
+.theme-nebula {
+  --page-bg: linear-gradient(120deg, #0b0620, #3b0764, #701a75, #172554, #0b0620);
+  --page-bg-size: 300% 300%;
+  --page-bg-animation: qs-theme-pan 22s ease infinite;
+  --page-fg: #faf5ff;
+  --page-muted: #d8b4fe;
+  --page-btn: #e879f9;
+  --page-btn-bg: linear-gradient(135deg, #f0abfc, #a855f7);
+  --page-btn-fg: #2a0a3a;
+  --page-card: rgba(27, 16, 53, 0.78);
+  --page-card-border: rgba(232, 121, 249, 0.35);
+  --page-card-shadow: 0 16px 36px -10px rgba(0, 0, 0, 0.65);
+}
+
+.theme-prism {
+  --page-bg: linear-gradient(120deg, #fae8ff, #dbeafe, #ccfbf1, #fef9c3, #fae8ff);
+  --page-bg-size: 300% 300%;
+  --page-bg-animation: qs-theme-pan 20s ease infinite;
+  --page-fg: #2e1065;
+  --page-muted: #65549c;
+  --page-btn: #7c3aed;
+  --page-btn-bg: linear-gradient(135deg, #5738f5, #c026d3);
+  --page-btn-fg: #ffffff;
+  --page-card: rgba(255, 255, 255, 0.88);
+  --page-card-border: rgba(124, 58, 237, 0.25);
+  --page-card-shadow: 0 14px 32px -10px rgba(87, 56, 245, 0.3);
+  --page-btn-radius: 999px;
+}
+
+.theme-ultraviolet {
+  --page-bg: radial-gradient(130% 100% at 50% 0%, #8b5cf6 0%, #5738f5 45%, #2e1065 100%);
+  --page-fg: #ffffff;
+  --page-muted: #ddd6fe;
+  --page-btn: #ffffff;
+  --page-btn-fg: #4328d9;
+  --page-card: rgba(255, 255, 255, 0.14);
+  --page-card-bg: linear-gradient(160deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.08));
+  --page-card-border: rgba(255, 255, 255, 0.35);
+  --page-card-shadow: 0 16px 36px -12px rgba(23, 20, 43, 0.55);
+  --page-btn-radius: 999px;
+}
+
+.theme-noir-gold {
+  --page-bg: radial-gradient(120% 90% at 50% 0%, #2a2513 0%, #111008 60%);
+  --page-fg: #f5edd6;
+  --page-muted: #c2b280;
+  --page-btn: #d4af37;
+  --page-btn-bg: linear-gradient(135deg, #e8c96a, #b8860b);
+  --page-btn-fg: #1c1607;
+  --page-card: rgba(28, 26, 18, 0.92);
+  --page-card-border: rgba(212, 175, 55, 0.4);
+  --page-card-shadow: 0 14px 32px -10px rgba(0, 0, 0, 0.7);
+  --page-font: Georgia, "Times New Roman", serif;
+  --page-btn-radius: 0.375rem;
+}
+
+.theme-retro-pop {
+  --page-bg: radial-gradient(circle, rgba(23, 20, 43, 0.14) 1.5px, transparent 1.6px) 0 0 / 22px 22px,
+    linear-gradient(180deg, #fef3c7, #fde68a);
+  --page-fg: #17142b;
+  --page-muted: #5c4a12;
+  --page-btn: #dc2626;
+  --page-btn-fg: #ffffff;
+  --page-card: #ffffff;
+  --page-card-border: #17142b;
+  --page-card-shadow: 5px 5px 0 #17142b;
+  --page-font: "Arial Black", "Plus Jakarta Sans", sans-serif;
+  --page-btn-radius: 0.75rem;
+  --page-btn-border: 2px solid #17142b;
+  --page-btn-shadow: 4px 4px 0 #17142b;
 }
 
 @layer base {
@@ -198,16 +456,30 @@
     font-family: var(--font-sans);
     font-size: 16px;
     scroll-behavior: smooth;
+    /* Anchor jumps land below the floating sticky header pill
+       (16px offset + ~64px pill + breathing room), never under it. */
+    scroll-padding-top: 6rem;
+    /* clip (not hidden) kills page-level horizontal overflow from rails
+       and mega-menus without creating a scroll container, so sticky
+       headers/bars keep working. */
+    overflow-x: clip;
   }
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
+    font-size: 1rem;
+    font-weight: 400;
+    line-height: 1.6;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+    overflow-x: clip;
+    /* Horizontal swipes scroll the rail under the finger, never the page. */
+    overscroll-behavior-x: none;
   }
   :focus-visible {
     outline: 2px solid var(--primary);
     outline-offset: 2px;
+    transition: outline-offset 150ms ease;
   }
   h1 {
     font-size: 2rem;
@@ -221,20 +493,20 @@
     }
   }
   h2 {
-    font-size: 1.625rem;
+    font-size: 1.5rem;
     font-weight: 700;
     line-height: 1.2;
     letter-spacing: -0.02em;
   }
   @media (min-width: 768px) {
     h2 {
-      font-size: 1.75rem;
+      font-size: 1.875rem;
     }
   }
   h3 {
     font-size: 1.125rem;
     font-weight: 700;
-    line-height: 1.3;
+    line-height: 1.35;
     letter-spacing: -0.01em;
   }
   @media (min-width: 768px) {
@@ -242,11 +514,29 @@
       font-size: 1.25rem;
     }
   }
+  h4 {
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.4;
+    letter-spacing: -0.005em;
+  }
 }
 
 @utility container-app {
   width: 100%;
-  max-width: 1120px;
+  max-width: 80rem;
+  margin-inline: auto;
+  padding-inline: 1rem;
+  @media (min-width: 768px) {
+    padding-inline: 1.5rem;
+  }
+  @media (min-width: 1024px) {
+    padding-inline: 2rem;
+  }
+}
+@utility container-narrow {
+  width: 100%;
+  max-width: 48rem;
   margin-inline: auto;
   padding-inline: 1rem;
   @media (min-width: 768px) {
@@ -255,12 +545,16 @@
 }
 @utility card-hover {
   transition:
-    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 220ms ease;
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 200ms ease;
   &:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 12px 28px -12px color-mix(in oklab, var(--violet-ink) 20%, transparent);
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-pop);
+    border-color: color-mix(in oklab, var(--primary) 32%, white);
+  }
+  &:active {
+    transform: translateY(-1px);
   }
 }
 @utility bg-grid-architectural {
@@ -290,8 +584,23 @@
   font-weight: 600;
 }
 
-.animate-float-subtle {
-  animation: float-subtle 4s ease-in-out infinite;
+/* Mockup float: a slow, small rise-and-settle for phone/product mockups.
+   Transform only; disabled under prefers-reduced-motion below. */
+@keyframes qs-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+.animate-float-subtle,
+.qs-float {
+  animation: qs-float 6s ease-in-out infinite;
+}
+.qs-float-slow {
+  animation: qs-float 8s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -326,16 +635,6 @@
   }
 }
 
-@keyframes float-subtle {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-5px);
-  }
-}
-
 @keyframes pulse-subtle {
   0%,
   100% {
@@ -351,5 +650,361 @@
 @media print {
   body {
     background: transparent !important;
+  }
+}
+
+/* QRslice shared design system (public pages): solid colours, white
+   cards, one radius/shadow scale. No gradients, glows, or glass. */
+@layer components {
+  /* Type roles — use these instead of ad-hoc text-*/font-* combos. */
+  .qs-display { font-size:2.5rem; font-weight:800; line-height:1.05; letter-spacing:-.03em; color:var(--ink); text-wrap:balance; }
+  @media (min-width:768px) { .qs-display { font-size:3.75rem; } }
+  .qs-h1 { font-size:2rem; font-weight:800; line-height:1.1; letter-spacing:-.025em; color:var(--ink); text-wrap:balance; }
+  @media (min-width:768px) { .qs-h1 { font-size:3rem; line-height:1.05; } }
+  .qs-h2 { font-size:1.5rem; font-weight:700; line-height:1.2; letter-spacing:-.02em; color:var(--ink); text-wrap:balance; }
+  @media (min-width:768px) { .qs-h2 { font-size:1.875rem; } }
+  .qs-h3 { font-size:1.125rem; font-weight:700; line-height:1.35; letter-spacing:-.01em; color:var(--ink); }
+  .qs-lead { font-size:1.125rem; font-weight:400; line-height:1.65; color:var(--muted-foreground); }
+  .qs-body { font-size:1rem; font-weight:400; line-height:1.65; color:var(--muted-foreground); }
+  .qs-small { font-size:.875rem; font-weight:400; line-height:1.55; color:var(--muted-foreground); }
+  .qs-caption { font-size:.75rem; font-weight:500; line-height:1.45; color:var(--muted-foreground); }
+  .qs-eyebrow { display:inline-flex; align-items:center; gap:.5rem; border-radius:999px; border:1px solid color-mix(in oklab, var(--primary) 28%, white); background:#fff; padding:.375rem .75rem; font-size:.75rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--primary-deep); }
+  .qs-heading { font-weight:800; letter-spacing:-.03em; line-height:1.08; color:var(--ink); text-wrap:balance; }
+  /* Cards: one radius (16), one border, one shadow — same as ui/Card. */
+  .qs-card { border-radius:1rem; border:1px solid var(--border); background:#fff; box-shadow:var(--shadow-card); transition:transform .24s cubic-bezier(.22,1,.36,1), box-shadow .24s cubic-bezier(.22,1,.36,1), border-color .2s; }
+  .qs-card:is(a,button):hover { transform:translateY(-3px); box-shadow:var(--shadow-pop); border-color:color-mix(in oklab, var(--primary) 42%, white); }
+  .qs-card:is(a,button):active { transform:translateY(-1px); }
+  .qs-card-pad { padding:1.5rem; }
+  /* Buttons: 12px radius controls, same shapes/sizes as ui/Button.
+     Utility classes on the element still override these defaults. */
+  .qs-btn { display:inline-flex; align-items:center; justify-content:center; gap:.5rem; min-height:2.75rem; padding:.625rem 1.25rem; border:1px solid transparent; border-radius:.75rem; font-size:.875rem; font-weight:700; line-height:1.25; white-space:nowrap; cursor:pointer; transition:transform .18s cubic-bezier(.22,1,.36,1), box-shadow .18s, background-color .15s, color .15s, border-color .15s; }
+  .qs-btn:hover { transform:translateY(-1px); box-shadow:var(--shadow-card); }
+  .qs-btn:active { transform:translateY(0); box-shadow:none; }
+  .qs-btn-ghost:hover { box-shadow:none; }
+  .qs-btn-sm { min-height:2.25rem; padding:.5rem .875rem; }
+  .qs-btn-lg { min-height:3rem; padding:.75rem 1.5rem; font-size:1rem; }
+  .qs-btn:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
+  .qs-btn:disabled, .qs-btn[aria-disabled="true"] { opacity:.5; pointer-events:none; }
+  .qs-btn-primary { background:var(--primary); color:#fff; }
+  .qs-btn-primary:hover { background:var(--primary-deep); }
+  .qs-btn-secondary { background:var(--lavender); color:var(--violet-ink); }
+  .qs-btn-secondary:hover { background:#e2d9fe; }
+  .qs-btn-outline { background:#fff; border-color:var(--border); color:var(--ink); }
+  .qs-btn-outline:hover { background:var(--pale); }
+  .qs-btn-ghost { background:transparent; color:var(--ink); }
+  .qs-btn-ghost:hover { background:var(--lavender); }
+  .qs-btn-ink { background:#fff; color:var(--violet-ink); }
+  .qs-btn-ink:hover { background:var(--lavender); }
+  .qs-input { min-height:2.75rem; padding:.625rem .875rem; border-radius:.75rem; border:1px solid var(--input); background:#fff; color:var(--ink); font-size:1rem; transition:border-color .15s, box-shadow .15s; }
+  @media (min-width:768px) { .qs-input { font-size:.875rem; } }
+  .qs-input::placeholder { color:var(--muted-foreground); }
+  .qs-input:focus, .qs-input:focus-visible { outline:none; border-color:var(--primary); box-shadow:var(--focus-halo); }
+  /* Bands: alternate white / pale-lavender / violet-deep only.
+     mint/blush/amber are deprecated aliases kept for old markup. */
+  .qs-band-violet { background:var(--primary-deep); color:#fff; }
+  .qs-band-lavender { background:var(--surface-lavender); }
+  .qs-band-white { background:#fff; }
+  .qs-band-mint, .qs-band-blush, .qs-band-amber { background:var(--pale); }
+  .qs-glass { background:#fff; border:1px solid var(--border); box-shadow:var(--shadow-card); }
+  .qs-legal h2 { font-size:1.5rem; font-weight:700; line-height:1.25; letter-spacing:-.02em; color:var(--ink); margin-top:2.5rem; margin-bottom:.75rem; }
+  .qs-legal h3 { font-size:1.125rem; font-weight:700; line-height:1.35; color:var(--ink); margin-top:1.5rem; margin-bottom:.5rem; }
+  .qs-legal p, .qs-legal li { color:var(--muted-foreground); line-height:1.75; font-size:1rem; }
+  .qs-legal ul, .qs-legal ol { padding-left:1.35rem; display:grid; gap:.4rem; margin:.7rem 0; }
+  .qs-legal ul { list-style:disc; } .qs-legal ol { list-style:decimal; }
+  .qs-legal a { color:var(--primary-deep); font-weight:700; text-decoration:underline; text-underline-offset:3px; }
+}
+::selection { background:#ddd6fe; color:#17142b; }
+
+/* Public-page polish: balanced headlines, visible focus on violet bands,
+   and long legal words/URLs that wrap instead of overflowing on mobile. */
+#main-content :is(h1, h2) { text-wrap: balance; }
+.qs-band-violet :focus-visible { outline-color: #ffffff; }
+.qs-legal { overflow-wrap: break-word; }
+
+/* Public/tool page form polish (scoped to marketing main) */
+#main-content input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+#main-content select, #main-content textarea { border-radius:.75rem; }
+#main-content input:focus-visible, #main-content select:focus-visible, #main-content textarea:focus-visible { outline:none; border-color:var(--primary); box-shadow:var(--focus-halo); }
+
+/* Marketing surfaces: links/cards must not start a native drag ghost or
+   text selection when a reader swipes or click-drags across a rail.
+   Scrolling itself stays fully native (no JS drag handlers anywhere). */
+header a,
+#main-content a {
+  -webkit-user-drag: none;
+}
+
+/* Hide scrollbars in phone mockups / demo frames (site-wide utility) */
+.no-scrollbar { scrollbar-width:none; -ms-overflow-style:none; }
+.no-scrollbar::-webkit-scrollbar { display:none; width:0; height:0; }
+
+/* QRslice dashboard internal-page design system (scoped to the dashboard
+   shell; dialogs portal outside it and are handled in ui/dialog primitives).
+   Guarantees 44px touch targets, visible focus, non-squeezed tables and
+   no iOS input zoom across every dashboard tab and internal editor. */
+.qs-dashboard :is(button, [role="tab"]):not([role="switch"]):not([role="checkbox"]):not([role="radio"]):not(.qs-stack-btn) { min-height: 44px; }
+.qs-dashboard button:not([role="switch"]):not([role="checkbox"]):not([role="radio"]):not(.qs-stack-btn) { min-width: 44px; }
+.qs-dashboard .qs-preview :is(button, a) { min-height: 0; min-width: 0; }
+.qs-dashboard .qs-stack-btn { min-height: 22px; min-width: 44px; }
+.qs-dashboard :is(button, a, input, select, textarea, [role="tab"], [tabindex]):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.qs-dashboard :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]) { min-height: 44px; }
+.qs-dashboard input[type="checkbox"], .qs-dashboard input[type="radio"] { width: 20px; height: 20px; flex: none; }
+.qs-dashboard table { min-width: 560px; }
+.qs-dashboard .overflow-x-auto { -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; scrollbar-width: thin; }
+.qs-dashboard :is(img, video, iframe) { max-width: 100%; }
+.qs-dashboard .font-mono { overflow-wrap: anywhere; }
+.qs-dashboard :is(h1, h2, h3) { text-wrap: balance; }
+@media (max-width: 640px) {
+  .qs-dashboard :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]) { font-size: 16px; }
+  .qs-dashboard table { min-width: 520px; }
+}
+
+/* Mobile optimization layer (360/390/768): applies site-wide so every
+   tool, hosted page and panel inherits it without per-page edits.
+   Desktop (>=1024px, fine pointer) is untouched. */
+@media (max-width: 767px) {
+  /* 16px form text stops iOS Safari zooming on focus. !important is
+     required: Tailwind text-sm/text-xs utilities would otherwise win. */
+  :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]) {
+    font-size: 16px !important;
+  }
+  /* Wide desktop containers (max-w-[1400px] px-6) keep 16px gutters on
+     phones instead of 24px, so 360px screens get usable content width. */
+  .max-w-\[1400px\].px-6, .max-w-\[1280px\].px-6 { padding-inline: 1rem; }
+  /* Long words, URLs and headings wrap instead of pushing the page wide. */
+  :is(h1, h2, h3, p, li, td, th) { overflow-wrap: break-word; }
+  pre { max-width: 100%; overflow-x: auto; }
+}
+/* Responsive media everywhere, including user/hosted images.
+   No height rule: fixed-height avatars/thumbs keep their crop. */
+:is(img, video) { max-width: 100%; }
+iframe { max-width: 100%; }
+/* Touch targets: 44px minimum on coarse pointers. Switches, checkboxes,
+   radios and the phone-preview mockup keep their designed sizes. */
+@media (pointer: coarse) {
+  :is(button, [role="tab"], [role="button"], select):not([role="switch"]):not([role="checkbox"]):not([role="radio"]):not(.qs-stack-btn) {
+    min-height: 44px;
+  }
+  .qs-preview :is(button, a) { min-height: 0; }
+  input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; flex: none; }
+}
+/* Admin gets the same guarantees the dashboard scope already had:
+   non-squeezed tables inside contained horizontal scrollers. */
+.qs-admin table { min-width: 560px; }
+.qs-admin :is(.overflow-x-auto, .overflow-auto) {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+.qs-admin :is(img, video, iframe) { max-width: 100%; }
+@media (max-width: 640px) {
+  .qs-admin table { min-width: 520px; }
+}
+/* Sticky bottom CTA bars clear the iPhone home indicator and never
+   sit flush against the screen edge. Pair with a spacer in flow so
+   the bar never covers the last content on the page. */
+.qs-sticky-cta {
+  bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+/* ==========================================================================
+   Motion system. Transform/opacity only (accordion height is the one
+   grid-rows exception), one easing curve, nothing decorative for its own
+   sake. Everything here is disabled under prefers-reduced-motion.
+
+   Scroll-reveal: add data-reveal to an element, wrap it in <Reveal>, or
+   put data-reveal-group on a parent to stagger its children. RevealManager
+   (src/components/landing/Reveal.tsx) also auto-reveals every <section>
+   in #main-content below the first one. Stagger steps: .qs-reveal-delay-1
+   to -5 (70ms each). Opt a section out with data-no-reveal.
+   ========================================================================== */
+:root {
+  --qs-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes qs-reveal-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+/* Hidden only when JS is present to reveal it again (html.qs-js is set by
+   RevealManager before observing), so no-JS and pre-hydration content is
+   never invisible. The reveal itself is an animation, not a transition,
+   so the stagger delay never leaks into later hover transitions. */
+.qs-js .qs-reveal:not(.is-revealed) {
+  opacity: 0;
+}
+.qs-reveal.is-revealed {
+  animation: qs-reveal-in 640ms var(--qs-ease) backwards;
+}
+.qs-reveal-delay-1 { animation-delay: 70ms; }
+.qs-reveal-delay-2 { animation-delay: 140ms; }
+.qs-reveal-delay-3 { animation-delay: 210ms; }
+.qs-reveal-delay-4 { animation-delay: 280ms; }
+.qs-reveal-delay-5 { animation-delay: 350ms; }
+
+/* Page entrance: marketing main fades/rises once per navigation. Fill is
+   backwards only, so no transform lingers to break sticky/fixed children. */
+@keyframes qs-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+#main-content {
+  animation: qs-page-in 450ms var(--qs-ease) backwards;
+}
+/* Header settles in once on load; the bar shadow already transitions. */
+@keyframes qs-nav-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.qs-nav-in {
+  animation: qs-nav-in 500ms var(--qs-ease) backwards;
+}
+
+/* Generic hover lift for any card/tile that is not already .qs-card or
+   .card-hover. Pair with a shadow utility for the full effect. */
+.qs-lift {
+  transition:
+    transform 240ms var(--qs-ease),
+    box-shadow 240ms var(--qs-ease),
+    border-color 200ms ease;
+}
+.qs-lift:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-pop);
+}
+.qs-lift:active {
+  transform: translateY(-1px);
+}
+/* Arrow nudge inside a hovered link/button: <a class="group">...<svg class="qs-arrow"> */
+.qs-arrow {
+  transition: transform 180ms var(--qs-ease);
+}
+.group:hover .qs-arrow,
+.group:focus-visible .qs-arrow,
+a:hover > .qs-arrow,
+button:hover > .qs-arrow {
+  transform: translateX(2px);
+}
+/* Image zoom inside a clipped frame. */
+.qs-img-zoom {
+  overflow: hidden;
+}
+.qs-img-zoom img {
+  transition: transform 500ms var(--qs-ease);
+}
+.qs-img-zoom:hover img {
+  transform: scale(1.04);
+}
+
+/* Mega-menu panel: the nav already transitions opacity/translate/
+   visibility; this adds a slight scale from the top edge. Tailwind's
+   translate uses the separate `translate` property, so they compose. */
+.qs-menu-panel {
+  transform-origin: top center;
+  transform: scale(0.985);
+  transition-property: opacity, translate, visibility, transform;
+}
+.qs-menu-panel[data-open="true"] {
+  transform: scale(1);
+}
+/* Mobile drawer / any mount-in panel. */
+@keyframes qs-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.qs-menu-enter {
+  animation: qs-menu-in 240ms var(--qs-ease) backwards;
+}
+
+/* Accordion: grid-rows 0fr -> 1fr animates height without measuring.
+   Structure: .qs-accordion[data-open] > div (clipped) > content.
+   Keep closed content inert/aria-hidden in markup. */
+.qs-accordion {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 320ms var(--qs-ease);
+}
+.qs-accordion[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+.qs-accordion > * {
+  overflow: hidden;
+  min-height: 0;
+}
+.qs-accordion > * > * {
+  opacity: 0;
+  transform: translateY(-4px);
+  transition:
+    opacity 240ms ease,
+    transform 320ms var(--qs-ease);
+}
+.qs-accordion[data-open="true"] > * > * {
+  opacity: 1;
+  transform: translateY(0);
+}
+/* Native FAQ <details>: content eases in on open. */
+#main-content details[open] > *:not(summary) {
+  animation: qs-menu-in 280ms var(--qs-ease) backwards;
+}
+#main-content details > summary {
+  cursor: pointer;
+  transition: color 150ms ease;
+}
+
+/* Reduced motion: no reveal hiding, no float, no entrance, no lifts.
+   (The global block earlier also collapses every duration.) */
+@media (prefers-reduced-motion: reduce) {
+  .qs-js .qs-reveal:not(.is-revealed) {
+    opacity: 1;
+  }
+  .qs-reveal.is-revealed,
+  #main-content,
+  .qs-nav-in,
+  .qs-menu-enter,
+  .animate-float-subtle,
+  .qs-float,
+  .qs-float-slow,
+  #main-content details[open] > *:not(summary) {
+    animation: none;
+  }
+  .qs-lift:hover,
+  .qs-card:is(a, button):hover,
+  .qs-btn:hover {
+    transform: none;
+  }
+  .qs-accordion,
+  .qs-accordion > * > * {
+    transition: none;
+  }
+  .qs-accordion > * > * {
+    opacity: 1;
+    transform: none;
   }
 }

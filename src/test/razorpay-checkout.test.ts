@@ -9,13 +9,62 @@ import {
 } from "@/lib/razorpay.server";
 
 describe("Razorpay Standard Web Checkout Integration Suite", () => {
-  const TEST_KEY_ID = "rzp_test_U432l5NER9XQcH";
-  const TEST_KEY_SECRET = "LI37Bc30RMn3QERr6aSqoKHK";
+  // Fake fixtures only. Never paste real Razorpay test or live credentials here.
+  const TEST_KEY_ID = "rzp_test_fake_key_id_000";
+  const TEST_KEY_SECRET = "fake_test_key_secret_do_not_use";
 
   beforeEach(() => {
     process.env["RAZORPAY_KEY_ID"] = TEST_KEY_ID;
     process.env["RAZORPAY_KEY_SECRET"] = TEST_KEY_SECRET;
   });
+
+  // /api/create-order and /api/verify-payment are admin-only sandbox
+  // endpoints: they require a Supabase session, an admin user_roles row,
+  // and (for verify) a hit_rate allowance. Mock that whole chain at the
+  // fetch layer so the real auth/role/rate-limit code runs.
+  const ADMIN_TOKEN = "test.header.signature";
+  const installSandboxAdminFetch = (role: string = "admin") => {
+    process.env["SUPABASE_URL"] = "https://example.supabase.co";
+    process.env["SUPABASE_PUBLISHABLE_KEY"] = "sb_publishable_test";
+    process.env["SUPABASE_SECRET_KEY"] = "sb_secret_test_fake_do_not_use";
+    return vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url =
+        typeof input === "string" ? input : input instanceof Request ? input.url : String(input);
+      if (url.includes("/auth/v1/.well-known/jwks.json")) {
+        return new Response(JSON.stringify({ keys: [] }), { status: 200 });
+      }
+      if (url.includes("/auth/v1/user")) {
+        return new Response(JSON.stringify({ id: "user_test_123", email: "admin@example.com" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (url.includes("/rest/v1/user_roles")) {
+        return new Response(JSON.stringify({ role, suspended: false }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (url.includes("/rest/v1/rpc/hit_rate")) {
+        return new Response(JSON.stringify(true), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (url.includes("api.razorpay.com/v1/orders")) {
+        return new Response(
+          JSON.stringify({
+            id: "order_mock_25000",
+            amount: 25000,
+            currency: "INR",
+            status: "created",
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response(JSON.stringify({ error: "unmocked fetch in test" }), { status: 500 });
+    });
+  };
 
   describe("Credentials & Configuration", () => {
     it("loads key ID and secret from environment", () => {
@@ -106,43 +155,14 @@ describe("Razorpay Standard Web Checkout Integration Suite", () => {
       expect(res.status).toBe(401);
     });
 
-    it("handles authenticated Web Fetch POST /api/create-order request correctly", async () => {
-      const originalFetch = globalThis.fetch;
-      const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-        const url = typeof input === "string" ? input : input instanceof Request ? input.url : "";
-        if (url.includes("/auth/v1/.well-known/jwks.json")) {
-          return new Response(JSON.stringify({ keys: [] }), { status: 200 });
-        }
-        if (url.includes("/auth/v1/user")) {
-          return new Response(JSON.stringify({ id: "user_test_123", email: "user@example.com" }), {
-            status: 200,
-            headers: { "Content-Type": "application/json" },
-          });
-        }
-        if (url.includes("api.razorpay.com/v1/orders")) {
-          return new Response(
-            JSON.stringify({
-              id: "order_mock_25000",
-              amount: 25000,
-              currency: "INR",
-              status: "created",
-            }),
-            { status: 200, headers: { "Content-Type": "application/json" } },
-          );
-        }
-        return originalFetch(input as any, init);
-      });
-
+    it("handles authenticated admin Web Fetch POST /api/create-order request correctly", async () => {
+      const fetchSpy = installSandboxAdminFetch();
       try {
-        process.env["SUPABASE_URL"] = process.env["SUPABASE_URL"] || "https://example.supabase.co";
-        process.env["SUPABASE_PUBLISHABLE_KEY"] =
-          process.env["SUPABASE_PUBLISHABLE_KEY"] || "sb_publishable_test";
-
         const req = new Request("http://localhost:5173/api/create-order", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            Authorization: "Bearer header.payload.signature",
+            Authorization: `Bearer ${ADMIN_TOKEN}`,
           },
           body: JSON.stringify({
             amount: 25000,
@@ -162,32 +182,33 @@ describe("Razorpay Standard Web Checkout Integration Suite", () => {
       }
     });
 
-    it("returns HTTP 400 from /api/create-order when amount is invalid", async () => {
-      const originalFetch = globalThis.fetch;
-      const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-        const url = typeof input === "string" ? input : input instanceof Request ? input.url : "";
-        if (url.includes("/auth/v1/.well-known/jwks.json")) {
-          return new Response(JSON.stringify({ keys: [] }), { status: 200 });
-        }
-        if (url.includes("/auth/v1/user")) {
-          return new Response(JSON.stringify({ id: "user_test_123", email: "user@example.com" }), {
-            status: 200,
-            headers: { "Content-Type": "application/json" },
-          });
-        }
-        return originalFetch(input as any, init);
-      });
-
+    it("rejects authenticated non-admin POST /api/create-order with HTTP 403", async () => {
+      const fetchSpy = installSandboxAdminFetch("user");
       try {
-        process.env["SUPABASE_URL"] = process.env["SUPABASE_URL"] || "https://example.supabase.co";
-        process.env["SUPABASE_PUBLISHABLE_KEY"] =
-          process.env["SUPABASE_PUBLISHABLE_KEY"] || "sb_publishable_test";
-
         const req = new Request("http://localhost:5173/api/create-order", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            Authorization: "Bearer header.payload.signature",
+            Authorization: `Bearer ${ADMIN_TOKEN}`,
+          },
+          body: JSON.stringify({ amount: 25000, currency: "INR" }),
+        });
+
+        const res = await handleCreateOrderRequest(req);
+        expect(res.status).toBe(403);
+      } finally {
+        fetchSpy.mockRestore();
+      }
+    });
+
+    it("returns HTTP 400 from /api/create-order when amount is invalid", async () => {
+      const fetchSpy = installSandboxAdminFetch();
+      try {
+        const req = new Request("http://localhost:5173/api/create-order", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${ADMIN_TOKEN}`,
           },
           body: JSON.stringify({
             amount: 10,
@@ -286,7 +307,7 @@ describe("Razorpay Standard Web Checkout Integration Suite", () => {
       ).toThrow(/Signature mismatch/i);
     });
 
-    it("handles Web Fetch POST /api/verify-payment request on success", async () => {
+    it("rejects unauthenticated POST /api/verify-payment with HTTP 401", async () => {
       const orderId = "order_web_123";
       const paymentId = "pay_web_456";
       const validSignature = crypto
@@ -294,6 +315,8 @@ describe("Razorpay Standard Web Checkout Integration Suite", () => {
         .update(`${orderId}|${paymentId}`)
         .digest("hex");
 
+      // Even a valid signature must not be checked for anonymous callers:
+      // the endpoint would otherwise be an HMAC oracle.
       const req = new Request("http://localhost:5173/api/verify-payment", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -305,30 +328,68 @@ describe("Razorpay Standard Web Checkout Integration Suite", () => {
       });
 
       const res = await handleVerifyPaymentRequest(req);
-      expect(res.status).toBe(200);
+      expect(res.status).toBe(401);
+    });
 
-      const json = await res.json();
-      expect(json.success).toBe(true);
-      expect(json.order_id).toBe(orderId);
+    it("handles Web Fetch POST /api/verify-payment request on success", async () => {
+      const fetchSpy = installSandboxAdminFetch();
+      try {
+        const orderId = "order_web_123";
+        const paymentId = "pay_web_456";
+        const validSignature = crypto
+          .createHmac("sha256", TEST_KEY_SECRET)
+          .update(`${orderId}|${paymentId}`)
+          .digest("hex");
+
+        const req = new Request("http://localhost:5173/api/verify-payment", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${ADMIN_TOKEN}`,
+          },
+          body: JSON.stringify({
+            order_id: orderId,
+            payment_id: paymentId,
+            signature: validSignature,
+          }),
+        });
+
+        const res = await handleVerifyPaymentRequest(req);
+        expect(res.status).toBe(200);
+
+        const json = await res.json();
+        expect(json.success).toBe(true);
+        expect(json.order_id).toBe(orderId);
+      } finally {
+        fetchSpy.mockRestore();
+      }
     });
 
     it("handles Web Fetch POST /api/verify-payment request on forged signature", async () => {
-      const req = new Request("http://localhost:5173/api/verify-payment", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          order_id: "order_1",
-          payment_id: "pay_1",
-          signature: "forged_signature_hex_value_must_be_rejected_completely_by_server",
-        }),
-      });
+      const fetchSpy = installSandboxAdminFetch();
+      try {
+        const req = new Request("http://localhost:5173/api/verify-payment", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${ADMIN_TOKEN}`,
+          },
+          body: JSON.stringify({
+            order_id: "order_1",
+            payment_id: "pay_1",
+            signature: "forged_signature_hex_value_must_be_rejected_completely_by_server",
+          }),
+        });
 
-      const res = await handleVerifyPaymentRequest(req);
-      expect(res.status).toBe(400);
+        const res = await handleVerifyPaymentRequest(req);
+        expect(res.status).toBe(400);
 
-      const json = await res.json();
-      expect(json.success).toBe(false);
-      expect(json.error).toMatch(/Signature mismatch/i);
+        const json = await res.json();
+        expect(json.success).toBe(false);
+        expect(json.error).toMatch(/Signature mismatch/i);
+      } finally {
+        fetchSpy.mockRestore();
+      }
     });
   });
 });

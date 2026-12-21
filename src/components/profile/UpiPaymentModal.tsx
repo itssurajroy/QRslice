@@ -8,7 +8,6 @@ import {
   Check,
   ExternalLink,
   ShieldCheck,
-  Sparkles,
   ArrowRight,
   Info,
 } from "lucide-react";
@@ -195,7 +194,7 @@ export function UpiPaymentModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md w-full p-6 sm:rounded-3xl border border-border bg-card shadow-2xl">
+      <DialogContent className="max-w-md w-full p-6 sm:rounded-3xl border border-border bg-card shadow-[0_12px_32px_-16px_rgba(23,20,43,0.18)]">
         <DialogHeader className="text-left space-y-1">
           <div className="flex items-center justify-between">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">

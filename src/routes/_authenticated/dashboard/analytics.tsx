@@ -16,7 +16,8 @@ import {
   Clock,
   Globe,
   Compass,
-  Sparkles,
+  CalendarDays,
+  Wrench,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { blocksQuery, useProfile } from "@/lib/dashboard";
@@ -30,8 +31,14 @@ import { isPaid } from "@/lib/plans";
 import { checkAccess } from "@/lib/admin";
 import { CheckoutModal } from "@/components/dashboard/CheckoutModal";
 import { getQrAnalytics, scanToClickRate, formatRelativeTime } from "@/lib/qr.functions";
+import {
+  FREE_TOOLS,
+  TOOL_EVENT_LABELS,
+  fetchToolUsageSummary,
+  toolName,
+} from "@/lib/tool-analytics";
 
-const OS_PIE_COLORS = ["#5738F5", "#8B5CF6", "#065F46", "#0EA5E9", "#F59E0B", "#EF4444", "#64748B"];
+const OS_PIE_COLORS = ["#4328D9", "#5738F5", "#7C5CFF", "#A78BFA", "#C4B5FD", "#DDD6FE", "#17142B"];
 
 const LazyDailyTrafficChart = lazy(async () => {
   const { ResponsiveContainer, BarChart, Bar, CartesianGrid, XAxis, YAxis, Tooltip, Legend } =
@@ -56,8 +63,8 @@ const LazyDailyTrafficChart = lazy(async () => {
             />
             <Tooltip />
             <Legend />
-            <Bar dataKey="views" name="Views" fill="var(--chart-3)" radius={[4, 4, 0, 0]} />
-            <Bar dataKey="clicks" name="Clicks" fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
+            <Bar dataKey="views" name="Views" fill="#B7A8FF" radius={[4, 4, 0, 0]} />
+            <Bar dataKey="clicks" name="Clicks" fill="#5738F5" radius={[4, 4, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
       );
@@ -96,11 +103,11 @@ const LazyQrTimelineChart = lazy(async () => {
             />
             <Tooltip />
             <Legend />
-            <Bar dataKey="scans" name="Total Scans" fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
+            <Bar dataKey="scans" name="Total Scans" fill="#5738F5" radius={[4, 4, 0, 0]} />
             <Bar
               dataKey="uniqueScanners"
               name="Unique Scanners"
-              fill="var(--chart-2)"
+              fill="#B7A8FF"
               radius={[4, 4, 0, 0]}
             />
           </BarChart>
@@ -147,7 +154,7 @@ const LazyOsDistributionChart = lazy(async () => {
                 width={60}
               />
               <Tooltip />
-              <Bar dataKey="count" name="Scans" fill="var(--chart-3)" radius={[0, 4, 4, 0]} />
+              <Bar dataKey="count" name="Scans" fill="#B7A8FF" radius={[0, 4, 4, 0]} />
             </BarChart>
           </ResponsiveContainer>
         );
@@ -203,24 +210,262 @@ async function fetchEvents(profileId: string, days: number): Promise<Ev[]> {
     const since = new Date(Date.now() - (days - 1) * 864e5);
     since.setUTCHours(0, 0, 0, 0);
     const out: Ev[] = [];
-    try {
-      for (let from = 0; ; from += 1000) {
-        const { data, error } = await supabase
-          .from("block_events")
-          .select("type, block_id, created_at")
-          .eq("profile_id", profileId)
-          .gte("created_at", since.toISOString())
-          .order("created_at")
-          .range(from, from + 999);
-        if (error) break;
-        out.push(...(data ?? []));
-        if (!data || data.length < 1000) break;
-      }
-    } catch {
-      // fallback
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await supabase
+        .from("block_events")
+        .select("type, block_id, created_at")
+        .eq("profile_id", profileId)
+        .gte("created_at", since.toISOString())
+        .order("created_at")
+        .range(from, from + 999);
+      // Surface failures instead of reporting them as honest-looking zeros.
+      if (error) throw error;
+      out.push(...(data ?? []));
+      if (!data || data.length < 1000) break;
     }
     return out;
   }
+}
+
+/**
+ * Free Tools analytics tab: the signed-in user's own free-tool usage.
+ * Counts only - tool slug, action and time. QR contents (URLs, UPI IDs,
+ * WiFi passwords, vCard fields, bio text, invoice data, scanned text)
+ * are never stored, and signed-out tool use is never tracked.
+ * Not plan-gated: every signed-in user can see their own tool activity.
+ */
+function FreeToolsAnalytics() {
+  const usage = useQuery({
+    queryKey: ["tool-usage-summary"],
+    staleTime: 0,
+    refetchOnMount: "always",
+    retry: false,
+    queryFn: fetchToolUsageSummary,
+  });
+  const data = usage.data;
+  const perToolBySlug = new Map((data?.perTool ?? []).map((row) => [row.tool_slug, row]));
+  const breakdown = FREE_TOOLS.map((tool) => {
+    const row = perToolBySlug.get(tool.slug);
+    return {
+      ...tool,
+      total: row?.total ?? 0,
+      downloads: row?.downloads ?? 0,
+      lastUsedAt: row?.last_used_at ?? null,
+    };
+  }).sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
+  const mostUsed = breakdown[0] && breakdown[0].total > 0 ? breakdown[0] : null;
+  const maxDaily = Math.max(1, ...(data?.daily ?? []).map((d) => d.count));
+
+  if (usage.isLoading) {
+    return (
+      <div className="space-y-6" aria-busy="true" aria-label="Loading free tools analytics">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-24 rounded-2xl" />
+          ))}
+        </div>
+        <Skeleton className="h-48 rounded-2xl" />
+        <Skeleton className="h-64 rounded-2xl" />
+      </div>
+    );
+  }
+
+  if (usage.isError || !data) {
+    return (
+      <Card>
+        <div className="space-y-3 py-6 text-center">
+          <p className="text-sm font-bold text-[#17142B]">
+            Couldn&rsquo;t load your free tools analytics.
+          </p>
+          <p className="mx-auto max-w-md text-xs font-medium leading-relaxed text-[#6B6584]">
+            Try again. The free tools are not affected.
+          </p>
+          <Button
+            variant="outline"
+            className="min-h-11 rounded-full px-5 font-bold focus-visible:ring-4 focus-visible:ring-[#5738F5]/30"
+            onClick={() => usage.refetch()}
+          >
+            Try again
+          </Button>
+        </div>
+      </Card>
+    );
+  }
+
+  const metrics = [
+    { label: "Total tool uses", value: data.total },
+    { label: "Downloads & exports", value: data.downloads },
+    { label: "Last 7 days", value: data.last7 },
+    { label: "Last 30 days", value: data.last30 },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {metrics.map((metric) => (
+          <div
+            key={metric.label}
+            className="min-w-0 rounded-2xl border border-white bg-white p-4 shadow-sm sm:p-5"
+          >
+            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#6B6584]">
+              {metric.label}
+            </p>
+            <p className="mt-2 break-words text-xl font-bold text-[#17142B] sm:text-2xl">
+              {metric.value.toLocaleString("en-IN")}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      <p className="rounded-2xl bg-[#EEEAFE] px-4 py-3 text-xs font-medium leading-relaxed text-[#4B4566]">
+        <span className="font-bold text-[#17142B]">What is recorded.</span> QRslice records which
+        free tool you used, the action (open, download, copy, scan, calculate, export) and the time
+        - never what you typed. URLs, UPI IDs, WiFi passwords, contact details, bio text, invoice
+        data and scanned content are never stored. Tool use while signed out is not tracked at all.
+        The range selector above applies to page and QR traffic; this tab always shows your last 7
+        and 30 days.
+      </p>
+
+      {data.total === 0 ? (
+        <Card>
+          <div className="space-y-3 py-8 text-center">
+            <p className="text-sm font-bold text-[#17142B]">No tool activity yet</p>
+            <p className="mx-auto max-w-md text-xs font-medium leading-relaxed text-[#6B6584]">
+              Use a free tool while signed in and it will appear here.
+            </p>
+            <a
+              href="/tools"
+              className="inline-flex min-h-11 items-center rounded-full bg-[#5738F5] px-5 text-sm font-bold text-white shadow-sm outline-none transition hover:bg-[#4328D9] focus-visible:ring-4 focus-visible:ring-[#5738F5]/35"
+            >
+              Browse free tools
+            </a>
+          </div>
+        </Card>
+      ) : (
+        <>
+          {mostUsed && (
+            <p className="text-sm font-medium text-[#4B4566]">
+              Your most-used tool is{" "}
+              <span className="font-bold text-[#17142B]" title={mostUsed.name}>
+                {mostUsed.name}
+              </span>{" "}
+              with {mostUsed.total.toLocaleString("en-IN")} {mostUsed.total === 1 ? "use" : "uses"}.
+            </p>
+          )}
+
+          <Card
+            title="Tool activity, last 30 days"
+            desc="Recorded actions per day, all free tools combined."
+          >
+            <div
+              className="flex h-32 items-end gap-[3px]"
+              role="img"
+              aria-label={`Daily free tool activity for the last 30 days. Busiest day: ${maxDaily} ${maxDaily === 1 ? "action" : "actions"}.`}
+            >
+              {data.daily.map((day) => (
+                <div
+                  key={day.day}
+                  title={`${day.day}: ${day.count} ${day.count === 1 ? "action" : "actions"}`}
+                  className="min-w-0 flex-1 rounded-t-md bg-[#5738F5]"
+                  style={{ height: `${Math.max(4, Math.round((day.count / maxDaily) * 100))}%` }}
+                />
+              ))}
+            </div>
+            <div className="mt-2 flex justify-between text-[11px] font-bold text-[#6B6584]">
+              <span>{data.daily[0]?.day ?? ""}</span>
+              <span>Today</span>
+            </div>
+          </Card>
+        </>
+      )}
+
+      <Card
+        title="Free tools"
+        desc={`All ${FREE_TOOLS.length} tools, most used first. A zero means no recorded use while signed in yet.`}
+      >
+        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+          {breakdown.map((tool) => (
+            <li
+              key={tool.slug}
+              className="min-w-0 rounded-2xl border border-[#EEEAFE] bg-[#F7F5FF] p-4"
+            >
+              <a
+                href={tool.href}
+                title={tool.name}
+                className="inline-flex min-h-11 items-center break-words rounded-lg text-sm font-bold leading-snug text-[#4328D9] underline-offset-2 outline-none hover:underline focus-visible:ring-4 focus-visible:ring-[#5738F5]/30"
+              >
+                {tool.name}
+              </a>
+              <dl className="mt-1 grid grid-cols-2 gap-2 text-xs">
+                <div>
+                  <dt className="font-bold uppercase tracking-wider text-[#6B6584]">Uses</dt>
+                  <dd className="mt-0.5 text-base font-bold text-[#17142B]">
+                    {tool.total.toLocaleString("en-IN")}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="font-bold uppercase tracking-wider text-[#6B6584]">Downloads</dt>
+                  <dd className="mt-0.5 text-base font-bold text-[#17142B]">
+                    {tool.downloads.toLocaleString("en-IN")}
+                  </dd>
+                </div>
+              </dl>
+              <p className="mt-2 break-words text-xs font-medium text-[#6B6584]">
+                {tool.lastUsedAt
+                  ? `Last used ${new Date(tool.lastUsedAt).toLocaleString("en-IN", {
+                      day: "numeric",
+                      month: "short",
+                      hour: "numeric",
+                      minute: "2-digit",
+                    })}`
+                  : "Never used yet while signed in"}
+              </p>
+            </li>
+          ))}
+        </ul>
+      </Card>
+
+      <Card
+        title="Recent activity"
+        desc="Your latest recorded tool actions. Actions and times only - never the content."
+      >
+        {data.recent.length === 0 ? (
+          <p className="text-sm font-medium text-[#6B6584]">
+            Nothing recorded yet. Use any free tool while signed in and your latest actions will
+            appear here.
+          </p>
+        ) : (
+          <ul className="grid gap-x-10 xl:grid-cols-2">
+            {data.recent.map((event, index) => (
+              <li
+                key={`${event.created_at}-${event.tool_slug}-${event.event_type}-${index}`}
+                className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-[#EEEAFE] py-2.5"
+              >
+                <p className="min-w-0 break-words text-sm font-medium text-[#4B4566]">
+                  <span className="font-bold text-[#17142B]" title={toolName(event.tool_slug)}>
+                    {toolName(event.tool_slug)}
+                  </span>{" "}
+                  - {TOOL_EVENT_LABELS[event.event_type] ?? event.event_type}
+                </p>
+                <time
+                  dateTime={event.created_at}
+                  title={new Date(event.created_at).toLocaleString("en-IN")}
+                  className="shrink-0 text-xs font-bold text-[#6B6584]"
+                >
+                  {new Date(event.created_at).toLocaleString("en-IN", {
+                    day: "numeric",
+                    month: "short",
+                    hour: "numeric",
+                    minute: "2-digit",
+                  })}
+                </time>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+    </div>
+  );
 }
 
 function Analytics() {
@@ -229,7 +474,7 @@ function Analytics() {
   const paid = isPaid(profile.plan) || Boolean(access.data?.admin);
   const [days, setDays] = useState(7);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<"overview" | "qr">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "qr" | "tools">("overview");
   const [distChartType, setDistChartType] = useState<"bar" | "pie">("bar");
 
   const ev = useQuery({
@@ -276,11 +521,15 @@ function Analytics() {
 
   const blocks = useQuery(blocksQuery(profile.id));
   const detailed = useMemo(() => summarize(ev.data ?? [], days), [ev.data, days]);
+  // One source of truth for totals: server counts when available, otherwise
+  // the event list. Never max() two sources — that inflates and drifts.
   const s = {
     ...detailed,
-    views: Math.max(detailed.views, counts.data?.views ?? 0),
-    clicks: Math.max(detailed.clicks, counts.data?.clicks ?? 0),
+    views: counts.data?.views ?? detailed.views,
+    clicks: counts.data?.clicks ?? detailed.clicks,
   };
+  const totalsLoading = counts.isLoading && ev.isLoading;
+  const totalsError = counts.isError && ev.isError;
 
   const qrData = qrAnalyticsQuery.data;
   const totalQrScans = qrData?.totalScans ?? 0;
@@ -291,11 +540,7 @@ function Analytics() {
     .map((b) => ({ b, clicks: s.perBlock.get(b.id) ?? 0 }))
     .sort((a, b) => b.clicks - a.clicks);
 
-  const totalEventsCount =
-    (ev.data?.length ?? 0) +
-    (s.views === 0 && s.clicks === 0
-      ? 0
-      : Math.max(0, s.views + s.clicks - (ev.data?.length ?? 0)));
+  const totalEventsCount = ev.data?.length ?? 0;
 
   // Real click breakdown by block type computed from actual events + blocks
   const blockTypeBreakdown = useMemo(() => {
@@ -416,39 +661,42 @@ function Analytics() {
         l.id,
         l.code,
         l.scannedAt,
-        l.deviceType || "desktop",
-        l.os || "Other",
+        l.deviceType || "Unknown",
+        l.os || "Unknown",
         l.referrer || "Direct / Camera Scan",
       ]),
     ]);
-    toast.success("Scan logs CSV exported!");
+    toast.success("Scan log exported to CSV.");
   }
 
   return (
     <div className="space-y-6">
-      {/* Analytics Header & Timeframe Selector */}
+      {/* Header and date range */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-black text-foreground">Analytics</h1>
-          <p className="text-xs text-muted-foreground">
-            Track visitors, camera QR scans, and link click engagement across your slice.
+          <h1 className="text-2xl font-bold tracking-tight text-[#17142B] sm:text-3xl">
+            Analytics
+          </h1>
+          <p className="mt-1 text-sm font-medium text-[#6B6584]">
+            Recorded views, clicks and QR scans. Zero means nothing recorded yet.
           </p>
         </div>
-        <div className="flex flex-wrap gap-1 rounded-xl border border-border bg-card p-1 shadow-2xs max-w-full">
+        <div className="flex max-w-full flex-wrap gap-1 rounded-full border border-[#DDD6FE] bg-white p-1.5 shadow-sm">
           {[1, 7, 14, 30, 90].map((d) => (
             <button
               key={d}
               type="button"
+              aria-pressed={days === d}
               onClick={() => handleDaysChange(d)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+              className={`rounded-full px-3.5 py-2 text-xs font-bold transition ${
                 days === d
-                  ? "bg-primary text-primary-foreground font-bold shadow-2xs"
-                  : "text-muted-foreground hover:bg-pale"
+                  ? "bg-[#5738F5] text-white shadow-sm"
+                  : "text-[#6B6584] hover:bg-[#EEEAFE] hover:text-[#17142B]"
               }`}
             >
               {d === 1 ? "Last 24h" : `Last ${d}d`}
               {d > 7 && !paid && (
-                <span className="ml-1 text-[9px] text-primary font-extrabold">Pro</span>
+                <span className="ml-1 text-[10px] text-primary font-bold">Pro</span>
               )}
             </button>
           ))}
@@ -457,57 +705,87 @@ function Analytics() {
 
       {/* Unified 4 Metric Cards */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-2xs">
+        <div className="min-w-0 rounded-2xl border border-white bg-white p-4 shadow-sm sm:p-5">
           <div className="flex items-center justify-between">
             <p className="label-tiny text-muted-foreground uppercase tracking-wider">
               Total Page Views
             </p>
             <Eye className="h-4 w-4 text-muted-foreground/60" />
           </div>
-          <p className="mt-2 truncate text-2xl font-black text-foreground">
-            {s.views.toLocaleString("en-IN")}
+          <p className="mt-2 break-words text-xl font-bold text-foreground sm:text-2xl">
+            {totalsLoading ? "…" : totalsError ? "—" : s.views.toLocaleString("en-IN")}
+          </p>
+          <p className="mt-1 text-[11px] font-medium text-muted-foreground">
+            {days === 1 ? "Visits in the last 24 hours" : `Visits in the last ${days} days`}
           </p>
         </div>
 
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-2xs">
+        <div className="min-w-0 rounded-2xl border border-white bg-white p-4 shadow-sm sm:p-5">
           <div className="flex items-center justify-between">
             <p className="label-tiny text-muted-foreground uppercase tracking-wider">
               Total Link Clicks
             </p>
             <MousePointerClick className="h-4 w-4 text-primary/70" />
           </div>
-          <p className="mt-2 truncate text-2xl font-black text-foreground">
-            {s.clicks.toLocaleString("en-IN")}
+          <p className="mt-2 break-words text-xl font-bold text-foreground sm:text-2xl">
+            {totalsLoading ? "…" : totalsError ? "—" : s.clicks.toLocaleString("en-IN")}
+          </p>
+          <p className="mt-1 text-[11px] font-medium text-muted-foreground">
+            {days === 1 ? "Link taps in the last 24 hours" : `Link taps in the last ${days} days`}
           </p>
         </div>
 
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-2xs">
+        <div className="min-w-0 rounded-2xl border border-white bg-white p-4 shadow-sm sm:p-5">
           <div className="flex items-center justify-between">
             <p className="label-tiny text-muted-foreground uppercase tracking-wider">
               QR Camera Scans
             </p>
-            <QrCode className="h-4 w-4 text-indigo-500" />
+            <QrCode className="h-4 w-4 text-[#5738F5]" />
           </div>
-          <p className="mt-2 truncate text-2xl font-black text-foreground">
-            {totalQrScans.toLocaleString("en-IN")}
+          <p className="mt-2 break-words text-xl font-bold text-foreground sm:text-2xl">
+            {qrAnalyticsQuery.isLoading
+              ? "…"
+              : qrAnalyticsQuery.isError
+                ? "—"
+                : totalQrScans.toLocaleString("en-IN")}
+          </p>
+          <p className="mt-1 text-[11px] font-medium text-muted-foreground">
+            {days === 1
+              ? "Camera scans in the last 24 hours"
+              : `Camera scans in the last ${days} days`}
           </p>
         </div>
 
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-2xs">
+        <div className="min-w-0 rounded-2xl border border-white bg-white p-4 shadow-sm sm:p-5">
           <div className="flex items-center justify-between">
             <p className="label-tiny text-muted-foreground uppercase tracking-wider">
               Scan-to-Click Rate
             </p>
-            <TrendingUp className="h-4 w-4 text-emerald-500" />
+            <TrendingUp className="h-4 w-4 text-[#5738F5]" />
           </div>
-          <p className="mt-2 truncate text-2xl font-black text-foreground">{scanClickConversion}</p>
+          <p className="mt-2 break-words text-xl font-bold text-foreground sm:text-2xl">
+            {totalsLoading || qrAnalyticsQuery.isLoading
+              ? "…"
+              : totalsError || qrAnalyticsQuery.isError
+                ? "—"
+                : scanClickConversion}
+          </p>
+          <p className="mt-1 text-[11px] font-medium text-muted-foreground">
+            Link clicks per QR scan in this range
+          </p>
         </div>
       </div>
 
       {/* Analytics Tabs: Overview & Bio Link Traffic vs Dedicated QR Scans */}
-      <div className="flex border-b border-border overflow-x-auto no-scrollbar">
+      <div
+        className="flex border-b border-border overflow-x-auto no-scrollbar"
+        role="tablist"
+        aria-label="Analytics sections"
+      >
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === "overview"}
           onClick={() => setActiveTab("overview")}
           className={`flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-bold transition ${
             activeTab === "overview"
@@ -520,6 +798,8 @@ function Analytics() {
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === "qr"}
           onClick={() => setActiveTab("qr")}
           className={`flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-bold transition ${
             activeTab === "qr"
@@ -530,10 +810,24 @@ function Analytics() {
           <QrCode className="h-4 w-4" />
           QR Camera Scans
           {totalQrScans > 0 && (
-            <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-extrabold text-primary">
+            <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">
               {totalQrScans}
             </span>
           )}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "tools"}
+          onClick={() => setActiveTab("tools")}
+          className={`flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-bold outline-none transition focus-visible:ring-4 focus-visible:ring-[#5738F5]/30 ${
+            activeTab === "tools"
+              ? "border-primary text-primary"
+              : "border-transparent text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          <Wrench className="h-4 w-4" />
+          Free Tools
         </button>
       </div>
 
@@ -546,7 +840,7 @@ function Analytics() {
                 <Skeleton key={i} className="h-24" />
               ))}
             </div>
-          ) : (paid ? ev.isError : counts.isError) ? (
+          ) : totalsError ? (
             <Card>
               <p className="text-destructive">
                 Couldn't load analytics. Check your connection and try again.
@@ -554,7 +848,10 @@ function Analytics() {
               <Button
                 variant="outline"
                 className="mt-3"
-                onClick={() => (paid ? ev.refetch() : counts.refetch())}
+                onClick={() => {
+                  ev.refetch();
+                  counts.refetch();
+                }}
               >
                 Try again
               </Button>
@@ -605,7 +902,7 @@ function Analytics() {
                     }}
                   >
                     <Download className="h-4 w-4" />
-                    Download CSV{!paid && <ProBadge />}
+                    Download CSV{!paid && <ProBadge asSpan />}
                   </Button>
                 }
               >
@@ -619,11 +916,22 @@ function Analytics() {
               </Card>
 
               <Card title="Links">
-                {!links.length ? (
+                {blocks.isError ? (
+                  <p className="text-sm font-semibold text-[#6B6584]">
+                    Couldn&rsquo;t load your links.{" "}
+                    <button
+                      type="button"
+                      className="inline-flex min-h-11 items-center px-2 font-bold text-[#4328D9] underline"
+                      onClick={() => blocks.refetch()}
+                    >
+                      Try again
+                    </button>
+                  </p>
+                ) : !links.length ? (
                   <p className="text-muted-foreground">No active links yet.</p>
                 ) : (
                   <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
+                    <table className="w-full min-w-[560px] text-sm">
                       <thead>
                         <tr className="text-left text-muted-foreground text-xs uppercase tracking-wider font-bold border-b border-border">
                           <th className="py-2.5 pr-3">Title</th>
@@ -641,7 +949,7 @@ function Analytics() {
                               {b.url}
                             </td>
                             <td className="pr-3 text-right font-bold text-foreground">{clicks}</td>
-                            <td className="pr-3 text-right font-semibold text-emerald-600">
+                            <td className="pr-3 text-right font-semibold text-[#4328D9]">
                               {s.views > 0 ? `${((clicks / s.views) * 100).toFixed(1)}%` : "0.0%"}
                             </td>
                             <td className="text-right text-muted-foreground">
@@ -667,7 +975,7 @@ function Analytics() {
                         <Clock className="h-4 w-4" />
                         <span>Peak Hour</span>
                       </div>
-                      <p className="text-xl font-black text-foreground mt-1">
+                      <p className="text-xl font-bold text-foreground mt-1">
                         {bestTimeAnalysis.peakHour}
                       </p>
                       <p className="text-[11px] text-muted-foreground">
@@ -676,11 +984,11 @@ function Analytics() {
                     </div>
 
                     <div className="rounded-2xl border border-border bg-pale/40 p-4 space-y-1">
-                      <div className="flex items-center gap-2 text-emerald-600 text-xs font-bold uppercase tracking-wider">
-                        <Sparkles className="h-4 w-4" />
+                      <div className="flex items-center gap-2 text-[#4328D9] text-xs font-bold uppercase tracking-wider">
+                        <CalendarDays className="h-4 w-4" />
                         <span>Top Day of Week</span>
                       </div>
-                      <p className="text-xl font-black text-foreground mt-1">
+                      <p className="text-xl font-bold text-foreground mt-1">
                         {bestTimeAnalysis.peakDay}
                       </p>
                       <p className="text-[11px] text-muted-foreground">
@@ -689,11 +997,11 @@ function Analytics() {
                     </div>
 
                     <div className="rounded-2xl border border-border bg-pale/40 p-4 space-y-1">
-                      <div className="flex items-center gap-2 text-violet-600 text-xs font-bold uppercase tracking-wider">
+                      <div className="flex items-center gap-2 text-[#5738F5] text-xs font-bold uppercase tracking-wider">
                         <TrendingUp className="h-4 w-4" />
                         <span>Peak Intensity</span>
                       </div>
-                      <p className="text-xl font-black text-foreground mt-1">
+                      <p className="text-xl font-bold text-foreground mt-1">
                         {bestTimeAnalysis.clickConcentration}%
                       </p>
                       <p className="text-[11px] text-muted-foreground">
@@ -714,10 +1022,7 @@ function Analytics() {
 
               {/* Traffic Sources & Devices Breakdown (Real Aggregations Only) */}
               <div className="grid gap-4 sm:grid-cols-2">
-                <Card
-                  title="Top Referrers"
-                  desc="Observed traffic sources from recorded scan telemetry"
-                >
+                <Card title="Top Referrers" desc="Where recorded visits came from.">
                   {realReferrers.length > 0 ? (
                     <div className="space-y-2 py-2">
                       {realReferrers.map((ref) => (
@@ -725,7 +1030,9 @@ function Analytics() {
                           key={ref.name}
                           className="flex items-center justify-between gap-2 rounded-lg bg-pale p-2.5 text-xs"
                         >
-                          <span className="font-semibold text-foreground truncate">{ref.name}</span>
+                          <span className="font-semibold text-foreground truncate" title={ref.name}>
+                            {ref.name}
+                          </span>
                           <span className="font-mono font-bold text-muted-foreground shrink-0">
                             {ref.count} {ref.count === 1 ? "event" : "events"} ({ref.percentage}%)
                           </span>
@@ -736,21 +1043,17 @@ function Analytics() {
                     <div className="py-6 px-3 rounded-xl border border-dashed border-border bg-pale/30 text-center space-y-1.5">
                       <Compass className="h-6 w-6 text-muted-foreground/50 mx-auto" />
                       <p className="text-xs font-bold text-foreground">
-                        0 events — No referrer telemetry recorded yet
+                        No referrer data recorded yet.
                       </p>
                       <p className="text-[11px] text-muted-foreground max-w-xs mx-auto">
-                        {paid
-                          ? "Referrer channels appear here once visitors scan your tracked dynamic QR codes."
-                          : "Upgrade to Pro to view detailed QR referrer channel breakdowns."}
+                        "Referrer channels appear here once visitors scan your tracked dynamic QR
+                        codes."
                       </p>
                     </div>
                   )}
                 </Card>
 
-                <Card
-                  title="Devices & Operating Systems"
-                  desc="Observed visitor platforms from recorded scan telemetry"
-                >
+                <Card title="Devices & Operating Systems" desc="Devices used by recorded visitors.">
                   {realDevices.length > 0 || realOperatingSystems.length > 0 ? (
                     <div className="space-y-2 py-2">
                       {realDevices.map((dev) => (
@@ -782,12 +1085,11 @@ function Analytics() {
                     <div className="py-6 px-3 rounded-xl border border-dashed border-border bg-pale/30 text-center space-y-1.5">
                       <Smartphone className="h-6 w-6 text-muted-foreground/50 mx-auto" />
                       <p className="text-xs font-bold text-foreground">
-                        0 events — No device telemetry recorded yet
+                        No device data recorded yet.
                       </p>
                       <p className="text-[11px] text-muted-foreground max-w-xs mx-auto">
-                        {paid
-                          ? "Device and OS counts populate automatically when dynamic QR scans are recorded."
-                          : "Device and OS telemetry breakdowns are available on Pro."}
+                        "Device and OS counts populate automatically when dynamic QR scans are
+                        recorded."
                       </p>
                     </div>
                   )}
@@ -797,7 +1099,7 @@ function Analytics() {
               {/* Activity by Block Type & Geographic Reach (Honest Real Data / Privacy State) */}
               <Card
                 title="Geographic Reach & Event Breakdown"
-                desc="Real event distribution across your blocks and privacy-first telemetry status."
+                desc="Real click distribution across your blocks. Location is not collected."
               >
                 <div className="grid gap-4 sm:grid-cols-2 py-2">
                   <div className="space-y-2">
@@ -832,12 +1134,10 @@ function Analytics() {
                     </span>
                     <div className="rounded-xl border border-dashed border-border bg-pale/30 p-5 text-center space-y-1.5">
                       <Globe className="h-6 w-6 text-muted-foreground/50 mx-auto" />
-                      <p className="text-xs font-bold text-foreground">
-                        0 events — No geographic telemetry recorded yet
-                      </p>
+                      <p className="text-xs font-bold text-foreground">Location is not collected</p>
                       <p className="text-[11px] text-muted-foreground max-w-xs mx-auto">
-                        QRslice hashes visitor IP addresses for rate limiting and does not store
-                        city or country location data in standard profile events.
+                        By design: QRslice does not store city or country location for profile
+                        events, so there is nothing to show here. This is not missing data.
                       </p>
                     </div>
                   </div>
@@ -856,6 +1156,20 @@ function Analytics() {
               <Skeleton className="h-64 w-full rounded-2xl" />
               <Skeleton className="h-48 w-full rounded-2xl" />
             </div>
+          ) : qrAnalyticsQuery.isError ? (
+            <Card>
+              <p className="font-bold text-[#17142B]">Couldn&rsquo;t load QR scan analytics</p>
+              <p className="mt-1 text-sm font-medium text-[#6B6584]">
+                Scans are still being recorded — this is only a dashboard loading problem.
+              </p>
+              <Button
+                variant="outline"
+                className="mt-3 rounded-full font-bold"
+                onClick={() => qrAnalyticsQuery.refetch()}
+              >
+                Try again
+              </Button>
+            </Card>
           ) : (
             <>
               {/* 1. Scan Activity Timeline */}
@@ -875,10 +1189,9 @@ function Analytics() {
                   </Button>
                 }
               >
-                {(qrData?.timeline?.length ?? 0) === 0 ? (
+                {(qrData?.timeline?.length ?? 0) === 0 || totalQrScans === 0 ? (
                   <p className="py-8 text-center text-muted-foreground">
-                    No scans recorded yet. Create or print dynamic QR codes in the QR Studio to see
-                    scan analytics.
+                    No scans recorded yet. Create a dynamic QR code to see scan analytics.
                   </p>
                 ) : (
                   <div className="h-64 w-full min-w-0">
@@ -1016,13 +1329,13 @@ function Analytics() {
                   <div className="py-8 text-center text-muted-foreground text-xs">
                     No dynamic QR codes found. Create one in the{" "}
                     <a href="/dashboard/qr" className="font-bold text-primary underline">
-                      QR Studio
+                      QR codes
                     </a>{" "}
                     to begin tracking individual print performance.
                   </div>
                 ) : (
                   <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
+                    <table className="w-full min-w-[560px] text-sm">
                       <thead>
                         <tr className="text-left text-xs font-bold uppercase tracking-wider text-muted-foreground border-b border-border">
                           <th className="py-2.5 pr-3">QR Name & Link</th>
@@ -1073,6 +1386,9 @@ function Analytics() {
           )}
         </div>
       )}
+
+      {/* Free Tools tab */}
+      {activeTab === "tools" && <FreeToolsAnalytics />}
 
       <CheckoutModal
         open={checkoutOpen}

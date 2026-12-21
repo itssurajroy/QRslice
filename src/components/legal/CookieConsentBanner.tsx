@@ -32,7 +32,8 @@ export function CookieConsentBanner() {
   const gpcSignal = isGpcActive();
   const [isOpen, setIsOpen] = useState(false);
   const [showCustomize, setShowCustomize] = useState(false);
-  const [analytics, setAnalytics] = useState(!gpcSignal);
+  // Optional categories start off: nothing is pre-ticked.
+  const [analytics, setAnalytics] = useState(false);
   const [marketing, setMarketing] = useState(false);
   const [hasGpc] = useState(gpcSignal);
 
@@ -77,10 +78,10 @@ export function CookieConsentBanner() {
         const stored = localStorage.getItem(STORAGE_KEY);
         if (stored) {
           const parsed = JSON.parse(stored) as CookiePreferences;
-          setAnalytics(parsed.analytics ?? !hasGpc);
+          setAnalytics(parsed.analytics ?? false);
           setMarketing(parsed.marketing ?? false);
         } else {
-          setAnalytics(!hasGpc);
+          setAnalytics(false);
           setMarketing(false);
         }
       } catch {
@@ -104,6 +105,8 @@ export function CookieConsentBanner() {
     } catch {
       // ignore
     }
+    // Let SiteRuntime / AdSlot load or withhold vendor scripts immediately.
+    window.dispatchEvent(new CustomEvent("qrslice-consent-changed"));
     setIsOpen(false);
     setShowCustomize(false);
   };
@@ -163,7 +166,7 @@ export function CookieConsentBanner() {
           <div>
             <h3 className="text-sm font-bold text-foreground">Cookie & Privacy Choices</h3>
             <p className="text-xs text-muted-foreground">
-              DPDP Act 2023 & GDPR Compliant Privacy Controls
+              Choose what optional cookies may be used
             </p>
           </div>
         </div>
@@ -185,8 +188,9 @@ export function CookieConsentBanner() {
 
       <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
         We use essential cookies to maintain secure sign-ins and session continuity. With your
-        permission, we also collect privacy-friendly, anonymous scan telemetry to help creators
-        measure QR page performance. We never sell your personal data. Read our{" "}
+        permission, we also collect anonymous scan telemetry to help creators measure QR page
+        performance, and Google may use cookies to serve and personalize ads on public pages.
+        Essential Only declines both. We never sell your personal data. Read our{" "}
         <Link to="/cookie-policy" className="font-medium text-primary underline underline-offset-2">
           Cookie Policy
         </Link>{" "}
@@ -235,9 +239,10 @@ export function CookieConsentBanner() {
           {/* Attribution */}
           <div className="flex items-center justify-between gap-3">
             <div>
-              <p className="font-semibold text-foreground">Attribution & Referral</p>
+              <p className="font-semibold text-foreground">Attribution & Advertising</p>
               <p className="text-[11px] text-muted-foreground">
-                Tracks marketing campaign source and affiliate creator referrals.
+                Remembers campaign source, and lets Google use cookies to serve and personalize ads
+                on public pages.
               </p>
             </div>
             <Switch

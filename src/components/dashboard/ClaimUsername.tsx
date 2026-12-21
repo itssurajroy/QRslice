@@ -2,7 +2,6 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PUBLIC_HOST } from "@/lib/validation";
@@ -17,7 +16,11 @@ export function AvailabilityText({ state, msg }: { state: Availability; msg: str
       : state === "taken" || state === "invalid"
         ? "text-destructive"
         : "text-muted-foreground";
-  return msg ? <p className={`text-sm font-medium ${cls}`}>{msg}</p> : null;
+  return msg ? (
+    <p role="status" aria-live="polite" className={`text-sm font-medium ${cls}`}>
+      {msg}
+    </p>
+  ) : null;
 }
 
 export function ClaimUsername({
@@ -80,46 +83,43 @@ export function ClaimUsername({
     onClaimed?.();
   }
   return (
-    <div className="flex min-h-screen flex-col bg-pale">
-      <div className="container-app py-5">
-        <Logo />
-      </div>
-      <div className="flex flex-1 justify-center px-4 pt-6 md:pt-16">
-        <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 md:p-8">
-          <p className="label-tiny text-primary">
-            Welcome{defaultName ? `, ${defaultName.split(" ")[0]}` : ""}
+    <div className="w-full">
+      <div className="w-full">
+        <p className="label-tiny text-primary">
+          Welcome{defaultName ? `, ${defaultName.split(" ")[0]}` : ""}
+        </p>
+        <p className="mt-2 text-2xl font-bold tracking-tight text-[#17142B]">Claim your link</p>
+        <form
+          className="mt-6 space-y-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (state === "available") claim();
+          }}
+        >
+          <label htmlFor="u" className="block text-sm font-semibold">
+            Username
+          </label>
+          <div className="flex min-h-11 items-center rounded-xl border border-input bg-white focus-within:border-[#5738F5] focus-within:ring-4 focus-within:ring-[#5738F5]/15">
+            <span className="pl-3 text-muted-foreground">{PUBLIC_HOST}/</span>
+            <input
+              id="u"
+              autoFocus
+              value={value}
+              maxLength={30}
+              onChange={(e) => setValue(e.target.value.toLowerCase().replace(/\s/g, ""))}
+              aria-describedby="claim-username-help"
+              autoComplete="username"
+              className="h-11 min-w-0 flex-1 rounded-r-xl bg-transparent pr-3 text-base outline-none"
+            />
+          </div>
+          <AvailabilityText state={state} msg={msg} />
+          <p id="claim-username-help" className="text-sm text-muted-foreground">
+            3-30 characters, lowercase letters, numbers, underscore only.
           </p>
-          <h1 className="mt-2 text-[28px]">Claim your link</h1>
-          <form
-            className="mt-6 space-y-3"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (state === "available") claim();
-            }}
-          >
-            <label htmlFor="u" className="block text-sm font-semibold">
-              Username
-            </label>
-            <div className="flex items-center rounded-xl border border-input focus-within:ring-2 focus-within:ring-ring">
-              <span className="pl-3 text-muted-foreground">{PUBLIC_HOST}/</span>
-              <input
-                id="u"
-                autoFocus
-                value={value}
-                maxLength={30}
-                onChange={(e) => setValue(e.target.value.toLowerCase().replace(/\s/g, ""))}
-                className="h-11 min-w-0 flex-1 rounded-r-xl bg-transparent pr-3 outline-none"
-              />
-            </div>
-            <AvailabilityText state={state} msg={msg} />
-            <p className="text-sm text-muted-foreground">
-              3-30 characters, lowercase letters, numbers, underscore only.
-            </p>
-            <Button className="w-full" disabled={state !== "available" || busy}>
-              {busy ? "Claiming..." : "Claim"}
-            </Button>
-          </form>
-        </div>
+          <Button className="w-full" disabled={state !== "available" || busy}>
+            {busy ? "Claiming..." : "Claim"}
+          </Button>
+        </form>
       </div>
     </div>
   );

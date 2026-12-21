@@ -1,12 +1,12 @@
 import { panelHead } from "@/lib/metadata";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   Music,
   Dumbbell,
-  Sparkles,
+  Clapperboard,
   UtensilsCrossed,
   GraduationCap,
   Camera,
@@ -23,16 +23,11 @@ import {
   X,
   Smartphone,
   Tablet,
-  ShieldCheck,
   QrCode,
-  Play,
-  ShoppingBag,
-  Calendar,
-  MessageCircle,
   ExternalLink,
-  Flame,
   Check,
-  Zap,
+  Lock,
+  Palette,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { blocksQuery, useDash, useProfile, SAVE_ERROR } from "@/lib/dashboard";
@@ -50,32 +45,40 @@ import {
 } from "@/components/ui/dialog";
 import { CheckoutModal } from "@/components/dashboard/CheckoutModal";
 import { isPaid } from "@/lib/plans";
+import {
+  THEME_DEFS,
+  FREE_THEMES,
+  PRO_THEMES,
+  themeById,
+  type ThemeDef,
+  type ThemeMood,
+} from "@/lib/themes";
 import type { Block, BlockData, Profile } from "@/lib/types";
 import { PublicPageView } from "@/components/profile/PublicPageView";
 
 export const Route = createFileRoute("/_authenticated/dashboard/templates")({
-  head: () => panelHead("Templates", "Choose a pre-designed layout for your QRslice page."),
+  head: () => panelHead("Templates", "Themes and starter layouts for your page."),
   pendingComponent: () => (
     <div className="space-y-6">
       <Skeleton className="h-10 w-48" />
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        <Skeleton className="h-80 rounded-3xl" />
-        <Skeleton className="h-80 rounded-3xl" />
-        <Skeleton className="h-80 rounded-3xl" />
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-6">
+        <Skeleton className="h-80 rounded-2xl" />
+        <Skeleton className="h-80 rounded-2xl" />
+        <Skeleton className="h-80 rounded-2xl" />
       </div>
     </div>
   ),
   component: TemplatesGallery,
 });
 
-type TemplateCategory = "all" | "free" | "pro" | "media" | "coaching" | "commerce" | "business";
+type TemplateCategory = "all" | "free" | "pro" | "media" | "coaching" | "food" | "business";
 
 interface TemplateItem {
   id: string;
   name: string;
   role: string;
   category: TemplateCategory;
-  theme: "mono" | "midnight" | "mint" | "sunset" | "lavender" | "violet" | "violet-ink";
+  theme: string;
   badge: "Free" | "Pro";
   isPro?: boolean;
   desc: string;
@@ -86,7 +89,7 @@ interface TemplateItem {
   tags: string[];
   highlights: string[];
   mockup: {
-    avatarGradient: string;
+    avatarClass: string;
     avatarText: string;
     creatorName: string;
     tagline: string;
@@ -112,7 +115,7 @@ const TEMPLATES: TemplateItem[] = [
     category: "media",
     theme: "violet-ink",
     badge: "Free",
-    desc: "For artists releasing new singles, tour dates, streaming links, and selling merch.",
+    desc: "For artists releasing new singles, tour dates, and streaming links.",
     icon: Music,
     color: "#7C3AED",
     bgLight: "bg-lavender/40 text-primary",
@@ -126,8 +129,8 @@ const TEMPLATES: TemplateItem[] = [
       "Theme: Violet Ink (Clean contrast)",
     ],
     mockup: {
-      avatarGradient: "from-violet-600 to-indigo-600",
-      avatarText: "🎵",
+      avatarClass: "bg-[#5738F5] text-white",
+      avatarText: "AR",
       creatorName: "Aarav Records",
       tagline: "Indie / Ambient Music",
       bgClass: "bg-[#2E1065] text-white",
@@ -146,19 +149,19 @@ const TEMPLATES: TemplateItem[] = [
         type: "link",
         title: "Listen to Latest Single on Spotify",
         url: "https://open.spotify.com",
-        data: { icon: "🎵" },
+        data: {},
       },
       {
         type: "link",
         title: "Summer 2026 Tour Tickets",
         url: "https://example.com/tickets",
-        data: { icon: "🎟️" },
+        data: {},
       },
       {
         type: "link",
         title: "Stream Latest Album (Apple & Spotify)",
         url: "https://open.spotify.com",
-        data: { icon: "🎧" },
+        data: {},
       },
       {
         type: "social",
@@ -193,8 +196,8 @@ const TEMPLATES: TemplateItem[] = [
       "Free community channel on Telegram",
     ],
     mockup: {
-      avatarGradient: "from-blue-600 to-cyan-500",
-      avatarText: "💪",
+      avatarClass: "bg-[#2563EB] text-white",
+      avatarText: "CR",
       creatorName: "Coach Rohan",
       tagline: "Strength & Mobility Trainer",
       bgClass: "bg-[#F6F3FF] text-[#171714]",
@@ -213,19 +216,19 @@ const TEMPLATES: TemplateItem[] = [
         type: "link",
         title: "Custom 4-Week Workout & Nutrition Plan",
         url: "https://example.com/apply",
-        data: { icon: "💪" },
+        data: {},
       },
       {
         type: "link",
         title: "Free Daily Routine on YouTube",
         url: "https://youtube.com",
-        data: { icon: "▶️" },
+        data: {},
       },
       {
         type: "link",
         title: "Book 1-on-1 Consultation Session",
         url: "https://example.com/coaching",
-        data: { icon: "📅" },
+        data: {},
       },
       {
         type: "upi",
@@ -236,7 +239,7 @@ const TEMPLATES: TemplateItem[] = [
         type: "link",
         title: "Join Free Community on Telegram",
         url: "https://t.me/example",
-        data: { icon: "💬" },
+        data: {},
       },
     ],
   },
@@ -248,7 +251,7 @@ const TEMPLATES: TemplateItem[] = [
     theme: "lavender",
     badge: "Free",
     desc: "For multi-platform video creators, podcasters, newsletters, and tech reviewers.",
-    icon: Sparkles,
+    icon: Clapperboard,
     color: "#D97706",
     bgLight: "bg-amber-50 text-amber-600",
     blocksCount: 6,
@@ -261,8 +264,8 @@ const TEMPLATES: TemplateItem[] = [
       "Dynamic Page QR code preview",
     ],
     mockup: {
-      avatarGradient: "from-amber-500 to-pink-500",
-      avatarText: "✨",
+      avatarClass: "bg-[#D97706] text-white",
+      avatarText: "TT",
       creatorName: "Tech & Tales",
       tagline: "Weekly Tech & Visuals",
       bgClass: "bg-[#EDE9FE] text-[#171714]",
@@ -274,26 +277,26 @@ const TEMPLATES: TemplateItem[] = [
     templateBlocks: [
       {
         type: "header",
-        title: "Creator Hub & Portfolio",
+        title: "Portfolio",
         data: {},
       },
       {
         type: "link",
         title: "Read My Weekly Newsletter Deep Dive",
         url: "https://example.com/newsletter",
-        data: { icon: "💌" },
+        data: {},
       },
       {
         type: "link",
         title: "Subscribe on YouTube for New Tech Videos",
         url: "https://youtube.com",
-        data: { icon: "🎬" },
+        data: {},
       },
       {
         type: "link",
         title: "Camera Gear & Studio Equipment I Recommend",
         url: "https://example.com/gear",
-        data: { icon: "⚡" },
+        data: {},
       },
       {
         type: "social_grid",
@@ -324,14 +327,14 @@ const TEMPLATES: TemplateItem[] = [
     ],
   },
   {
-    id: "food_shop",
-    name: "Cafe & Artisan Shop",
-    role: "Retail & Dining",
-    category: "commerce",
+    id: "cafe_bakery",
+    name: "Cafe & Bakery",
+    role: "Food & Dining",
+    category: "food",
     theme: "sunset",
     badge: "Pro",
     isPro: true,
-    desc: "Tailored for cafes, bakeries, cloud kitchens, and boutique retail storefronts.",
+    desc: "Tailored for cafes, bakeries, and cloud kitchens with a menu, WhatsApp ordering, and UPI payments.",
     icon: UtensilsCrossed,
     color: "#EA580C",
     bgLight: "bg-orange-50 text-orange-600",
@@ -339,17 +342,17 @@ const TEMPLATES: TemplateItem[] = [
     tags: ["Digital Menu", "WhatsApp Order", "Zero Fee UPI", "Google Maps"],
     highlights: [
       "Today's bakery & cafe specials header",
-      "Featured daily special digital product block",
+      "Featured daily specials price-list menu block",
       "Order on WhatsApp for instant pickup",
       "Find us on Google Maps navigation link",
       "Zero-fee direct UPI bill payment",
     ],
     mockup: {
-      avatarGradient: "from-orange-500 to-amber-500",
-      avatarText: "☕",
+      avatarClass: "bg-[#EA580C] text-white",
+      avatarText: "RR",
       creatorName: "The Roast Room",
       tagline: "Artisan Coffee & Bakes",
-      bgClass: "bg-gradient-to-b from-[#FFF7ED] via-[#FFEDD5] to-[#FED7AA] text-[#7C2D12]",
+      bgClass: "bg-[#FFF7ED] text-[#7C2D12]",
       textClass: "text-[#7C2D12]",
       cardClass: "bg-white/90 border-orange-200 shadow-sm text-zinc-800",
       btnClass: "bg-[#EA580C] text-white",
@@ -362,21 +365,27 @@ const TEMPLATES: TemplateItem[] = [
         data: {},
       },
       {
-        type: "product",
-        title: "Featured Daily Special",
-        data: {},
+        type: "price_list",
+        title: "Today's Specials",
+        data: {
+          items: [
+            { title: "Masala Chai", price: 60, currency: "INR" },
+            { title: "Butter Croissant", price: 120, currency: "INR" },
+            { title: "Cold Coffee", price: 180, currency: "INR" },
+          ],
+        },
       },
       {
         type: "link",
         title: "Order on WhatsApp for Pickup",
         url: "https://wa.me/919999999999",
-        data: { icon: "💬" },
+        data: {},
       },
       {
         type: "link",
         title: "Find Us on Google Maps",
         url: "https://maps.google.com",
-        data: { icon: "📍" },
+        data: {},
       },
       {
         type: "upi",
@@ -393,7 +402,7 @@ const TEMPLATES: TemplateItem[] = [
     theme: "lavender",
     badge: "Pro",
     isPro: true,
-    desc: "Built for workshop instructors, cohort bootcamps, course sellers, and tutors.",
+    desc: "Built for workshop instructors, cohort bootcamps, and tutors.",
     icon: GraduationCap,
     color: "#6D28D9",
     bgLight: "bg-purple-50 text-purple-600",
@@ -407,8 +416,8 @@ const TEMPLATES: TemplateItem[] = [
       "Theme: Lavender with rich interactive cards",
     ],
     mockup: {
-      avatarGradient: "from-purple-600 to-indigo-600",
-      avatarText: "🎓",
+      avatarClass: "bg-[#7C3AED] text-white",
+      avatarText: "CA",
       creatorName: "Code Academy",
       tagline: "Full-Stack Web Mentorship",
       bgClass: "bg-[#EDE9FE] text-[#171714]",
@@ -433,20 +442,20 @@ const TEMPLATES: TemplateItem[] = [
         type: "link",
         title: "Enroll in Full Stack Masterclass (Batch 4)",
         url: "https://example.com/course",
-        data: { icon: "🎓" },
+        data: {},
       },
       {
         type: "link",
         title: "Download Free 24-Page Architecture Notes (PDF)",
         url: "https://example.com/notes.pdf",
-        data: { icon: "📖" },
+        data: {},
       },
       {
         type: "announcement",
         title: "Batch 4 Enrollment Closing Soon",
         url: "https://example.com/waitlist",
         data: {
-          announcement_badge: "NEW",
+          announcement_badge: "",
           announcement_message: "Batch 4 Enrollment Closing Soon — Reserve your seat!",
           announcement_button_text: "Join Waitlist",
           announcement_link: "https://example.com/waitlist",
@@ -476,13 +485,13 @@ const TEMPLATES: TemplateItem[] = [
       "Theme: Midnight (High-contrast dark mode)",
     ],
     mockup: {
-      avatarGradient: "from-sky-500 to-indigo-600",
-      avatarText: "📸",
+      avatarClass: "bg-[#0284C7] text-white",
+      avatarText: "LL",
       creatorName: "Lens & Light",
       tagline: "Commercial & Portrait Studio",
-      bgClass: "bg-gradient-to-b from-[#0F172A] to-[#020617] text-[#F8FAFC]",
+      bgClass: "bg-[#0F172A] text-[#F8FAFC]",
       textClass: "text-slate-100",
-      cardClass: "bg-slate-800/80 border-sky-500/20 shadow-md text-white",
+      cardClass: "bg-slate-800/80 border-sky-500/20 shadow-sm text-white",
       btnClass: "bg-[#38BDF8] text-[#0F172A]",
       btnTextClass: "text-[#0F172A]",
     },
@@ -496,19 +505,19 @@ const TEMPLATES: TemplateItem[] = [
         type: "link",
         title: "View 2026 Editorial Portfolio (Full Gallery)",
         url: "https://example.com/portfolio",
-        data: { icon: "📸" },
+        data: {},
       },
       {
         type: "link",
         title: "Book a Portrait or Brand Photoshoot",
         url: "https://example.com/book-shoot",
-        data: { icon: "📅" },
+        data: {},
       },
       {
         type: "link",
         title: "Download My Signature Lightroom Presets",
         url: "https://example.com/presets",
-        data: { icon: "🎨" },
+        data: {},
       },
       {
         type: "social_grid",
@@ -555,8 +564,8 @@ const TEMPLATES: TemplateItem[] = [
       "Theme: Mono (Minimalist editorial print style)",
     ],
     mockup: {
-      avatarGradient: "from-zinc-700 to-zinc-900",
-      avatarText: "✍️",
+      avatarClass: "bg-[#3F3F46] text-white",
+      avatarText: "SE",
       creatorName: "The Signal Essay",
       tagline: "Culture, Tech & Society",
       bgClass: "bg-[#0A0A0A] text-[#EDEDED]",
@@ -575,19 +584,19 @@ const TEMPLATES: TemplateItem[] = [
         type: "link",
         title: "Subscribe to My Weekly Essay on Substack",
         url: "https://example.com/substack",
-        data: { icon: "✍️" },
+        data: {},
       },
       {
         type: "link",
         title: "Order My Latest Book on Amazon",
         url: "https://amazon.com",
-        data: { icon: "📚" },
+        data: {},
       },
       {
         type: "link",
         title: "Read: 'The Future of Independent Journalism'",
         url: "https://example.com/essays/future",
-        data: { icon: "📰" },
+        data: {},
       },
       {
         type: "email",
@@ -618,11 +627,11 @@ const TEMPLATES: TemplateItem[] = [
       "Theme: Mint (Clean trust green theme)",
     ],
     mockup: {
-      avatarGradient: "from-emerald-600 to-teal-500",
-      avatarText: "💼",
+      avatarClass: "bg-[#059669] text-white",
+      avatarText: "VM",
       creatorName: "Vertex Media",
       tagline: "Growth & Brand Strategy",
-      bgClass: "bg-gradient-to-b from-[#F0FDF4] to-[#DCFCE7] text-[#064E3B]",
+      bgClass: "bg-[#F0FDF4] text-[#064E3B]",
       textClass: "text-[#064E3B]",
       cardClass: "bg-white border-emerald-200/80 shadow-sm text-zinc-800",
       btnClass: "bg-[#059669] text-white",
@@ -638,19 +647,19 @@ const TEMPLATES: TemplateItem[] = [
         type: "link",
         title: "Book a Free 20-Minute Discovery Call",
         url: "https://example.com/discovery",
-        data: { icon: "💼" },
+        data: {},
       },
       {
         type: "link",
         title: "Client Results & Growth Case Studies",
         url: "https://example.com/case-studies",
-        data: { icon: "📈" },
+        data: {},
       },
       {
         type: "link",
         title: "Chat with Us Directly on WhatsApp",
         url: "https://wa.me/919999999999",
-        data: { icon: "💬" },
+        data: {},
       },
       {
         type: "upi",
@@ -681,13 +690,13 @@ const TEMPLATES: TemplateItem[] = [
       "Theme: Midnight (Neon cyber gaming vibe)",
     ],
     mockup: {
-      avatarGradient: "from-purple-600 to-pink-600",
-      avatarText: "🎮",
+      avatarClass: "bg-[#9333EA] text-white",
+      avatarText: "KP",
       creatorName: "Kryptic Plays",
       tagline: "FPS Pro & Daily Streams",
-      bgClass: "bg-gradient-to-b from-[#0F172A] to-[#020617] text-[#F8FAFC]",
+      bgClass: "bg-[#0F172A] text-[#F8FAFC]",
       textClass: "text-purple-200",
-      cardClass: "bg-slate-800/90 border-purple-500/30 shadow-md text-white",
+      cardClass: "bg-slate-800/90 border-purple-500/30 shadow-sm text-white",
       btnClass: "bg-[#38BDF8] text-[#0F172A]",
       btnTextClass: "text-[#0F172A]",
     },
@@ -701,19 +710,19 @@ const TEMPLATES: TemplateItem[] = [
         type: "link",
         title: "Watch Live on Twitch (Daily 8 PM)",
         url: "https://twitch.tv",
-        data: { icon: "🎮" },
+        data: {},
       },
       {
         type: "link",
         title: "Join Official Discord Server (15k+ Gamers)",
         url: "https://discord.gg",
-        data: { icon: "👾" },
+        data: {},
       },
       {
         type: "link",
         title: "My Full Streaming PC Specs & Peripherals",
         url: "https://example.com/specs",
-        data: { icon: "🖥️" },
+        data: {},
       },
       {
         type: "upi",
@@ -739,16 +748,16 @@ const TEMPLATES: TemplateItem[] = [
     highlights: [
       "Latest episode streaming audio embed",
       "Listen on Spotify & Apple Podcasts link",
-      "Exclusive listener discount & sponsor perks",
+      "Listener offers",
       "Propose guest or submit audio voice note",
       "Theme: Sunset (Warm cozy broadcast palette)",
     ],
     mockup: {
-      avatarGradient: "from-amber-600 to-orange-600",
-      avatarText: "🎙️",
+      avatarClass: "bg-[#D97706] text-white",
+      avatarText: "FL",
       creatorName: "The Founder Lounge",
       tagline: "Weekly Tech & Startup Talks",
-      bgClass: "bg-gradient-to-b from-[#FFF7ED] via-[#FFEDD5] to-[#FED7AA] text-[#7C2D12]",
+      bgClass: "bg-[#FFF7ED] text-[#7C2D12]",
       textClass: "text-[#7C2D12]",
       cardClass: "bg-white/90 border-orange-200 shadow-sm text-zinc-800",
       btnClass: "bg-[#EA580C] text-white",
@@ -764,19 +773,19 @@ const TEMPLATES: TemplateItem[] = [
         type: "link",
         title: "Listen to Episode #84: Zero to One",
         url: "https://open.spotify.com",
-        data: { icon: "🎙️" },
+        data: {},
       },
       {
         type: "link",
         title: "Subscribe on Apple Podcasts & Spotify",
         url: "https://podcasts.apple.com",
-        data: { icon: "🎧" },
+        data: {},
       },
       {
         type: "link",
-        title: "Exclusive Sponsor Discounts & Perks",
+        title: "Sponsor offers",
         url: "https://example.com/perks",
-        data: { icon: "🎁" },
+        data: {},
       },
       {
         type: "upi",
@@ -792,10 +801,10 @@ function TemplateVisualMockup({ tmpl }: { tmpl: TemplateItem }) {
 
   return (
     <div
-      className={`relative w-full h-56 sm:h-64 rounded-2xl overflow-hidden border border-black/10 dark:border-white/10 shadow-sm flex flex-col justify-between p-3.5 select-none transition-all duration-500 group-hover:scale-[1.01] ${m.bgClass}`}
+      className={`relative w-full h-56 sm:h-64 rounded-2xl overflow-hidden border border-black/10 dark:border-white/10 shadow-sm flex flex-col justify-between p-3.5 select-none transition-all duration-500 ${m.bgClass}`}
     >
-      {/* Top Phone Chrome / Status Bar */}
-      <div className="flex items-center justify-between opacity-70 text-[9px] font-mono tracking-wider mb-2">
+      {/* Status bar */}
+      <div className="flex items-center justify-between opacity-70 text-[10px] font-mono tracking-wider mb-2">
         <span>9:41</span>
         <div className="h-1.5 w-12 rounded-full bg-current/25" />
         <div className="flex items-center gap-1">
@@ -805,10 +814,10 @@ function TemplateVisualMockup({ tmpl }: { tmpl: TemplateItem }) {
         </div>
       </div>
 
-      {/* Creator Profile Section */}
+      {/* Profile */}
       <div className="flex flex-col items-center text-center space-y-1 mb-2">
         <div
-          className={`h-11 w-11 rounded-full bg-gradient-to-tr ${m.avatarGradient} flex items-center justify-center text-base shadow-sm ring-2 ring-white/20`}
+          className={`h-11 w-11 rounded-full ${m.avatarClass} flex items-center justify-center text-base shadow-sm ring-2 ring-white/20`}
         >
           {m.avatarText}
         </div>
@@ -823,72 +832,35 @@ function TemplateVisualMockup({ tmpl }: { tmpl: TemplateItem }) {
         <span className="text-[10px] opacity-75 font-medium leading-none">{m.tagline}</span>
       </div>
 
-      {/* Micro Interactive Blocks Simulation */}
+      {/* Sample blocks */}
       <div className="space-y-1.5 flex-1 flex flex-col justify-center">
-        {/* Block 1: Highlight Action Button with Simulated Animations */}
+        {/* Sample block */}
         <div
-          className={`h-7 px-2.5 rounded-xl flex items-center justify-between text-[10px] font-bold shadow-xs transition-transform duration-300 group-hover:translate-x-0.5 ${m.btnClass}`}
+          className={`h-7 px-2.5 rounded-xl flex items-center justify-between text-[10px] font-bold shadow-xs ${m.btnClass}`}
         >
           <div className="flex items-center gap-1.5 truncate">
-            {tmpl.id === "musician" && (
-              <div className="flex items-center gap-0.5 h-3">
-                <span className="w-0.5 h-2 bg-current rounded-full animate-[soundwave_0.8s_ease-in-out_infinite]" />
-                <span className="w-0.5 h-3 bg-current rounded-full animate-[soundwave_1.1s_ease-in-out_infinite]" />
-                <span className="w-0.5 h-1.5 bg-current rounded-full animate-[soundwave_0.7s_ease-in-out_infinite]" />
-              </div>
-            )}
-            {tmpl.id === "fitness" && <span>💪</span>}
-            {tmpl.id === "creator" && <span>💌</span>}
-            {tmpl.id === "food_shop" && <span>🥐</span>}
-            {tmpl.id === "educator" && <span>🎓</span>}
-            {tmpl.id === "photographer" && <span>📸</span>}
-            {tmpl.id === "writer" && <span>✍️</span>}
-            {tmpl.id === "small_business" && <span>💼</span>}
-            {tmpl.id === "streamer" && (
-              <span className="flex items-center gap-1 text-[8px] uppercase tracking-wide bg-red-600 text-white px-1 py-0.2 rounded font-extrabold animate-pulse">
-                Live
-              </span>
-            )}
-            {tmpl.id === "podcaster" && <span>🎙️</span>}
             <span className="truncate">{tmpl.templateBlocks[1]?.title || "Primary Action"}</span>
           </div>
           <ArrowRight className="h-3 w-3 opacity-80 flex-none ml-1" />
         </div>
 
-        {/* Block 2: Secondary Content Card */}
+        {/* Sample block */}
         <div
-          className={`h-7 px-2.5 rounded-xl border flex items-center justify-between text-[10px] font-medium transition-transform duration-300 group-hover:-translate-x-0.5 ${m.cardClass}`}
+          className={`h-7 px-2.5 rounded-xl border flex items-center justify-between text-[10px] font-medium transition-transform duration-300 ${m.cardClass}`}
         >
           <div className="flex items-center gap-1.5 truncate">
-            {tmpl.id === "musician" && <span>🎟️</span>}
-            {tmpl.id === "fitness" && <span>▶️</span>}
-            {tmpl.id === "creator" && <span>🎬</span>}
-            {tmpl.id === "food_shop" && <span>💬</span>}
-            {tmpl.id === "educator" && (
-              <span className="flex items-center gap-1 text-[9px] font-bold text-purple-700 bg-purple-100 px-1 py-0.2 rounded">
-                NEW
-              </span>
-            )}
-            {tmpl.id === "photographer" && <span>🎨</span>}
-            {tmpl.id === "writer" && <span>📚</span>}
-            {tmpl.id === "small_business" && (
-              <span className="text-emerald-700 font-bold text-[9px]">+240% Growth</span>
-            )}
-            {tmpl.id === "streamer" && <span>👾</span>}
-            {tmpl.id === "podcaster" && <span>🎧</span>}
             <span className="truncate">{tmpl.templateBlocks[2]?.title || "Featured Link"}</span>
           </div>
           <ExternalLink className="h-2.5 w-2.5 opacity-60 flex-none ml-1" />
         </div>
 
-        {/* Block 3: Monetization / UPI / Social Micro-Strip */}
+        {/* Sample block */}
         <div
-          className={`h-6 px-2 rounded-lg flex items-center justify-between text-[9px] font-semibold border ${m.cardClass}`}
+          className={`h-6 px-2 rounded-lg flex items-center justify-between text-[10px] font-semibold border ${m.cardClass}`}
         >
           <div className="flex items-center gap-1">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-ping" />
             <span className="text-[8px] font-bold text-emerald-600 dark:text-emerald-400">
-              0% Fee UPI Active
+              UPI payments
             </span>
           </div>
           <div className="flex items-center gap-1 text-[8px] opacity-75">
@@ -899,8 +871,8 @@ function TemplateVisualMockup({ tmpl }: { tmpl: TemplateItem }) {
         </div>
       </div>
 
-      {/* Floating QR Badge in Mockup Corner */}
-      <div className="flex items-center justify-between pt-1 border-t border-black/5 dark:border-white/5 text-[9px] opacity-75">
+      {/* Footer */}
+      <div className="flex items-center justify-between pt-1 border-t border-black/5 dark:border-white/5 text-[10px] opacity-75">
         <span className="font-mono text-[8px]">qrslice.com/{tmpl.id}</span>
         <div className="flex items-center gap-1 bg-black/10 dark:bg-white/10 px-1.5 py-0.5 rounded-md font-mono text-[8px]">
           <QrCode className="h-2.5 w-2.5" />
@@ -908,12 +880,68 @@ function TemplateVisualMockup({ tmpl }: { tmpl: TemplateItem }) {
         </div>
       </div>
 
-      {/* Hover Preview Overlay */}
+      {/* Hover overlay */}
       <div className="absolute inset-0 bg-black/40 backdrop-blur-[2px] opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center p-4">
-        <div className="bg-white text-zinc-900 rounded-full px-4 py-2 font-bold text-xs shadow-xl flex items-center gap-2 transform translate-y-2 group-hover:translate-y-0 transition-transform duration-300">
+        <div className="bg-white text-zinc-900 rounded-full px-4 py-2 font-bold text-xs shadow-sm flex items-center gap-2 transform translate-y-2 group-hover:translate-y-0 transition-transform duration-300">
           <Eye className="h-3.5 w-3.5 text-primary" />
-          <span>Interactive Preview</span>
+          <span>Preview</span>
         </div>
+      </div>
+    </div>
+  );
+}
+
+type ThemeFilter = "all" | "free" | "pro" | ThemeMood;
+
+/**
+ * Mini phone preview of a theme using the creator's real name, avatar and
+ * link titles. It carries the same `theme-<id>` + `page-theme-surface`
+ * classes as PublicPageView, so colours and fonts match the
+ * live page exactly without rendering 18 full pages (and 18 QR codes).
+ */
+function ThemeMock({
+  theme,
+  profile,
+  linkTitles,
+}: {
+  theme: ThemeDef;
+  profile: Profile;
+  linkTitles: string[];
+}) {
+  const name = profile.display_name || `@${profile.username}`;
+  return (
+    <div
+      className={`theme-${theme.id} page-theme-surface relative flex h-48 flex-col items-center overflow-hidden rounded-2xl px-4 pb-4 pt-4 text-center`}
+    >
+      {profile.avatar_url ? (
+        <img
+          src={profile.avatar_url}
+          alt=""
+          loading="lazy"
+          className="relative h-11 w-11 shrink-0 rounded-full object-cover shadow-sm ring-[3px] ring-page-card"
+        />
+      ) : (
+        <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-page-card text-lg font-bold text-page-fg shadow-sm ring-[3px] ring-page-card">
+          {name.charAt(0).toUpperCase()}
+        </div>
+      )}
+      <p className="relative mt-2 max-w-full truncate text-sm font-bold text-page-fg" title={name}>
+        {name}
+      </p>
+      <p className="relative max-w-full truncate text-[11px] font-semibold text-page-muted">
+        @{profile.username}
+      </p>
+      <div className="relative mt-3 flex w-full flex-col gap-1.5">
+        {linkTitles.slice(0, 3).map((title, i) => (
+          <div
+            key={i}
+            className="page-link flex min-h-8 w-full items-center justify-between gap-2 bg-page-btn px-3 py-1.5 text-left text-[11px] font-bold leading-tight text-page-btn-fg"
+            title={title}
+          >
+            <span className="line-clamp-2 min-w-0">{title}</span>
+            <ArrowRight className="h-3 w-3 flex-none opacity-80" />
+          </div>
+        ))}
       </div>
     </div>
   );
@@ -925,7 +953,8 @@ function TemplatesGallery() {
   const navigate = useNavigate();
   const { flashSaved } = useDash();
   const paid = isPaid(profile.plan);
-  const { data: existingBlocks = [] } = useQuery(blocksQuery(profile.id));
+  const blocksState = useQuery(blocksQuery(profile.id));
+  const existingBlocks = blocksState.data ?? [];
 
   const [activeCategory, setActiveCategory] = useState<TemplateCategory>("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -939,6 +968,99 @@ function TemplatesGallery() {
     blocks: typeof existingBlocks;
     theme: string | null;
   } | null>(null);
+  const [themeFilter, setThemeFilter] = useState<ThemeFilter>("all");
+  const [previewThemeId, setPreviewThemeId] = useState<string>(
+    themeById(profile.theme)?.id ?? "violet",
+  );
+  const [applyingTheme, setApplyingTheme] = useState<string | null>(null);
+  const themePreviewRef = useRef<HTMLDivElement>(null);
+
+  const previewTheme = themeById(previewThemeId) ?? THEME_DEFS[0]!;
+  const realBlocks = useMemo(
+    () => existingBlocks.filter((b) => b.type !== "seo"),
+    [existingBlocks],
+  );
+  const hasRealContent = realBlocks.length > 0;
+  const realTitles = realBlocks.filter((b) => b.title).map((b) => b.title as string);
+  const mockLinkTitles =
+    realTitles.length > 0 ? realTitles : ["My latest video", "My favourite links", "Work with me"];
+  const filteredThemes = THEME_DEFS.filter((t) => {
+    if (themeFilter === "all") return true;
+    if (themeFilter === "free") return !t.pro;
+    if (themeFilter === "pro") return t.pro;
+    return t.mood === themeFilter;
+  });
+
+  // Live theme preview: the creator's real profile and blocks, only the
+  // theme swapped. Clearly labelled sample blocks when the page is empty.
+  const themePreviewBlocks: Block[] = useMemo(() => {
+    if (hasRealContent) return realBlocks;
+    return mockLinkTitles.map((title, i) => ({
+      id: `sample-${i}`,
+      profile_id: profile.id,
+      position: i,
+      type: "link",
+      title,
+      url: "https://qrslice.com",
+      data: {},
+      active: true,
+      image_url: null,
+      price_inr: null,
+      product_id: null,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasRealContent, realBlocks, profile.id]);
+
+  const themePreviewProfile: Profile = useMemo(
+    () => ({ ...profile, theme: previewTheme.id }),
+    [profile, previewTheme.id],
+  );
+
+  function selectTheme(theme: ThemeDef) {
+    setPreviewThemeId(theme.id);
+    if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      themePreviewRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+
+  async function applyTheme(theme: ThemeDef) {
+    if (theme.pro && !paid) {
+      toast.info(`"${theme.name}" is a Pro theme. Upgrade to apply it to your page.`);
+      setCheckoutOpen(true);
+      return;
+    }
+    if (profile.theme === theme.id) return;
+    const prevTheme = profile.theme;
+    setApplyingTheme(theme.id);
+    try {
+      const { error } = await supabase
+        .from("profiles")
+        .update({ theme: theme.id })
+        .eq("id", profile.id);
+      if (error) throw error;
+      await qc.invalidateQueries({ queryKey: ["my-profile"] });
+      flashSaved();
+      toast.success(`Theme "${theme.name}" is now live on your page.`, {
+        action: prevTheme
+          ? {
+              label: "Undo",
+              onClick: async () => {
+                await supabase.from("profiles").update({ theme: prevTheme }).eq("id", profile.id);
+                await qc.invalidateQueries({ queryKey: ["my-profile"] });
+                setPreviewThemeId(prevTheme);
+              },
+            }
+          : undefined,
+        duration: 8000,
+      });
+    } catch {
+      toast.error(SAVE_ERROR);
+    } finally {
+      setApplyingTheme(null);
+    }
+  }
 
   // Filter templates based on active category & search keyword
   const filteredTemplates = useMemo(() => {
@@ -985,19 +1107,21 @@ function TemplatesGallery() {
 
   async function undoTemplate(savedBlocks: typeof existingBlocks, savedTheme: string | null) {
     try {
-      const { data: currentBlocks } = await supabase
+      const { data: currentBlocks, error: loadErr } = await supabase
         .from("blocks")
         .select("id")
         .eq("profile_id", profile.id)
         .neq("type", "seo");
+      if (loadErr) throw loadErr;
       if (currentBlocks && currentBlocks.length > 0) {
-        await supabase
+        const { error: delErr } = await supabase
           .from("blocks")
           .delete()
           .in(
             "id",
             currentBlocks.map((b) => b.id),
           );
+        if (delErr) throw delErr;
       }
       if (savedBlocks.length > 0) {
         const restores = savedBlocks
@@ -1010,19 +1134,27 @@ function TemplatesGallery() {
             url: b.url,
             data: b.data,
             active: b.active,
+            image_url: b.image_url,
+            price_inr: b.price_inr,
+            product_id: b.product_id,
           }));
         if (restores.length > 0) {
-          await supabase.from("blocks").insert(restores);
+          const { error: insErr } = await supabase.from("blocks").insert(restores);
+          if (insErr) throw insErr;
         }
       }
       if (savedTheme) {
-        await supabase.from("profiles").update({ theme: savedTheme }).eq("id", profile.id);
+        const { error: themeErr } = await supabase
+          .from("profiles")
+          .update({ theme: savedTheme })
+          .eq("id", profile.id);
+        if (themeErr) throw themeErr;
         await qc.invalidateQueries({ queryKey: ["my-profile"] });
       }
       await qc.invalidateQueries({ queryKey: blocksQuery(profile.id).queryKey });
       flashSaved();
       setBackupBlocks(null);
-      toast.success("Template application undone. Restored your previous layout!");
+      toast.success("Previous layout restored.");
     } catch {
       toast.error("Could not undo template application.");
     }
@@ -1030,6 +1162,14 @@ function TemplatesGallery() {
 
   async function applyTemplate(mode: "replace" | "add") {
     if (!selectedTemplate) return;
+    if (selectedTemplate.isPro && !paid) {
+      setCheckoutOpen(true);
+      return;
+    }
+    if (blocksState.isLoading || blocksState.isError) {
+      toast.error("Your current blocks have not loaded yet. Wait a moment and try again.");
+      return;
+    }
     setApplying(true);
 
     const prevBlocks = [...existingBlocks];
@@ -1047,6 +1187,11 @@ function TemplatesGallery() {
       }
 
       const startPos = mode === "replace" ? 0 : existingBlocks.length;
+      // Sample/placeholder destinations must never go live on a public page:
+      // those blocks are added inactive so the creator edits them first.
+      const isPlaceholder = (value: unknown) =>
+        typeof value === "string" &&
+        /example\.com|919999999999|dQw4w9WgXcQ|t\.me\/example/i.test(value);
       const inserts = selectedTemplate.templateBlocks.map((b, i) => ({
         profile_id: profile.id,
         position: startPos + i,
@@ -1054,7 +1199,7 @@ function TemplatesGallery() {
         title: b.title,
         url: b.url ?? null,
         data: b.data as never,
-        active: true,
+        active: !isPlaceholder(b.url) && !isPlaceholder(JSON.stringify(b.data ?? {})),
       }));
 
       const { error: insErr } = await supabase.from("blocks").insert(inserts);
@@ -1085,16 +1230,17 @@ function TemplatesGallery() {
       }
 
       if (selectedTemplate.theme) {
-        await supabase
+        const { error: themeErr } = await supabase
           .from("profiles")
           .update({ theme: selectedTemplate.theme })
           .eq("id", profile.id);
+        if (themeErr) throw themeErr;
         await qc.invalidateQueries({ queryKey: ["my-profile"] });
       }
 
       await qc.invalidateQueries({ queryKey: blocksQuery(profile.id).queryKey });
       flashSaved();
-      toast.success(`Template "${selectedTemplate.name}" applied successfully!`, {
+      toast.success(`Template "${selectedTemplate.name}" applied.`, {
         action: {
           label: "Undo",
           onClick: () => undoTemplate(prevBlocks, prevTheme),
@@ -1133,12 +1279,10 @@ function TemplatesGallery() {
     if (!previewTemplate) return profile;
     return {
       ...profile,
-      display_name: previewTemplate.mockup.creatorName || profile.display_name,
-      bio: previewTemplate.mockup.tagline || profile.bio,
       theme: previewTemplate.theme || profile.theme,
+      // Business plan in preview only, so Pro blocks in the layout are
+      // visible before upgrading. Identity, badge and UPI stay real.
       plan: "business",
-      upi_id: profile.upi_id || "creator@upi",
-      verified_badge: "blue",
     };
   }, [previewTemplate, profile]);
 
@@ -1157,9 +1301,9 @@ function TemplatesGallery() {
       count: TEMPLATES.filter((t) => t.category === "coaching").length,
     },
     {
-      id: "commerce",
-      label: "Commerce & Retail",
-      count: TEMPLATES.filter((t) => t.category === "commerce").length,
+      id: "food",
+      label: "Food & Local",
+      count: TEMPLATES.filter((t) => t.category === "food").length,
     },
     {
       id: "business",
@@ -1171,46 +1315,251 @@ function TemplatesGallery() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-black text-foreground">Creator Page Templates</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-[#17142B] sm:text-3xl">Templates</h1>
         <p className="text-xs text-muted-foreground mt-0.5">
-          Apply pre-built, high-converting block configurations designed for your niche. Every
-          block, link, and color remains 100% customizable.
+          {FREE_THEMES.length} of {THEME_DEFS.length} themes are free. Preview uses your page
+          content.
         </p>
       </div>
 
-      {/* Undo Banner if template was recently applied */}
+      {/* Undo */}
       {backupBlocks && (
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-primary/5 p-4 text-xs shadow-xs">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-primary animate-pulse flex-none" />
+            <Undo2 className="h-4 w-4 text-primary flex-none" />
             <span className="font-semibold text-foreground">
-              A template was recently applied. You can safely revert to your previous blocks and
-              theme anytime.
+              Template applied. You can restore your previous blocks and theme.
             </span>
           </div>
           <Button
             size="sm"
             variant="outline"
             onClick={() => undoTemplate(backupBlocks.blocks, backupBlocks.theme)}
-            className="h-8 text-xs font-bold gap-1.5 flex-none"
+            className="min-h-11 text-xs font-bold gap-1.5 flex-none"
           >
             <Undo2 className="h-3.5 w-3.5" />
-            Undo & Restore
+            Undo
           </Button>
         </div>
       )}
 
-      {/* Main Templates Hub Card */}
+      {/* Themes */}
+      <section
+        aria-label="Themes"
+        className="rounded-2xl border border-primary/10 bg-white p-4 shadow-sm sm:p-6"
+      >
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="flex items-center gap-2 text-lg font-bold text-foreground">
+              <Palette className="h-5 w-5 text-primary" /> Themes
+            </h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {FREE_THEMES.length} free themes. {PRO_THEMES.length} more are included with Pro.
+            </p>
+          </div>
+          <span className="rounded-full bg-lavender px-3 py-1 text-[11px] font-bold text-primary">
+            Current: {themeById(profile.theme)?.name ?? profile.theme ?? "Violet"}
+          </span>
+        </div>
+
+        <div className="mt-4 flex items-center gap-1.5 overflow-x-auto pb-1">
+          {(
+            [
+              ["all", "All themes"],
+              ["free", "Free"],
+              ["pro", "Pro"],
+              ["light", "Light"],
+              ["dark", "Dark"],
+              ["gradient", "Gradient"],
+              ["pastel", "Pastel"],
+              ["bold", "Bold"],
+            ] as Array<[ThemeFilter, string]>
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setThemeFilter(id)}
+              aria-pressed={themeFilter === id}
+              className={`min-h-11 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#5738F5]/30 ${
+                themeFilter === id
+                  ? "bg-primary text-primary-foreground shadow-xs"
+                  : "bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        <div className="mt-5 grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+          {/* Live preview (first on mobile, sticky rail on desktop) */}
+          <div
+            ref={themePreviewRef}
+            className="order-2 scroll-mt-24 rounded-2xl border border-primary/10 bg-[#fbfaff] p-4 xl:sticky xl:top-24"
+          >
+            <p className="label-tiny text-muted-foreground">Theme preview</p>
+            <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-base font-bold text-foreground">
+                {previewTheme.name}
+                {previewTheme.pro ? (
+                  <span className="ml-2 align-middle">
+                    <ProBadge />
+                  </span>
+                ) : (
+                  <span className="ml-2 rounded-full bg-[#EEEAFE] px-2 py-0.5 align-middle text-[10px] font-bold text-[#4328D9]">
+                    Free
+                  </span>
+                )}
+              </p>
+              <span className="text-[11px] font-semibold text-muted-foreground">
+                {hasRealContent ? "Your content" : "Sample content"}
+              </span>
+            </div>
+            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+              {previewTheme.tagline}
+            </p>
+            <div className="mx-auto mt-3 w-full max-w-[320px] overflow-hidden rounded-2xl border-[8px] border-[#17142B] shadow-sm">
+              <div className="no-scrollbar max-h-[560px] overflow-y-auto">
+                <PublicPageView
+                  profile={themePreviewProfile}
+                  blocks={themePreviewBlocks}
+                  products={[]}
+                  preview
+                />
+              </div>
+            </div>
+            {profile.theme === previewTheme.id ? (
+              <Button disabled className="mt-4 h-11 w-full rounded-xl text-sm font-bold">
+                <Check className="h-4 w-4" /> Current theme
+              </Button>
+            ) : previewTheme.pro && !paid ? (
+              <Button
+                onClick={() => applyTheme(previewTheme)}
+                className="mt-4 h-11 w-full rounded-xl text-sm font-bold"
+              >
+                <Lock className="h-4 w-4" /> Apply with Pro
+              </Button>
+            ) : (
+              <Button
+                onClick={() => applyTheme(previewTheme)}
+                disabled={applyingTheme === previewTheme.id}
+                className="mt-4 h-11 w-full rounded-xl text-sm font-bold"
+              >
+                {applyingTheme === previewTheme.id
+                  ? "Applying..."
+                  : `Apply ${previewTheme.name} theme`}
+              </Button>
+            )}
+            <p className="mt-2 text-center text-[11px] text-muted-foreground">
+              Applying a theme does not change your blocks.
+            </p>
+          </div>
+
+          {/* Theme cards */}
+          <div className="order-1 grid grid-cols-1 gap-4 min-[520px]:grid-cols-2 2xl:grid-cols-3">
+            {filteredThemes.map((theme) => {
+              const isCurrent = profile.theme === theme.id;
+              const isSelected = previewTheme.id === theme.id;
+              const isGated = theme.pro && !paid;
+              return (
+                <div
+                  key={theme.id}
+                  className={`group flex flex-col rounded-2xl border p-3 transition-all duration-300 shadow-sm ${
+                    isSelected
+                      ? "border-primary shadow-sm ring-2 ring-primary/30"
+                      : "border-border bg-card hover:border-primary/50"
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => selectTheme(theme)}
+                    aria-label={`Preview ${theme.name} theme`}
+                    className="rounded-2xl text-left focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#5738F5]/35"
+                  >
+                    <ThemeMock theme={theme} profile={profile} linkTitles={mockLinkTitles} />
+                  </button>
+                  <div className="mt-3 flex items-start justify-between gap-2 px-1">
+                    <div className="min-w-0">
+                      <h3 className="break-words text-sm font-bold text-foreground">
+                        {theme.name}
+                      </h3>
+                      <span className="mt-1 flex items-center gap-1" aria-hidden>
+                        {theme.swatches.map((c, i) => (
+                          <span
+                            key={i}
+                            className="h-3 w-3 rounded-full border border-black/10"
+                            style={{ backgroundColor: c }}
+                          />
+                        ))}
+                        <span className="ml-1 text-[10px] font-semibold capitalize text-muted-foreground">
+                          {theme.mood}
+                        </span>
+                      </span>
+                    </div>
+                    {theme.pro ? (
+                      <ProBadge />
+                    ) : (
+                      <span className="rounded-full bg-[#EEEAFE] px-2 py-0.5 text-[10px] font-bold text-[#4328D9]">
+                        Free
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1.5 line-clamp-2 min-h-8 px-1 text-xs leading-relaxed text-muted-foreground">
+                    {theme.tagline}
+                  </p>
+                  <div className="mt-3 flex gap-2 px-1 pb-1">
+                    <Button
+                      variant="outline"
+                      className="h-9 flex-1 rounded-xl text-xs font-semibold"
+                      onClick={() => selectTheme(theme)}
+                    >
+                      <Eye className="h-3.5 w-3.5" /> Preview
+                    </Button>
+                    <Button
+                      variant={isGated ? "outline" : "default"}
+                      disabled={isCurrent || applyingTheme === theme.id}
+                      className="h-9 flex-1 rounded-xl text-xs font-bold"
+                      onClick={() => applyTheme(theme)}
+                    >
+                      {isCurrent ? (
+                        <>
+                          <Check className="h-3.5 w-3.5" /> Current
+                        </>
+                      ) : isGated ? (
+                        <>
+                          <Lock className="h-3.5 w-3.5" /> Pro
+                        </>
+                      ) : applyingTheme === theme.id ? (
+                        "Applying..."
+                      ) : (
+                        "Apply"
+                      )}
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* Starter layouts */}
       <Card>
         <div className="space-y-6 pt-1">
-          {/* Top Control Bar: Search Input & Category Filters */}
+          <div>
+            <h2 className="text-lg font-bold text-foreground">Starter layouts</h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Applying a layout adds its blocks and sets its theme.
+            </p>
+          </div>
+          {/* Search and filters */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pb-2 border-b border-border/60">
             {/* Search Input */}
             <div className="relative flex-1 max-w-sm">
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 aria-label="Search templates"
-                placeholder="Search templates (e.g. music, video, upi, shop)..."
+                placeholder="Search templates (e.g. music, video, upi, cafe)..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-9 pr-8 text-xs rounded-xl h-10 border-border/80"
@@ -1227,16 +1576,22 @@ function TemplatesGallery() {
               )}
             </div>
 
-            {/* Quick Status Pill */}
+            {/* Current theme */}
             <div className="flex items-center gap-2 text-xs text-muted-foreground self-end sm:self-center">
               <span className="font-medium">
                 Current Theme:{" "}
-                <span className="font-bold text-foreground capitalize">
-                  {profile.theme || "violet"}
+                <span className="font-bold text-foreground">
+                  {themeById(profile.theme)?.name ?? "Violet"}
                 </span>
               </span>
               <span>•</span>
-              <span>{existingBlocks.length} active blocks</span>
+              <span>
+                {blocksState.isLoading
+                  ? "Loading your blocks…"
+                  : blocksState.isError
+                    ? "Blocks unavailable — applying is paused"
+                    : `${realBlocks.filter((b) => b.active).length} active blocks`}
+              </span>
             </div>
           </div>
 
@@ -1292,7 +1647,7 @@ function TemplatesGallery() {
               </Button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-6">
               {filteredTemplates.map((tmpl) => {
                 const IconComp = tmpl.icon;
                 const isGated = tmpl.isPro && !paid;
@@ -1300,7 +1655,7 @@ function TemplatesGallery() {
                 return (
                   <div
                     key={tmpl.id}
-                    className={`group relative flex flex-col justify-between rounded-3xl border p-4 sm:p-5 transition-all duration-300 hover:shadow-xl hover:-translate-y-1 ${
+                    className={`group relative flex flex-col justify-between rounded-2xl border p-4 sm:p-5 transition-all duration-300 shadow-sm ${
                       isGated
                         ? "border-border/70 bg-card/70 hover:border-primary/40"
                         : "border-border bg-card hover:border-primary/60 shadow-xs"
@@ -1327,7 +1682,7 @@ function TemplatesGallery() {
                             <IconComp className="h-5 w-5" />
                           </div>
                           <div>
-                            <h3 className="font-extrabold text-foreground text-base leading-tight group-hover:text-primary transition-colors">
+                            <h3 className="font-bold text-foreground text-base leading-tight group-hover:text-primary transition-colors">
                               {tmpl.name}
                             </h3>
                             <span className="text-[11px] font-semibold text-muted-foreground">
@@ -1341,7 +1696,7 @@ function TemplatesGallery() {
                             <ProBadge />
                           </span>
                         ) : (
-                          <span className="rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                          <span className="rounded-full border border-[#DDD6FE] bg-[#EEEAFE] px-2.5 py-0.5 text-[10px] font-bold text-[#4328D9]">
                             Free
                           </span>
                         )}
@@ -1393,11 +1748,11 @@ function TemplatesGallery() {
                         <span>Preview</span>
                       </Button>
                       <Button
-                        className="text-xs font-bold gap-1.5 flex-1 rounded-xl h-10 shadow-xs hover:shadow-md transition-all active:scale-[0.99]"
+                        className="text-xs font-bold gap-1.5 flex-1 rounded-xl h-10 shadow-xs hover:shadow-sm transition-all active:scale-[0.99]"
                         variant={isGated ? "outline" : "default"}
                         onClick={() => handleSelect(tmpl)}
                       >
-                        <span>{isGated ? "Unlock Pro" : "Apply"}</span>
+                        <span>{isGated ? "Pro" : "Apply"}</span>
                         <ArrowRight className="h-3.5 w-3.5" />
                       </Button>
                     </div>
@@ -1409,9 +1764,9 @@ function TemplatesGallery() {
         </div>
       </Card>
 
-      {/* Enhanced Live Interactive Preview Dialog with Realistic Device Mockup */}
+      {/* Enhanced Live Preview Dialog with Realistic Device Mockup */}
       <Dialog open={!!previewTemplate} onOpenChange={(open) => !open && setPreviewTemplate(null)}>
-        <DialogContent className="max-w-xl max-h-[92vh] overflow-y-auto p-4 sm:p-6 rounded-3xl border border-border bg-card shadow-2xl">
+        <DialogContent className="max-w-xl rounded-2xl border border-border bg-card shadow-sm">
           <DialogHeader className="pb-2 border-b border-border/60">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -1421,7 +1776,7 @@ function TemplatesGallery() {
                 {previewTemplate?.isPro ? (
                   <ProBadge />
                 ) : (
-                  <span className="text-xs text-emerald-600 bg-emerald-500/10 px-2 py-0.5 rounded-full font-bold">
+                  <span className="rounded-full bg-[#EEEAFE] px-2 py-0.5 text-xs font-bold text-[#4328D9]">
                     Free
                   </span>
                 )}
@@ -1456,14 +1811,14 @@ function TemplatesGallery() {
               </div>
             </div>
             <DialogDescription className="text-xs text-muted-foreground pt-1">
-              {previewTemplate?.desc}
+              {previewTemplate?.desc} Shown with your name and sample layout blocks.
             </DialogDescription>
           </DialogHeader>
 
-          {/* Smartphone / Device Bezel Wrapper */}
+          {/* Phone frame */}
           <div className="py-4 flex justify-center bg-slate-100/70 dark:bg-zinc-950/50 rounded-2xl p-4 border border-border/60">
             <div
-              className={`transition-all duration-300 rounded-[38px] border-[8px] border-zinc-900 shadow-2xl overflow-hidden bg-background relative ${
+              className={`transition-all duration-300 rounded-2xl border-[8px] border-zinc-900 shadow-sm overflow-hidden bg-background relative ${
                 previewDevice === "mobile"
                   ? "w-full max-w-[340px] sm:max-w-[360px]"
                   : "w-full max-w-[480px]"
@@ -1533,14 +1888,15 @@ function TemplatesGallery() {
 
       {/* Confirmation Dialog with Safe Visual Cards */}
       <Dialog open={confirmDialog} onOpenChange={setConfirmDialog}>
-        <DialogContent className="max-w-md rounded-3xl border border-border bg-card shadow-2xl p-6">
+        <DialogContent className="max-w-md rounded-2xl border border-border bg-card shadow-sm">
           <DialogHeader className="space-y-1.5">
-            <DialogTitle className="text-xl font-extrabold text-foreground">
+            <DialogTitle className="text-xl font-bold text-foreground">
               Apply {selectedTemplate?.name}?
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
               Choose how to configure these {selectedTemplate?.templateBlocks.length} pre-built
-              blocks onto your QRslice page.
+              blocks onto your QRslice page. Blocks with sample links are added inactive — edit them
+              in Blocks, then switch them on.
             </DialogDescription>
           </DialogHeader>
 
@@ -1552,7 +1908,7 @@ function TemplatesGallery() {
               onClick={() => applyTemplate("replace")}
               className="w-full text-left rounded-2xl border border-border hover:border-primary p-4 transition-all hover:bg-pale/40 flex items-start gap-3.5 group cursor-pointer"
             >
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-destructive/10 text-destructive flex-none mt-0.5 group-hover:scale-105 transition-transform">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-destructive/10 text-destructive flex-none mt-0.5 transition-transform">
                 <Layers className="h-5 w-5" />
               </div>
               <div className="min-w-0 flex-1">
@@ -1578,7 +1934,7 @@ function TemplatesGallery() {
               onClick={() => applyTemplate("add")}
               className="w-full text-left rounded-2xl border border-border hover:border-primary p-4 transition-all hover:bg-pale/40 flex items-start gap-3.5 group cursor-pointer"
             >
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-lavender text-primary flex-none mt-0.5 group-hover:scale-105 transition-transform">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-lavender text-primary flex-none mt-0.5 transition-transform">
                 <CheckCircle2 className="h-5 w-5" />
               </div>
               <div className="min-w-0 flex-1">

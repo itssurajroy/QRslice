@@ -60,7 +60,8 @@ describe("Templates Gallery Suite", () => {
 
   it("renders the gallery title, category pills, and search bar", () => {
     renderGallery();
-    expect(screen.getByText("Creator Page Templates")).toBeDefined();
+    expect(screen.getByRole("heading", { name: "Templates" })).toBeDefined();
+    expect(screen.getByText("Starter layouts")).toBeDefined();
     expect(screen.getByPlaceholderText(/Search templates/i)).toBeDefined();
     expect(screen.getByText("All Templates")).toBeDefined();
     expect(screen.getByText("Free Plan")).toBeDefined();
@@ -72,7 +73,7 @@ describe("Templates Gallery Suite", () => {
     expect(screen.getByText("Musician & Band")).toBeDefined();
     expect(screen.getByText("Fitness Coach")).toBeDefined();
     expect(screen.getByText("Content Creator")).toBeDefined();
-    expect(screen.getByText("Cafe & Artisan Shop")).toBeDefined();
+    expect(screen.getByText("Cafe & Bakery")).toBeDefined();
     expect(screen.getByText("Gamer & Live Streamer")).toBeDefined();
   });
 
@@ -87,7 +88,7 @@ describe("Templates Gallery Suite", () => {
     expect(screen.getByText("Content Creator")).toBeDefined();
 
     // Pro-only template should not be visible under Free filter
-    expect(screen.queryByText("Cafe & Artisan Shop")).toBeNull();
+    expect(screen.queryByText("Cafe & Bakery")).toBeNull();
   });
 
   it("searches templates dynamically by keyword", () => {
@@ -114,13 +115,24 @@ describe("Templates Gallery Suite", () => {
 
   it("opens live interactive preview modal with device switcher when Preview clicked", () => {
     renderGallery();
-    const previewButtons = screen.getAllByRole("button", { name: /Preview/i });
-    expect(previewButtons.length).toBeGreaterThan(0);
-    fireEvent.click(previewButtons[0]!);
+    // Starter-layout cards use "Preview <name> template" aria labels;
+    // theme cards use "Preview <name> theme".
+    fireEvent.click(screen.getByRole("button", { name: /Preview Musician & Band template/i }));
 
     // Modal opens
-    expect(screen.getByText("Musician & Band Preview")).toBeDefined();
+    expect(screen.getByText(/Musician & Band Preview/)).toBeDefined();
     expect(screen.getByRole("button", { name: /Mobile/i })).toBeDefined();
     expect(screen.getByRole("button", { name: /Tablet/i })).toBeDefined();
   }, 15000);
+
+  it("shows a generous free theme set and gates Pro themes for free users", () => {
+    renderGallery();
+    expect(screen.getByText("Themes")).toBeDefined();
+    // Free themes, including previously-Pro classics
+    expect(screen.getByRole("button", { name: /Preview Midnight theme/i })).toBeDefined();
+    expect(screen.getByRole("button", { name: /Preview Porcelain theme/i })).toBeDefined();
+    // Selecting a Pro theme offers the upgrade instead of applying it
+    fireEvent.click(screen.getByRole("button", { name: /Preview Aurora theme/i }));
+    expect(screen.getByRole("button", { name: /Apply with Pro/i })).toBeDefined();
+  }, 20000);
 });

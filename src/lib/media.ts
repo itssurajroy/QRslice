@@ -49,9 +49,9 @@ export function parseVideoUrl(url: string | null | undefined): ParsedVideo | nul
         };
       }
 
-      // Standard watch?v=
+      // Standard watch?v= (strict ID shape so the value cannot alter the embed path/query)
       const v = u.searchParams.get("v");
-      if (v) {
+      if (v && /^[a-zA-Z0-9_-]{6,64}$/.test(v)) {
         return {
           provider: "youtube",
           id: v,
@@ -77,7 +77,7 @@ export function parseVideoUrl(url: string | null | undefined): ParsedVideo | nul
     // youtu.be/{id}
     if (host === "youtu.be") {
       const id = u.pathname.slice(1).split("/")[0]?.split("?")[0];
-      if (id && id.length >= 6) {
+      if (id && /^[a-zA-Z0-9_-]{6,64}$/.test(id)) {
         return {
           provider: "youtube",
           id,
@@ -103,7 +103,7 @@ export function parseVideoUrl(url: string | null | undefined): ParsedVideo | nul
     }
 
     // TikTok: tiktok.com/@user/video/{id} or tiktok.com/embed/v2/{id} or m.tiktok.com/v/{id}
-    if (host.includes("tiktok.com")) {
+    if (host === "tiktok.com" || host === "vm.tiktok.com" || host === "vt.tiktok.com") {
       const tiktokMatch = u.pathname.match(/(?:video\/|embed\/v2\/|\/v\/)(\d+)/);
       if (tiktokMatch && tiktokMatch[1]) {
         return {
@@ -151,7 +151,7 @@ export function parseAudioUrl(url: string | null | undefined): ParsedAudio | nul
     }
 
     // SoundCloud: soundcloud.com/{artist}/{track}
-    if (host.includes("soundcloud.com")) {
+    if (host === "soundcloud.com" || host === "w.soundcloud.com" || host === "m.soundcloud.com") {
       if (u.pathname && u.pathname.length > 3) {
         const cleanUrl = `${u.origin}${u.pathname}`;
         const embedUrl = `https://w.soundcloud.com/player/?url=${encodeURIComponent(cleanUrl)}&color=%237c3aed&auto_play=false&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=false`;
@@ -163,12 +163,10 @@ export function parseAudioUrl(url: string | null | undefined): ParsedAudio | nul
       }
     }
 
-    // Apple Music: music.apple.com/...
-    if (host.includes("music.apple.com")) {
-      const embedUrl = trimmed.replace(
-        /^https?:\/\/(?:www\.)?music\.apple\.com/,
-        "https://embed.music.apple.com",
-      );
+    // Apple Music: music.apple.com/... (exact host only; a suffix lookalike
+    // such as music.apple.com.evil.example must never become an iframe src)
+    if (host === "music.apple.com") {
+      const embedUrl = `https://embed.music.apple.com${u.pathname}${u.search}`;
       const isTrackInAlbum = u.searchParams.has("i");
       const isAlbumOrPlaylist =
         !isTrackInAlbum && (u.pathname.includes("/album/") || u.pathname.includes("/playlist/"));
@@ -593,31 +591,9 @@ export function sanitizeHtml(raw: string | null | undefined): string {
       continue;
     }
 
-    if (tagName === "div" || tagName === "span") {
-      const attrParts: string[] = [];
-      for (const [attrName, attrVal] of attrs) {
-        if (attrName === "class") {
-          const cleanClass = decodeHtmlEntities(attrVal)
-            // eslint-disable-next-line no-control-regex
-            .replace(/[\u0000-\u001F\u007F-\u009F]/g, "")
-            .trim();
-          if (cleanClass) {
-            attrParts.push(`class="${escapeAttr(cleanClass)}"`);
-          }
-        } else if (/^data-[a-z0-9-]+$/.test(attrName)) {
-          const cleanVal = decodeHtmlEntities(attrVal)
-            // eslint-disable-next-line no-control-regex
-            .replace(/[\u0000-\u001F\u007F-\u009F]/g, "")
-            .trim();
-          attrParts.push(`${attrName}="${escapeAttr(cleanVal)}"`);
-        }
-      }
-
-      out.push(attrParts.length > 0 ? `<${tagName} ${attrParts.join(" ")}>` : `<${tagName}>`);
-      i = endIndex;
-      continue;
-    }
-
+    // div/span fall through to the zero-attribute emit below: preserving a
+    // user-supplied class would let a custom HTML block apply utility classes
+    // (for example fixed positioning) and overlay the whole public page.
     if (tagName === "a") {
       const rawHref = attrs.get("href");
       let safeHref: string | null = null;

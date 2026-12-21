@@ -283,7 +283,7 @@ export function MfaSettingsSection() {
                   variant="ghost"
                   onClick={() => handleUnenroll(factor.id)}
                   disabled={removingFactorId === factor.id}
-                  className="h-8 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 gap-1.5"
+                  className="min-h-11 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 gap-1.5"
                 >
                   {removingFactorId === factor.id ? (
                     <Loader2 className="h-3 w-3 animate-spin" />
@@ -300,7 +300,7 @@ export function MfaSettingsSection() {
 
       {/* Enrollment Dialog */}
       <Dialog open={enrollModalOpen} onOpenChange={setEnrollModalOpen}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-md rounded-3xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-lg">
               <ShieldCheck className="h-5 w-5 text-primary" />
@@ -348,7 +348,7 @@ export function MfaSettingsSection() {
                     size="sm"
                     variant="outline"
                     onClick={copySecret}
-                    className="shrink-0 h-9"
+                    className="min-h-11 shrink-0"
                   >
                     {copiedSecret ? (
                       <Check className="h-3.5 w-3.5 text-emerald-600" />
@@ -478,7 +478,7 @@ export function MfaChallengeDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-md rounded-3xl">
         <DialogHeader>
           <div className="mx-auto p-3 rounded-2xl bg-primary/10 text-primary w-fit mb-2">
             <Lock className="h-6 w-6" />

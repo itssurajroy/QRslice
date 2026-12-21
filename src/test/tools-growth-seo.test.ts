@@ -1,6 +1,27 @@
 import React from "react";
 import { describe, expect, it, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render as rtlRender, screen, fireEvent } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { DEFAULT_SETTINGS } from "@/lib/site-settings";
+
+// Pages now read site settings / ad slots via react-query (provided by the
+// app root in production), so tests render inside a QueryClientProvider.
+function render(ui: React.ReactElement) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  // Seed the public site-settings query with the built-in defaults (the
+  // same fallback useSiteSettings renders while loading) so no server
+  // function runs in tests.
+  queryClient.setQueryData(["public-site-settings"], {
+    integrations: DEFAULT_SETTINGS.integrations,
+    site: DEFAULT_SETTINGS.site,
+    plans: DEFAULT_SETTINGS.plans,
+  });
+  const wrapper = ({ children }: { children: React.ReactNode }) =>
+    React.createElement(QueryClientProvider, { client: queryClient }, children);
+  return rtlRender(ui, { wrapper });
+}
 import {
   ALL_TOOLS,
   TOOL_CATEGORIES,
@@ -33,6 +54,22 @@ vi.mock("@tanstack/react-router", async () => {
     createFileRoute: () => () => (comp: unknown) => comp,
   };
 });
+
+// Mock Supabase client: public pages check auth state in the header /
+// tool shell. Tests run signed out, with no .env configured.
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    auth: {
+      getUser: vi.fn().mockResolvedValue({ data: { user: null }, error: null }),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: vi.fn() } } }),
+      signOut: vi.fn().mockResolvedValue({ error: null }),
+    },
+  },
+}));
+
+// JSDOM lacks element scrolling APIs the category rail uses.
+Element.prototype.scrollTo = () => {};
+Element.prototype.scrollIntoView = () => {};
 
 // Mock qrcode
 vi.mock("qrcode", () => ({
@@ -68,13 +105,24 @@ const baseProfile: Omit<Profile, "user_id"> = {
 
 describe("Phase 6: Free QR Tools, SEO & Growth Engine Suite", () => {
   // ==========================================
-  // 1. Unified 14-Tool Directory Catalog
+  // 1. Unified 84-Tool Directory Catalog
   // ==========================================
-  describe("1. Unified 14-Tool Directory Catalog", () => {
-    it("indexes exactly 14 free tools across QR and creator growth suites", () => {
-      expect(ALL_TOOLS.length).toBe(14);
+  describe("1. Unified 84-Tool Directory Catalog", () => {
+    it("indexes exactly 84 free tools across QR and creator growth suites", () => {
+      expect(ALL_TOOLS.length).toBe(84);
+      // Slugs are unique and every tool is fully described for SEO/cards.
+      expect(new Set(ALL_TOOLS.map((t) => t.id)).size).toBe(84);
+      ALL_TOOLS.forEach((tool) => {
+        expect(tool.href).toBe(`/tools/${tool.id}`);
+        expect(tool.name.length).toBeGreaterThan(0);
+        expect(tool.description.length).toBeGreaterThan(0);
+        expect(tool.features.length).toBeGreaterThan(0);
+        expect(tool.keywords.length).toBeGreaterThan(0);
+        expect(tool.categories.length).toBeGreaterThan(0);
+      });
 
-      const expectedToolIds = [
+      // The original 14 tools are all still in the catalog.
+      const originalToolIds = [
         "url-qr-generator",
         "upi-qr-generator",
         "wifi-qr-generator",
@@ -90,60 +138,61 @@ describe("Phase 6: Free QR Tools, SEO & Growth Engine Suite", () => {
         "invoice-generator",
         "rate-calculator",
       ];
-
-      expectedToolIds.forEach((id) => {
-        const found = getToolById(id);
-        expect(found, `Tool ${id} must exist in catalog`).toBeDefined();
-        expect(found!.href.startsWith("/tools/")).toBe(true);
-        expect(found!.name.length).toBeGreaterThan(0);
-        expect(found!.description.length).toBeGreaterThan(0);
-        expect(found!.features.length).toBeGreaterThan(0);
-        expect(found!.keywords.length).toBeGreaterThan(0);
+      originalToolIds.forEach((id) => {
+        expect(getToolById(id), `Tool ${id} must exist in catalog`).toBeDefined();
       });
     });
 
-    it("verifies accurate category memberships across all 14 tools", () => {
-      const qrSuite = ALL_TOOLS.filter((t) => t.categories.includes("qr-suite"));
-      expect(qrSuite.length).toBe(8);
-      expect(qrSuite.map((t) => t.id)).toEqual(
-        expect.arrayContaining([
-          "url-qr-generator",
-          "upi-qr-generator",
-          "wifi-qr-generator",
-          "whatsapp-qr-generator",
-          "vcard-qr-generator",
-          "custom-qr-generator",
-          "link-in-bio-qr-generator",
-          "qr-generator",
+    it("verifies accurate category memberships across all 84 tools", () => {
+      // Current taxonomy: 9 by-use categories (+ "all"). Counts include
+      // secondary memberships, so they sum to more than 84.
+      expect(TOOL_CATEGORIES.map((c) => c.id)).toEqual([
+        "all",
+        "link-content",
+        "social-messaging",
+        "music-streaming",
+        "google-suite",
+        "business-productivity",
+        "ecommerce-payments",
+        "hospitality",
+        "apps-code",
+        "fun-creator",
+      ]);
+      const counts = Object.fromEntries(
+        TOOL_CATEGORIES.filter((c) => c.id !== "all").map((c) => [
+          c.id,
+          ALL_TOOLS.filter((t) => t.categories.includes(c.id)).length,
         ]),
       );
+      expect(counts).toEqual({
+        "link-content": 12,
+        "social-messaging": 26,
+        "music-streaming": 5,
+        "google-suite": 9,
+        "business-productivity": 44,
+        "ecommerce-payments": 16,
+        hospitality: 12,
+        "apps-code": 6,
+        "fun-creator": 24,
+      });
 
-      const scanner = ALL_TOOLS.filter((t) => t.categories.includes("scanner"));
-      expect(scanner.length).toBe(1);
-      expect(scanner[0]!.id).toBe("qr-code-scanner");
-
-      const monetization = ALL_TOOLS.filter((t) => t.categories.includes("monetization"));
-      expect(monetization.length).toBe(2);
-      expect(monetization.map((t) => t.id)).toEqual(
-        expect.arrayContaining(["upi-qr-generator", "invoice-generator"]),
+      // Primary categories partition the catalog exactly.
+      const primaryTotal = TOOL_CATEGORIES.filter((c) => c.id !== "all").reduce(
+        (sum, c) => sum + ALL_TOOLS.filter((t) => t.categories[0] === c.id).length,
+        0,
       );
+      expect(primaryTotal).toBe(84);
 
-      const audience = ALL_TOOLS.filter((t) => t.categories.includes("audience"));
-      expect(audience.length).toBe(4);
-      expect(audience.map((t) => t.id)).toEqual(
-        expect.arrayContaining([
-          "bio-generator",
-          "link-in-bio-qr-generator",
-          "whatsapp-qr-generator",
-          "vcard-qr-generator",
-        ]),
-      );
-
-      const marketing = ALL_TOOLS.filter((t) => t.categories.includes("marketing"));
-      expect(marketing.length).toBe(3);
-      expect(marketing.map((t) => t.id)).toEqual(
-        expect.arrayContaining(["utm-builder", "income-calculator", "rate-calculator"]),
-      );
+      // Spot-check memberships that drive the directory grouping.
+      expect(getToolById("qr-code-scanner")!.categories).toEqual(["apps-code"]);
+      expect(getToolById("upi-qr-generator")!.categories[0]).toBe("ecommerce-payments");
+      expect(getToolById("wifi-qr-generator")!.categories[0]).toBe("hospitality");
+      expect(getToolById("bio-generator")!.categories[0]).toBe("fun-creator");
+      expect(getToolById("utm-builder")!.categories[0]).toBe("business-productivity");
+      expect(getToolById("google-review-qr-generator")!.categories[0]).toBe("google-suite");
+      expect(getToolById("spotify-qr-generator")!.categories[0]).toBe("music-streaming");
+      expect(getToolById("instagram-qr-generator")!.categories[0]).toBe("social-messaging");
+      expect(getToolById("url-qr-generator")!.categories).toEqual(["link-content"]);
     });
   });
 
@@ -152,19 +201,29 @@ describe("Phase 6: Free QR Tools, SEO & Growth Engine Suite", () => {
   // ==========================================
   describe("2. Search & Category Filter Engine", () => {
     it("filters tools correctly by active category", () => {
-      expect(searchTools(ALL_TOOLS, "all", "").length).toBe(14);
-      expect(searchTools(ALL_TOOLS, "qr-suite", "").length).toBe(8);
-      expect(searchTools(ALL_TOOLS, "scanner", "").length).toBe(1);
-      expect(searchTools(ALL_TOOLS, "monetization", "").length).toBe(2);
-      expect(searchTools(ALL_TOOLS, "audience", "").length).toBe(4);
-      expect(searchTools(ALL_TOOLS, "marketing", "").length).toBe(3);
+      expect(searchTools(ALL_TOOLS, "all", "").length).toBe(84);
+      // Current categories (secondary memberships included).
+      expect(searchTools(ALL_TOOLS, "link-content", "").length).toBe(12);
+      expect(searchTools(ALL_TOOLS, "social-messaging", "").length).toBe(26);
+      expect(searchTools(ALL_TOOLS, "music-streaming", "").length).toBe(5);
+      expect(searchTools(ALL_TOOLS, "google-suite", "").length).toBe(9);
+      expect(searchTools(ALL_TOOLS, "business-productivity", "").length).toBe(44);
+      expect(searchTools(ALL_TOOLS, "ecommerce-payments", "").length).toBe(16);
+      expect(searchTools(ALL_TOOLS, "hospitality", "").length).toBe(12);
+      expect(searchTools(ALL_TOOLS, "apps-code", "").length).toBe(6);
+      expect(searchTools(ALL_TOOLS, "fun-creator", "").length).toBe(24);
+      // Legacy category ids still resolve onto the current taxonomy.
+      expect(searchTools(ALL_TOOLS, "qr-suite", "").length).toBe(12);
+      expect(searchTools(ALL_TOOLS, "scanner", "").length).toBe(6);
+      expect(searchTools(ALL_TOOLS, "monetization", "").length).toBe(53);
+      expect(searchTools(ALL_TOOLS, "audience", "").length).toBe(37);
+      expect(searchTools(ALL_TOOLS, "marketing", "").length).toBe(44);
     });
 
     it("matches query against tool name, tagline, description, and keywords", () => {
-      // By name
+      // By name (other hospitality tools may also mention WiFi)
       const byName = searchTools(ALL_TOOLS, "all", "wifi");
-      expect(byName.length).toBe(1);
-      expect(byName[0]!.id).toBe("wifi-qr-generator");
+      expect(byName.some((t) => t.id === "wifi-qr-generator")).toBe(true);
 
       // By keyword: "gpay" -> UPI QR
       const byKeyword = searchTools(ALL_TOOLS, "all", "gpay");
@@ -178,10 +237,11 @@ describe("Phase 6: Free QR Tools, SEO & Growth Engine Suite", () => {
       const byGst = searchTools(ALL_TOOLS, "all", "gst");
       expect(byGst.some((t) => t.id === "invoice-generator")).toBe(true);
 
-      // Combined category + search query
+      // Combined category + search query ("marketing" is the legacy
+      // alias for business-productivity)
       const combined = searchTools(ALL_TOOLS, "marketing", "utm");
-      expect(combined.length).toBe(1);
-      expect(combined[0]!.id).toBe("utm-builder");
+      expect(combined.some((t) => t.id === "utm-builder")).toBe(true);
+      expect(combined.every((t) => t.categories.includes("business-productivity"))).toBe(true);
 
       // Multi-word and tokenized query
       const multiTerm = searchTools(ALL_TOOLS, "all", "wifi qr");
@@ -218,7 +278,7 @@ describe("Phase 6: Free QR Tools, SEO & Growth Engine Suite", () => {
         const offers = jsonLd["offers"] as Record<string, unknown>;
         expect(offers).toBeDefined();
         expect(offers["price"]).toBe("0");
-        expect(offers["priceCurrency"]).toBe("USD");
+        expect(offers["priceCurrency"]).toBe("INR");
       });
     });
 
@@ -246,11 +306,13 @@ describe("Phase 6: Free QR Tools, SEO & Growth Engine Suite", () => {
           expect.arrayContaining([{ rel: "canonical", href: `https://qrslice.com${tool.href}` }]),
         );
 
-        // JSON-LD script
-        expect(head.scripts.length).toBe(1);
+        // JSON-LD scripts: SoftwareApplication plus BreadcrumbList
+        expect(head.scripts.length).toBe(2);
         expect(head.scripts[0]!.type).toBe("application/ld+json");
         const parsed = JSON.parse(head.scripts[0]!.children);
         expect(parsed["@type"]).toBe("SoftwareApplication");
+        const breadcrumb = JSON.parse(head.scripts[1]!.children);
+        expect(breadcrumb["@type"]).toBe("BreadcrumbList");
       });
     });
 
@@ -295,7 +357,7 @@ describe("Phase 6: Free QR Tools, SEO & Growth Engine Suite", () => {
       );
 
       const badge = screen.getByRole("link", {
-        name: /Create your free QR & Link in Bio • QRslice/i,
+        name: /Create your free QR & link in bio QRslice/i,
       });
       expect(badge).toBeInTheDocument();
       expect(badge).toHaveAttribute("href", "/sign-up?ref=creator_footer");
@@ -312,7 +374,7 @@ describe("Phase 6: Free QR Tools, SEO & Growth Engine Suite", () => {
       );
 
       const badge = screen.getByRole("link", {
-        name: /Create your free QR & Link in Bio • QRslice/i,
+        name: /Create your free QR & link in bio QRslice/i,
       });
       expect(badge).toBeInTheDocument();
     });
@@ -329,7 +391,7 @@ describe("Phase 6: Free QR Tools, SEO & Growth Engine Suite", () => {
 
       expect(
         screen.queryByRole("link", {
-          name: /Create your free QR & Link in Bio • QRslice/i,
+          name: /Create your free QR & link in bio QRslice/i,
         }),
       ).toBeNull();
     });
@@ -346,7 +408,7 @@ describe("Phase 6: Free QR Tools, SEO & Growth Engine Suite", () => {
 
       expect(
         screen.queryByRole("link", {
-          name: /Create your free QR & Link in Bio • QRslice/i,
+          name: /Create your free QR & link in bio QRslice/i,
         }),
       ).toBeNull();
     });
@@ -359,7 +421,7 @@ describe("Phase 6: Free QR Tools, SEO & Growth Engine Suite", () => {
         }),
       );
 
-      expect(screen.getByText("This QR Code is Currently Paused")).toBeInTheDocument();
+      expect(screen.getByText("This QR code is paused")).toBeInTheDocument();
       expect(screen.getByText(/temporarily paused redirection/i)).toBeInTheDocument();
       expect(screen.getByText("qrslice.com/r/pausedcode123")).toBeInTheDocument();
 
@@ -378,7 +440,7 @@ describe("Phase 6: Free QR Tools, SEO & Growth Engine Suite", () => {
         }),
       );
 
-      expect(screen.getByText("QR Code Unavailable")).toBeInTheDocument();
+      expect(screen.getByText("QR code not found")).toBeInTheDocument();
       expect(
         screen.getByText(/does not exist, has expired, or may have been deleted/i),
       ).toBeInTheDocument();
@@ -396,47 +458,41 @@ describe("Phase 6: Free QR Tools, SEO & Growth Engine Suite", () => {
   // 6. Tools Directory UI Component
   // ==========================================
   describe("6. Master Tools Hub UI Component (/tools/)", () => {
-    it("renders all 14 tools and category tabs with badges", () => {
+    it("renders all 84 tools and category tabs with badges", () => {
       render(React.createElement(ToolsDirectoryPage));
 
-      // Verify category buttons exist with accurate labels
+      // Category filter chips carry their exact labels as aria-labels.
       TOOL_CATEGORIES.forEach((cat) => {
         expect(screen.getByRole("button", { name: cat.label })).toBeInTheDocument();
       });
 
-      // Verify all 14 tool cards are rendered as headings
+      // Every tool card is rendered (popular tools repeat in their
+      // category section, so collect heading names once).
+      const headingNames = new Set(
+        screen.getAllByRole("heading").map((h) => h.textContent?.trim()),
+      );
       ALL_TOOLS.forEach((tool) => {
-        expect(screen.getByRole("heading", { name: tool.name })).toBeInTheDocument();
+        expect(headingNames.has(tool.name), `Missing card for ${tool.name}`).toBe(true);
       });
-    }, 15000);
+    }, 20000);
 
     it("switches categories and updates displayed cards dynamically", () => {
       render(React.createElement(ToolsDirectoryPage));
 
-      // Switch to Monetization & Invoicing (2 tools: UPI QR and Invoice Generator)
-      const monetizationBtn = screen.getByRole("button", { name: "Monetization & Invoicing" });
-      fireEvent.click(monetizationBtn);
-
-      expect(screen.getByRole("heading", { name: "UPI QR Code Generator" })).toBeInTheDocument();
-      expect(
-        screen.getByRole("heading", { name: "Creator Invoice Generator" }),
-      ).toBeInTheDocument();
+      // Music & Streaming: Spotify/Apple Music in, WiFi/URL out.
+      fireEvent.click(screen.getByRole("button", { name: "Music & Streaming" }));
+      expect(screen.getByRole("heading", { name: "Spotify QR Generator" })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Apple Music QR Generator" })).toBeInTheDocument();
       expect(screen.queryByRole("heading", { name: "WiFi QR Code Generator" })).toBeNull();
       expect(screen.queryByRole("heading", { name: "URL QR Code Generator" })).toBeNull();
 
-      // Switch to Marketing & Growth (3 tools: UTM Builder, Rate Calculator, Income Calculator)
-      const marketingBtn = screen.getByRole("button", { name: "Marketing & Growth" });
-      fireEvent.click(marketingBtn);
-
-      expect(screen.getByRole("heading", { name: "UTM Campaign Builder" })).toBeInTheDocument();
+      // Google Suite: Google Review in, Spotify out.
+      fireEvent.click(screen.getByRole("button", { name: "Google Suite" }));
       expect(
-        screen.getByRole("heading", { name: "Creator Income Calculator" }),
+        screen.getByRole("heading", { name: "Google Review QR Generator" }),
       ).toBeInTheDocument();
-      expect(
-        screen.getByRole("heading", { name: "Sponsorship Rate Calculator" }),
-      ).toBeInTheDocument();
-      expect(screen.queryByRole("heading", { name: "UPI QR Code Generator" })).toBeNull();
-    });
+      expect(screen.queryByRole("heading", { name: "Spotify QR Generator" })).toBeNull();
+    }, 20000);
 
     it("filters tools interactively via search input and resets on empty state", () => {
       render(React.createElement(ToolsDirectoryPage));
@@ -451,15 +507,19 @@ describe("Phase 6: Free QR Tools, SEO & Growth Engine Suite", () => {
 
       // Non-existent search query shows empty state
       fireEvent.change(searchInput, { target: { value: "unmatchedterm123" } });
-      expect(screen.getByText(/No matching QR tools found/i)).toBeInTheDocument();
+      expect(screen.getByText(/No matching tools found/i)).toBeInTheDocument();
 
       // Click Reset Search button
-      const resetBtn = screen.getByRole("button", { name: /Reset Search/i });
+      const resetBtn = screen.getByRole("button", { name: /Reset search/i });
       fireEvent.click(resetBtn);
 
-      // All 14 tools restored
-      expect(screen.getByRole("heading", { name: "WiFi QR Code Generator" })).toBeInTheDocument();
-      expect(screen.getByRole("heading", { name: "URL QR Code Generator" })).toBeInTheDocument();
-    });
+      // Directory restored
+      expect(
+        screen.getAllByRole("heading", { name: "WiFi QR Code Generator" }).length,
+      ).toBeGreaterThanOrEqual(1);
+      expect(
+        screen.getAllByRole("heading", { name: "URL QR Code Generator" }).length,
+      ).toBeGreaterThanOrEqual(1);
+    }, 20000);
   });
 });

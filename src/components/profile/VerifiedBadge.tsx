@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, ShieldCheck, Sparkles, ExternalLink, Info } from "lucide-react";
+import { Check, ShieldCheck, ExternalLink, Info } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 
@@ -95,7 +95,7 @@ export function VerifiedBadge({ badge, username, category, size = "md" }: Verifi
                 }`}
               >
                 {isGold ? (
-                  <Sparkles className="h-6 w-6 text-amber-600" />
+                  <ShieldCheck className="h-6 w-6 text-amber-600" />
                 ) : (
                   <ShieldCheck className="h-6 w-6 text-blue-600" />
                 )}

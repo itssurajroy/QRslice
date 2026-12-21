@@ -14,7 +14,12 @@ type MockMutation = {
 
 const harnessState = vi.hoisted(() => ({
   authHeader: null as string | null,
-  claims: null as { sub: string; email?: string; user_metadata?: Record<string, unknown> } | null,
+  claims: null as {
+    sub: string;
+    email?: string;
+    aal?: string;
+    user_metadata?: Record<string, unknown>;
+  } | null,
   tables: new Map<string, any[]>(),
   mutations: [] as MockMutation[],
   rpcHandler: (_fn: string, _args: any): { data: any; error: any } => ({ data: true, error: null }),
@@ -41,7 +46,26 @@ function makeQueryBuilder(table: string, isAdmin: boolean) {
   let wantSingle = false;
   let wantMaybeSingle = false;
 
-  const getRows = () => harnessState.tables.get(table) ?? [];
+  const getRows = () => {
+    const explicit = harnessState.tables.get(table);
+    if (explicit) return explicit;
+    if (table === "public_profiles") {
+      // Emulate the public_profiles view: active profiles whose account is
+      // not suspended, with user_id / upi_id never exposed.
+      const suspendedUserIds = new Set(
+        (harnessState.tables.get("user_roles") ?? [])
+          .filter((r) => r.suspended)
+          .map((r) => r.user_id),
+      );
+      return (harnessState.tables.get("profiles") ?? [])
+        .filter((p) => p.active === true && !suspendedUserIds.has(p.user_id))
+        .map((p) => {
+          const { user_id: _userId, upi_id: _upiId, ...rest } = p;
+          return rest;
+        });
+    }
+    return [];
+  };
   const setRows = (rows: any[]) => harnessState.tables.set(table, rows);
 
   const matches = (row: any) => {
@@ -359,7 +383,6 @@ import {
   syncSubscriptionWebhookCore,
   createSubscriptionOrder,
   verifySubscriptionPayment,
-  handleBillingWebhook,
 } from "@/lib/billing.functions";
 import { handleRazorpayWebhookRequest, handleCreateOrderRequest } from "@/lib/razorpay.server";
 import { createRazorpayOrderFn } from "@/lib/razorpay.functions";
@@ -378,9 +401,9 @@ import {
 } from "@/lib/public.functions";
 import { resolveDynamicQrCore, recordScanTelemetry } from "@/lib/qr.functions";
 
-function setAuthUser(userId: string, email: string) {
+function setAuthUser(userId: string, email: string, aal: string = "aal2") {
   harnessState.authHeader = "Bearer header.payload.signature";
-  harnessState.claims = { sub: userId, email, user_metadata: { full_name: "Test User" } };
+  harnessState.claims = { sub: userId, email, aal, user_metadata: { full_name: "Test User" } };
 }
 
 describe("Gate 1 Black-Box Security, Auth, Payment & Store Integration Suite", () => {
@@ -390,9 +413,14 @@ describe("Gate 1 Black-Box Security, Auth, Payment & Store Integration Suite", (
     resetHarness();
     process.env["SUPABASE_URL"] = "https://example.supabase.co";
     process.env["SUPABASE_PUBLISHABLE_KEY"] = "sb_publishable_test";
+    // In-memory harness: explicit dev/test opt-in for memState fallback.
+    // Production (and any env without this flag) fails closed instead.
+    process.env["NODE_ENV"] = "test";
+    process.env["ALLOW_MEM_STATE_FALLBACK"] = "true";
     process.env["RAZORPAY_KEY_ID"] = "rzp_test_key_123";
     process.env["RAZORPAY_KEY_SECRET"] = "test_rzp_secret_key_for_gate1";
     process.env["RAZORPAY_WEBHOOK_SECRET"] = "test_whsec_secret_for_gate1";
+    process.env["DOWNLOAD_TOKEN_SECRET"] = "test_download_token_secret_for_gate1";
   });
 
   afterEach(() => {
@@ -666,7 +694,12 @@ describe("Gate 1 Black-Box Security, Auth, Payment & Store Integration Suite", (
         data: { email: "buyer@example.com", tokenOrOrderId: "dtk_old_token_abc" },
       });
       expect(res.success).toBe(true);
-      expect(harnessState.tables.get("download_tokens")!.length).toBe(2);
+      // Prior tokens are revoked; only the fresh HMAC-hashed token remains.
+      const tokens = harnessState.tables.get("download_tokens")!;
+      expect(tokens).toHaveLength(1);
+      expect(tokens[0].token).toMatch(/^dtkh_/);
+      expect(tokens[0].token).not.toBe("dtk_old_token_abc");
+      expect(tokens[0].downloads_used).toBe(0);
     });
 
     it("masks bank_account_number and upi_id in getPayoutSettings and getAdminStoreData", async () => {
@@ -796,7 +829,7 @@ describe("Gate 1 Black-Box Security, Auth, Payment & Store Integration Suite", (
       expect(res2.status).toBe(200);
       expect(harnessState.tables.get("subscriptions")).toHaveLength(1);
 
-      // Cancellation webhook reverts profile plan to free
+      // Cancellation stops renewal but retains paid access until period end
       const cancelPayload = JSON.stringify({
         event: "subscription.cancelled",
         payload: {
@@ -823,6 +856,21 @@ describe("Gate 1 Black-Box Security, Auth, Payment & Store Integration Suite", (
       );
       expect(res3.status).toBe(200);
       expect(harnessState.tables.get("subscriptions")![0].status).toBe("cancelled");
+      // Annual period is still running, so Pro is retained after cancellation.
+      expect(harnessState.tables.get("profiles")![0].plan).toBe("pro");
+
+      // Once the paid period has ended, a redelivered cancellation downgrades to Free.
+      harnessState.tables.get("subscriptions")![0].current_period_end = new Date(
+        Date.now() - 1000,
+      ).toISOString();
+      const res4 = await handleRazorpayWebhookRequest(
+        new Request("http://localhost:5173/api/webhooks/razorpay", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Razorpay-Signature": cancelSig },
+          body: cancelPayload,
+        }),
+      );
+      expect(res4.status).toBe(200);
       expect(harnessState.tables.get("profiles")![0].plan).toBe("free");
     });
   });
@@ -852,15 +900,15 @@ describe("Gate 1 Black-Box Security, Auth, Payment & Store Integration Suite", (
       ).rejects.toThrow(/Forbidden/i);
     });
 
-    it("returns suspended=true and strips admin/moderator privileges when user_roles.suspended is true", async () => {
+    it("rejects suspended users in auth middleware and strips admin/moderator privileges", async () => {
       const suspendedAdminId = "suspended-admin-1";
       setAuthUser(suspendedAdminId, "staff@qrslice.com");
       harnessState.tables.set("user_roles", [
         { user_id: suspendedAdminId, role: "admin", suspended: true },
       ]);
 
-      const access = await getAccess();
-      expect(access).toEqual({ admin: false, moderator: false, suspended: true });
+      // Suspension fails closed in requireSupabaseAuth, before getAccess runs.
+      await expect(getAccess()).rejects.toThrow(/Forbidden: Account is suspended/i);
 
       await expect(getAdminData()).rejects.toThrow(/Forbidden/i);
       await expect(getModeratorData()).rejects.toThrow(/Forbidden/i);
@@ -1124,6 +1172,10 @@ describe("Gate 1 Black-Box Security, Auth, Payment & Store Integration Suite", (
     it("strips reserved notes keys and tags purpose='sandbox_tool' in handleCreateOrderRequest and createRazorpayOrderFn, and ignores them in webhooks", async () => {
       const attackerUid = "attacker-uid-1";
       setAuthUser(attackerUid, "attacker@example.com");
+      // Sandbox order creation is admin-only: a non-admin is rejected outright.
+      harnessState.tables.set("user_roles", [
+        { user_id: attackerUid, role: "user", suspended: false },
+      ]);
 
       const capturedPayloads: Array<Record<string, any>> = [];
       const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
@@ -1146,6 +1198,15 @@ describe("Gate 1 Black-Box Security, Auth, Payment & Store Integration Suite", (
       });
 
       try {
+        // Non-admin cannot use the sandbox server function at all.
+        await expect(
+          createRazorpayOrderFn({ data: { amount: 100, currency: "INR", notes: {} } }),
+        ).rejects.toThrow(/Admin access required/i);
+        // Promote to admin: even an admin cannot forge reserved notes keys.
+        harnessState.tables.set("user_roles", [
+          { user_id: attackerUid, role: "admin", suspended: false },
+        ]);
+
         // 1. /api/create-order HTTP handler strips reserved keys and forces purpose='sandbox_tool'
         const req = new Request("http://localhost:5173/api/create-order", {
           method: "POST",
@@ -1471,7 +1532,7 @@ describe("Gate 1 Black-Box Security, Auth, Payment & Store Integration Suite", (
       }
     });
 
-    it("exercises createSubscriptionOrder and handleBillingWebhook real server logic", async () => {
+    it("exercises createSubscriptionOrder and Razorpay webhook real server logic", async () => {
       const userId = "user-create-sub-1";
       const profId = "prof-create-sub-1";
       setAuthUser(userId, "procreator@example.com");
@@ -1536,7 +1597,7 @@ describe("Gate 1 Black-Box Security, Auth, Payment & Store Integration Suite", (
         }),
       ).rejects.toThrow(/suspended/i);
 
-      // 3. handleBillingWebhook verifies signature and handles subscription.cancelled
+      // 3. Razorpay webhook verifies signature and handles subscription.cancelled
       const cancelBody = JSON.stringify({
         event: "subscription.cancelled",
         payload: {
@@ -1549,21 +1610,32 @@ describe("Gate 1 Black-Box Security, Auth, Payment & Store Integration Suite", (
           },
         },
       });
-      await expect(
-        handleBillingWebhook({
-          data: { rawBody: cancelBody, signature: "invalid_sig" },
+      const badRes = await handleRazorpayWebhookRequest(
+        new Request("http://localhost:5173/api/webhooks/razorpay", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Razorpay-Signature": "invalid_sig" },
+          body: cancelBody,
         }),
-      ).rejects.toThrow(/Invalid webhook signature/i);
+      );
+      expect(badRes.status).toBe(401);
 
+      // Paid period already over, so cancellation must downgrade to Free
+      // (inside the period, cancelled subscriptions retain paid access).
+      for (const sub of harnessState.tables.get("subscriptions") ?? []) {
+        sub.current_period_end = new Date(Date.now() - 1000).toISOString();
+      }
       const validWhSig = crypto
         .createHmac("sha256", process.env["RAZORPAY_WEBHOOK_SECRET"]!)
         .update(cancelBody)
         .digest("hex");
-      const whRes = await handleBillingWebhook({
-        data: { rawBody: cancelBody, signature: validWhSig },
-      });
-      expect(whRes.received).toBe(true);
-      expect(whRes.status).toBe("cancelled");
+      const whRes = await handleRazorpayWebhookRequest(
+        new Request("http://localhost:5173/api/webhooks/razorpay", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Razorpay-Signature": validWhSig },
+          body: cancelBody,
+        }),
+      );
+      expect(whRes.status).toBe(200);
       expect(harnessState.tables.get("profiles")![0].plan).toBe("free");
     });
 

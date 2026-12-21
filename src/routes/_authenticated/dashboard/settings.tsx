@@ -8,10 +8,9 @@ import {
   Check,
   Download,
   CreditCard,
-  Sparkles,
+  Palette,
   Receipt,
   Calendar,
-  AlertCircle,
   RefreshCw,
   User,
   Globe,
@@ -20,8 +19,6 @@ import {
   ShieldCheck,
   ArrowRight,
   Send,
-  Clock,
-  ExternalLink,
   Users,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -32,7 +29,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Field } from "@/components/AuthShell";
-import { PLANS, isPaid } from "@/lib/plans";
+import { PLANS, isPaid, planDisplayName } from "@/lib/plans";
 import { isValidUpiId } from "@/lib/validation";
 import { deleteMyAccount } from "@/lib/account.functions";
 import { downloadCsv } from "@/lib/csv";
@@ -44,18 +41,47 @@ import { getSubscriptionStatus, cancelSubscription } from "@/lib/billing.functio
 import { createSupportTicketFn, getMySupportTicketsFn } from "@/lib/admin.functions";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MfaSettingsSection } from "@/components/auth/MfaManager";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export const Route = createFileRoute("/_authenticated/dashboard/settings")({
   head: () => panelHead("Settings", "Manage your QRslice settings."),
   pendingComponent: () => (
     <div className="space-y-6">
       <Skeleton className="h-10 w-48" />
-      <Skeleton className="h-12 w-96 rounded-xl" />
+      <Skeleton className="h-12 w-full max-w-96 rounded-xl" />
       <Skeleton className="h-64 rounded-2xl" />
     </div>
   ),
   component: Settings,
 });
+
+// Plain-English labels for the cleanup warning codes returned by
+// deleteMyAccount (see src/lib/account.functions.ts). Unknown codes
+// fall back to a generic label; the raw code is still shown in the
+// dialog so support can identify what was left behind.
+function cleanupWarningLabel(warning: string): string {
+  switch (warning) {
+    case "storage:avatars":
+      return "Your avatar image";
+    case "storage:products":
+      return "Your product images";
+    case "storage:product-files":
+      return "Your uploaded product files";
+    case "profiles":
+      return "Your profile record";
+    default:
+      return "Some of your account data";
+  }
+}
 
 function Settings() {
   const profile = useProfile();
@@ -72,6 +98,10 @@ function Settings() {
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [targetPlan, setTargetPlan] = useState<"pro" | "business">("pro");
   const [cancelling, setCancelling] = useState(false);
+  const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
+  // Non-null when the account was deleted but some data could not be
+  // removed; the warning dialog must be acknowledged before sign-out.
+  const [cleanupWarnings, setCleanupWarnings] = useState<string[] | null>(null);
 
   // Payments / UPI state (R3)
   const [upiId, setUpiId] = useState(profile.upi_id ?? "");
@@ -107,7 +137,7 @@ function Settings() {
         .select("*")
         .eq("user_id", profile.user_id)
         .order("created_at", { ascending: false });
-      if (error) return [];
+      if (error) throw error;
       return data ?? [];
     },
   });
@@ -117,7 +147,7 @@ function Settings() {
   const [domain, setDomain] = useState(profile.custom_domain ?? "");
   const [domainError, setDomainError] = useState<string | null>(null);
   const [savingDomain, setSavingDomain] = useState(false);
-  const [qrColor, setQrColor] = useState(profile.qr_color ?? "#2E1065");
+  const [qrColor, setQrColor] = useState(profile.qr_color ?? "#4328D9");
   const [qrColorError, setQrColorError] = useState<string | null>(null);
 
   async function updateSettings(values: Partial<typeof profile>): Promise<boolean> {
@@ -180,7 +210,7 @@ function Settings() {
           message: ticketMessage.trim(),
         },
       });
-      toast.success("Support ticket submitted! Our team will respond shortly.");
+      toast.success("Support ticket submitted.");
       setTicketSubject("");
       setTicketMessage("");
       setTicketErrors({});
@@ -201,35 +231,67 @@ function Settings() {
     nav({ to: "/sign-in", replace: true });
   }
 
+  // Runs after deleteMyAccount succeeds: the auth user is already gone,
+  // so a sign-out error must not block leaving the dashboard.
+  async function finishAccountDeletion() {
+    qc.clear();
+    try {
+      await supabase.auth.signOut();
+    } catch {
+      // Session is already invalid because the account was deleted.
+    } finally {
+      nav({ to: "/", replace: true });
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold">Settings</h1>
-        <p className="text-xs text-muted-foreground mt-1">
-          Manage your subscription entitlements, payments & UPI, account security, and creator page
-          configurations.
+        <span className="text-xs font-semibold text-[#4328D9]">
+          {planDisplayName(profile.plan)} plan · @{profile.username}
+        </span>
+        <h1 className="mt-3 text-2xl font-bold tracking-tight text-[#17142B] sm:text-3xl">
+          Settings
+        </h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Plan, billing, payments, branding, support and account security.
         </p>
       </div>
 
       <Tabs defaultValue="billing" className="space-y-6">
-        <TabsList className="bg-pale/80 p-1 rounded-2xl border border-border flex flex-wrap h-auto w-full justify-start">
-          <TabsTrigger value="billing" className="gap-2 rounded-xl text-xs font-semibold">
+        <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 rounded-2xl border border-primary/10 bg-lavender/60 p-1.5 sm:rounded-full">
+          <TabsTrigger
+            value="billing"
+            className="gap-2 rounded-full px-4 py-2 text-xs font-bold data-[state=active]:bg-white data-[state=active]:text-[#4328D9] data-[state=active]:shadow-sm"
+          >
             <CreditCard className="h-3.5 w-3.5" />
             Plan & Billing
           </TabsTrigger>
-          <TabsTrigger value="payments" className="gap-2 rounded-xl text-xs font-semibold">
+          <TabsTrigger
+            value="payments"
+            className="gap-2 rounded-full px-4 py-2 text-xs font-bold data-[state=active]:bg-white data-[state=active]:text-[#4328D9] data-[state=active]:shadow-sm"
+          >
             <IndianRupee className="h-3.5 w-3.5" />
             Payments & UPI
           </TabsTrigger>
-          <TabsTrigger value="branding" className="gap-2 rounded-xl text-xs font-semibold">
-            <Sparkles className="h-3.5 w-3.5" />
+          <TabsTrigger
+            value="branding"
+            className="gap-2 rounded-full px-4 py-2 text-xs font-bold data-[state=active]:bg-white data-[state=active]:text-[#4328D9] data-[state=active]:shadow-sm"
+          >
+            <Palette className="h-3.5 w-3.5" />
             Branding & Domain
           </TabsTrigger>
-          <TabsTrigger value="support" className="gap-2 rounded-xl text-xs font-semibold">
+          <TabsTrigger
+            value="support"
+            className="gap-2 rounded-full px-4 py-2 text-xs font-bold data-[state=active]:bg-white data-[state=active]:text-[#4328D9] data-[state=active]:shadow-sm"
+          >
             <MessageSquare className="h-3.5 w-3.5" />
             Support & Help
           </TabsTrigger>
-          <TabsTrigger value="account" className="gap-2 rounded-xl text-xs font-semibold">
+          <TabsTrigger
+            value="account"
+            className="gap-2 rounded-full px-4 py-2 text-xs font-bold data-[state=active]:bg-white data-[state=active]:text-[#4328D9] data-[state=active]:shadow-sm"
+          >
             <User className="h-3.5 w-3.5" />
             Account & Security
           </TabsTrigger>
@@ -238,13 +300,13 @@ function Settings() {
         {/* Tab 1: Billing & Plans */}
         <TabsContent value="billing" className="space-y-6">
           <Card
-            title={`Plan & Subscription: ${plan?.name}`}
+            title={`Plan & subscription: ${planDisplayName(currentPlanId)}`}
             desc={
               subQuery.data?.hasSubscription
                 ? `Active subscription • ₹${subQuery.data?.amountInr} / ${subQuery.data?.billingCycle}`
                 : currentPlanId === "free"
                   ? "Free forever • Standard limits"
-                  : `Active Plan • ₹${plan?.price}/mo`
+                  : `Active plan • ${plan?.price}`
             }
             action={
               <Badge
@@ -255,36 +317,58 @@ function Settings() {
                       ? "secondary"
                       : "outline"
                 }
-                className="text-xs uppercase"
+                className="min-h-11 rounded-full px-3.5 py-2 text-xs font-bold"
               >
-                {currentPlanId}
+                {planDisplayName(currentPlanId)}
               </Badge>
             }
           >
             <div className="space-y-4">
-              <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 text-sm">
+              {subQuery.isLoading ? (
+                <p className="text-xs font-semibold text-muted-foreground">
+                  Loading your subscription status…
+                </p>
+              ) : subQuery.isError ? (
+                <p className="rounded-2xl bg-lavender px-4 py-3 text-xs font-semibold text-[#4328D9]">
+                  Couldn&apos;t load live subscription status — showing the plan saved on your
+                  profile.{" "}
+                  <button
+                    type="button"
+                    className="font-bold underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5738F5]/40"
+                    onClick={() => subQuery.refetch()}
+                  >
+                    Try again
+                  </button>
+                </p>
+              ) : null}
+              <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3 text-sm">
                 {plan?.features.map((f) => (
                   <li key={f} className="flex items-center gap-2">
-                    <Check className="h-4 w-4 text-success flex-none" />
+                    <Check className="h-4 w-4 flex-none text-primary" />
                     <span>{f}</span>
                   </li>
                 ))}
                 {currentPlanId === "business" && (
-                  <li className="flex items-center gap-2 font-semibold text-violet-900">
-                    <Check className="h-4 w-4 text-violet-600 flex-none" />
+                  <li className="flex items-center gap-2 font-semibold text-[#17142B]">
+                    <Check className="h-4 w-4 flex-none text-primary" />
                     <span>Up to 3 Link-in-bio Profiles</span>
                   </li>
                 )}
               </ul>
 
-              <div className="rounded-xl border border-border bg-pale/40 p-4 space-y-2 text-xs">
+              <div className="space-y-2 rounded-2xl border border-primary/10 bg-lavender/40 p-4 text-xs">
                 <div className="flex items-center justify-between">
                   <span className="text-muted-foreground flex items-center gap-1.5">
                     <Calendar className="h-3.5 w-3.5" />
                     Billing Status:
                   </span>
                   <span className="font-semibold capitalize text-foreground">
-                    {subQuery.data?.status || (currentPlanId !== "free" ? "active" : "free tier")}
+                    {subQuery.data?.status === "cancelled" && subQuery.data?.accessUntil
+                      ? "cancelled — access until period end"
+                      : subQuery.data?.status === "past_due"
+                        ? "past due — payment needed"
+                        : subQuery.data?.status ||
+                          (currentPlanId !== "free" ? "active" : "free tier")}
                   </span>
                 </div>
                 {subQuery.data?.renewalDate && (
@@ -316,18 +400,19 @@ function Settings() {
               <div className="flex flex-wrap items-center gap-3 pt-2">
                 {currentPlanId !== "business" && (
                   <Button
+                    className="rounded-full px-5 font-bold text-white bg-[#5738F5] hover:bg-[#4328D9] shadow-sm"
                     onClick={() => {
                       setTargetPlan("business");
                       setCheckoutOpen(true);
                     }}
                   >
-                    <Sparkles className="h-4 w-4 mr-1.5" />
                     Upgrade to Business (₹299/mo)
                   </Button>
                 )}
                 {currentPlanId === "free" && (
                   <Button
                     variant="outline"
+                    className="rounded-full px-5 font-bold"
                     onClick={() => {
                       setTargetPlan("pro");
                       setCheckoutOpen(true);
@@ -337,36 +422,55 @@ function Settings() {
                   </Button>
                 )}
                 {subQuery.data?.hasSubscription && (
-                  <Button
-                    variant="ghost"
-                    className="text-destructive hover:bg-destructive/10"
-                    disabled={cancelling}
-                    onClick={async () => {
-                      if (
-                        typeof window !== "undefined" &&
-                        !window.confirm(
-                          "Are you sure you want to cancel your subscription? Your page will return to Free at the end of the billing period.",
-                        )
-                      ) {
-                        return;
-                      }
-                      setCancelling(true);
-                      try {
-                        await cancelSubFn({
-                          data: { subscriptionId: subQuery.data?.subscription?.id },
-                        });
-                        await qc.invalidateQueries({ queryKey: ["subscription-status"] });
-                        await qc.invalidateQueries({ queryKey: ["my-profile"] });
-                        toast.success("Subscription cancelled. Returned to Free tier.");
-                      } catch {
-                        toast.error("Could not cancel subscription. Please try again.");
-                      } finally {
-                        setCancelling(false);
-                      }
-                    }}
-                  >
-                    Cancel Subscription
-                  </Button>
+                  <>
+                    <Button
+                      variant="ghost"
+                      className="text-destructive hover:bg-destructive/10"
+                      disabled={cancelling}
+                      onClick={() => setCancelConfirmOpen(true)}
+                    >
+                      {cancelling ? "Cancelling…" : "Cancel subscription"}
+                    </Button>
+                    <AlertDialog open={cancelConfirmOpen} onOpenChange={setCancelConfirmOpen}>
+                      <AlertDialogContent className="rounded-2xl">
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>Cancel your subscription?</AlertDialogTitle>
+                          <AlertDialogDescription>
+                            Your page will return to Free at the end of the billing period. Paid
+                            features stay active until then.
+                          </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel disabled={cancelling}>Keep my plan</AlertDialogCancel>
+                          <AlertDialogAction
+                            disabled={cancelling}
+                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                            onClick={async (e) => {
+                              e.preventDefault();
+                              setCancelling(true);
+                              try {
+                                await cancelSubFn({
+                                  data: { subscriptionId: subQuery.data?.subscription?.id },
+                                });
+                                await qc.invalidateQueries({ queryKey: ["subscription-status"] });
+                                await qc.invalidateQueries({ queryKey: ["my-profile"] });
+                                toast.success(
+                                  "Subscription cancelled. Paid access continues until the end of your billing period.",
+                                );
+                              } catch {
+                                toast.error("Could not cancel subscription. Please try again.");
+                              } finally {
+                                setCancelling(false);
+                                setCancelConfirmOpen(false);
+                              }
+                            }}
+                          >
+                            {cancelling ? "Cancelling…" : "Yes, cancel subscription"}
+                          </AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
+                  </>
                 )}
               </div>
             </div>
@@ -386,7 +490,7 @@ function Settings() {
                     ["Receipt ID", "Plan", "Billing Cycle", "Amount INR", "Status", "Date"],
                     ...(receiptsQuery.data ?? []).map((r) => [
                       r.id,
-                      r.plan,
+                      planDisplayName(r.plan),
                       r.billing_cycle,
                       r.amount_inr,
                       r.status,
@@ -404,16 +508,30 @@ function Settings() {
           >
             <div className="space-y-3">
               {receiptsQuery.isLoading ? (
-                <Skeleton className="h-14" />
+                <Skeleton className="h-14 rounded-2xl" />
+              ) : receiptsQuery.isError ? (
+                <div className="space-y-3">
+                  <p className="text-sm text-muted-foreground">
+                    Couldn&apos;t load your invoices right now.
+                  </p>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="rounded-full px-4 font-bold"
+                    onClick={() => receiptsQuery.refetch()}
+                  >
+                    Try again
+                  </Button>
+                </div>
               ) : receiptsQuery.data && receiptsQuery.data.length > 0 ? (
-                <div className="divide-y divide-border rounded-xl border border-border">
+                <div className="divide-y divide-primary/10 overflow-hidden rounded-2xl border border-primary/10">
                   {receiptsQuery.data.map((rec) => (
                     <div key={rec.id} className="flex items-center justify-between p-3.5 text-xs">
                       <div className="space-y-0.5">
                         <div className="flex items-center gap-2">
-                          <Receipt className="h-3.5 w-3.5 text-violet-600" />
-                          <span className="font-bold text-foreground capitalize">
-                            {rec.plan} Plan ({rec.billing_cycle})
+                          <Receipt className="h-3.5 w-3.5 text-primary" />
+                          <span className="font-bold text-foreground">
+                            {planDisplayName(rec.plan)} plan ({rec.billing_cycle})
                           </span>
                           <Badge variant="outline" className="text-[10px] capitalize">
                             {rec.status}
@@ -424,7 +542,7 @@ function Settings() {
                         </p>
                       </div>
                       <div className="text-right">
-                        <span className="font-black text-foreground">₹{rec.amount_inr}</span>
+                        <span className="font-bold text-foreground">₹{rec.amount_inr}</span>
                         <p className="text-[10px] text-muted-foreground">
                           {new Date(rec.created_at).toLocaleDateString("en-IN", {
                             month: "short",
@@ -450,14 +568,14 @@ function Settings() {
         <TabsContent value="payments" className="space-y-6">
           <Card
             title="Direct UPI Payments & Tip Jar"
-            desc="Configure your Virtual Payment Address (VPA) to receive direct payments and fan tips with 0% platform deductions. QRslice never stores or holds creator money."
+            desc="Payments go directly to this UPI ID. QRslice does not hold the money."
             action={
-              <span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-bold text-emerald-600">
+              <span className="rounded-full bg-lavender px-3 py-1 text-xs font-bold text-[#4328D9]">
                 0% Platform Fee
               </span>
             }
           >
-            <div className="space-y-4 max-w-lg">
+            <div className="space-y-4 max-w-2xl">
               <Field
                 label="UPI ID / VPA Handle"
                 htmlFor="settings-upi-id"
@@ -485,9 +603,9 @@ function Settings() {
                 </div>
               </Field>
 
-              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4 space-y-2 text-xs">
-                <div className="flex items-center gap-2 text-emerald-800 font-bold">
-                  <ShieldCheck className="h-4 w-4 text-emerald-600 flex-none" />
+              <div className="space-y-2 rounded-2xl border border-primary/15 bg-lavender/50 p-4 text-xs">
+                <div className="flex items-center gap-2 font-bold text-[#4328D9]">
+                  <ShieldCheck className="h-4 w-4 flex-none text-primary" />
                   <span>Non-Custodial Direct Payments:</span>
                 </div>
                 <p className="text-muted-foreground leading-relaxed">
@@ -499,9 +617,9 @@ function Settings() {
               </div>
 
               {profile.upi_id && (
-                <div className="flex items-center justify-between p-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 text-xs text-emerald-700">
+                <div className="flex items-center justify-between rounded-2xl border border-primary/15 bg-lavender/50 p-3.5 text-xs font-semibold text-[#17142B]">
                   <div className="flex items-center gap-2">
-                    <Check className="h-4 w-4 text-emerald-600" />
+                    <Check className="h-4 w-4 text-primary" />
                     <span>
                       Active on your public profile: <strong>{profile.upi_id}</strong>
                     </span>
@@ -510,7 +628,7 @@ function Settings() {
                     href={`/${profile.username}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="font-bold underline hover:text-emerald-900"
+                    className="font-bold text-[#4328D9] underline"
                   >
                     View on page
                   </a>
@@ -523,7 +641,7 @@ function Settings() {
         {/* Tab 3: Branding & Custom Domain (F7 & R3) */}
         <TabsContent value="branding" className="space-y-6">
           {/* De-duplicate notice directing to Leads tab (R3) */}
-          <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl border border-primary/20 bg-primary/5 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/15 bg-lavender/50 p-4 text-xs">
             <div className="flex items-center gap-2.5">
               <Users className="h-4 w-4 text-primary" />
               <div>
@@ -571,7 +689,7 @@ function Settings() {
                     onClick={async () => {
                       if (!isPaid(profile.plan)) return;
                       if (!/^#[0-9a-f]{6}$/i.test(qrColor.trim())) {
-                        const msg = "Select a valid hex colour (e.g. #2E1065).";
+                        const msg = "Select a valid hex colour (e.g. #4328D9).";
                         setQrColorError(msg);
                         toast.error(msg);
                         return;
@@ -599,7 +717,7 @@ function Settings() {
               <div className="space-y-0.5">
                 <p className="text-sm font-semibold">Remove "Powered by QRslice" Footer</p>
                 <p className="text-xs text-muted-foreground">
-                  Hide the attribution pill on your public creator page and standalone QR sheets.
+                  Hide the QRslice attribution on your page and QR downloads.
                 </p>
               </div>
               {isPaid(profile.plan) ? (
@@ -621,7 +739,7 @@ function Settings() {
           >
             {profile.plan === "business" ? (
               <div className="space-y-5">
-                <div className="space-y-2 max-w-lg">
+                <div className="space-y-2 max-w-2xl">
                   <Field
                     label="Your Domain / Subdomain"
                     htmlFor="settings-custom-domain"
@@ -671,7 +789,7 @@ function Settings() {
                 </div>
 
                 {/* DNS Configuration Wizard Guide (F7) */}
-                <div className="rounded-2xl border border-border bg-pale/40 p-4 space-y-3">
+                <div className="space-y-3 rounded-2xl border border-primary/10 bg-lavender/40 p-4">
                   <div className="flex items-center gap-2">
                     <Globe className="h-4 w-4 text-primary" />
                     <span className="text-xs font-bold text-foreground">
@@ -683,8 +801,8 @@ function Settings() {
                     add the following CNAME record:
                   </p>
 
-                  <div className="overflow-x-auto rounded-xl border border-border bg-card">
-                    <table className="w-full text-xs">
+                  <div className="overflow-x-auto rounded-2xl border border-primary/10 bg-white">
+                    <table className="w-full min-w-[520px] text-sm">
                       <thead>
                         <tr className="border-b border-border bg-muted/50 text-left text-muted-foreground font-semibold">
                           <th className="p-2.5">Record Type</th>
@@ -706,8 +824,9 @@ function Settings() {
 
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-muted-foreground">
                     <span className="flex items-center gap-1.5">
-                      <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-                      Free automated SSL certificate provisioned automatically upon DNS resolution.
+                      <ShieldCheck className="h-3.5 w-3.5 text-primary" />
+                      After adding the record, contact support to verify the domain and enable SSL —
+                      saving the domain here does not switch it live by itself.
                     </span>
                     <span className="rounded bg-muted px-2 py-0.5 font-semibold text-foreground">
                       Propagation: 5–30 mins
@@ -716,14 +835,14 @@ function Settings() {
                 </div>
               </div>
             ) : (
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl border border-border bg-pale/30">
+              <div className="flex flex-col justify-between gap-4 rounded-2xl border border-primary/10 bg-lavender/40 p-4 sm:flex-row sm:items-center">
                 <div className="space-y-1">
                   <p className="text-sm font-bold text-foreground">
                     Brand your bio link with your personal domain
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    Custom root and subdomains (e.g. links.yourbrand.com) with automated SSL are
-                    included in Business.
+                    Custom root and subdomains (e.g. links.yourbrand.com) are included in Business,
+                    with DNS verification and SSL enabled after setup.
                   </p>
                 </div>
                 <Button
@@ -731,9 +850,8 @@ function Settings() {
                     setTargetPlan("business");
                     setCheckoutOpen(true);
                   }}
-                  className="font-bold text-xs shrink-0"
+                  className="shrink-0 rounded-full px-5 text-xs font-bold text-white bg-[#5738F5] hover:bg-[#4328D9]"
                 >
-                  <Sparkles className="h-3.5 w-3.5 mr-1.5" />
                   Upgrade to Business (₹299/mo)
                 </Button>
               </div>
@@ -743,11 +861,8 @@ function Settings() {
 
         {/* Tab 4: Support & Help Tickets (F9) */}
         <TabsContent value="support" className="space-y-6">
-          <Card
-            title="Creator Support & Help Center"
-            desc="Have an issue or question about your creator page? Send a direct message to our engineering and support team."
-          >
-            <form onSubmit={handleCreateTicket} className="space-y-4 max-w-lg">
+          <Card title="Support" desc="Send a message to support.">
+            <form onSubmit={handleCreateTicket} className="space-y-4 max-w-2xl">
               <Field label="Subject" htmlFor="ticket-subject" error={ticketErrors.subject}>
                 <Input
                   id="ticket-subject"
@@ -777,7 +892,11 @@ function Settings() {
                 />
               </Field>
 
-              <Button type="submit" disabled={submittingTicket} className="gap-2 font-bold text-xs">
+              <Button
+                type="submit"
+                disabled={submittingTicket}
+                className="gap-2 rounded-full px-5 text-xs font-bold text-white bg-[#5738F5] hover:bg-[#4328D9]"
+              >
                 <Send className="h-3.5 w-3.5" />
                 <span>{submittingTicket ? "Submitting..." : "Send Message to Support"}</span>
               </Button>
@@ -790,9 +909,23 @@ function Settings() {
             desc="Track past messages and status responses from the QRslice team."
           >
             {myTicketsQuery.isLoading ? (
-              <Skeleton className="h-24 rounded-xl" />
+              <Skeleton className="h-24 rounded-2xl" />
+            ) : myTicketsQuery.isError ? (
+              <div className="space-y-3 py-2 text-center">
+                <p className="text-sm text-muted-foreground">
+                  Couldn&apos;t load your support tickets right now.
+                </p>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="rounded-full px-4 font-bold"
+                  onClick={() => myTicketsQuery.refetch()}
+                >
+                  Try again
+                </Button>
+              </div>
             ) : myTicketsQuery.data && myTicketsQuery.data.length > 0 ? (
-              <div className="divide-y divide-border rounded-xl border border-border">
+              <div className="divide-y divide-primary/10 overflow-hidden rounded-2xl border border-primary/10">
                 {myTicketsQuery.data.map((ticket: any) => (
                   <div key={ticket.id} className="p-4 space-y-2 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -806,10 +939,10 @@ function Settings() {
                           }
                           className={`text-[10px] uppercase font-bold ${
                             ticket.status === "open"
-                              ? "bg-amber-500/10 text-amber-700 border-amber-500/20"
+                              ? "border-primary/25 bg-lavender text-[#4328D9]"
                               : ticket.status === "closed"
-                                ? "bg-muted text-muted-foreground border-border"
-                                : "bg-emerald-500/10 text-emerald-700 border-emerald-500/20"
+                                ? "border-border bg-muted text-muted-foreground"
+                                : "border-success/25 bg-success/10 text-success"
                           }`}
                         >
                           {ticket.status}
@@ -826,7 +959,7 @@ function Settings() {
                     <p className="text-muted-foreground leading-relaxed">{ticket.message}</p>
 
                     {ticket.replies && ticket.replies.length > 0 && (
-                      <div className="mt-2 space-y-2 rounded-xl bg-pale p-3 border border-border">
+                      <div className="mt-2 space-y-2 rounded-2xl border border-primary/10 bg-lavender/40 p-3.5">
                         <span className="text-[10px] font-bold uppercase tracking-wider text-primary block">
                           Response from Staff:
                         </span>
@@ -860,7 +993,7 @@ function Settings() {
         {/* Tab 5: Account & Security */}
         <TabsContent value="account" className="space-y-6">
           <Card title="Account Profile">
-            <div className="space-y-4 max-w-lg">
+            <div className="space-y-4 max-w-2xl">
               <Field label="Full Name" htmlFor="account-full-name">
                 <Input id="account-full-name" value={name || profile.display_name || ""} readOnly />
               </Field>
@@ -887,9 +1020,9 @@ function Settings() {
           <MfaSettingsSection />
 
           <section className="rounded-2xl border border-destructive/30 bg-destructive/5 p-5 md:p-6">
-            <h3 className="text-destructive font-bold text-base">Danger Zone</h3>
+            <h2 className="text-base font-bold text-destructive">Delete account</h2>
             <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
-              Permanently deleting your account removes your page, blocks, products, and analytics.
+              Permanently deleting your account removes your page, blocks, leads, and analytics.
               This action cannot be reversed.
             </p>
             <div className="mt-4 space-y-3">
@@ -908,10 +1041,18 @@ function Settings() {
                 onClick={async () => {
                   setBusy(true);
                   try {
-                    await del({ data: { confirm } });
-                    qc.clear();
-                    await supabase.auth.signOut();
-                    nav({ to: "/", replace: true });
+                    const result = await del({ data: { confirm } });
+                    const warnings = result.cleanupWarnings ?? [];
+                    if (warnings.length > 0) {
+                      // Account is deleted but cleanup is incomplete.
+                      // Show the warning dialog first; signing out
+                      // happens when the user acknowledges it. Busy
+                      // stays true so deletion cannot be re-triggered.
+                      setCleanupWarnings(warnings);
+                      return;
+                    }
+                    toast.success("Your account has been deleted.");
+                    await finishAccountDeletion();
                   } catch {
                     toast.error("Something went wrong, try again");
                     setBusy(false);
@@ -919,10 +1060,47 @@ function Settings() {
                 }}
                 className="font-bold text-xs"
               >
-                Delete Account
+                {busy ? "Deleting…" : "Delete Account"}
               </Button>
             </div>
           </section>
+
+          {/* Shown only when deletion succeeded but cleanup did not.
+              It cannot be dismissed without acknowledging, because
+              sign-out (and leaving this page) happens on that click. */}
+          <AlertDialog open={cleanupWarnings !== null} onOpenChange={() => {}}>
+            <AlertDialogContent className="rounded-2xl">
+              <AlertDialogHeader>
+                <AlertDialogTitle>
+                  Your account is deleted, but cleanup is incomplete
+                </AlertDialogTitle>
+                <AlertDialogDescription>
+                  You can no longer sign in with this account. However, we could not remove
+                  everything listed below, so some of your data may still be stored. Contact QRslice
+                  support and quote the reference codes so the remaining data can be removed.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <ul className="space-y-1.5 text-sm">
+                {(cleanupWarnings ?? []).map((warning) => (
+                  <li key={warning} className="flex flex-wrap items-baseline gap-x-2">
+                    <span>{cleanupWarningLabel(warning)}</span>
+                    <span className="text-xs text-muted-foreground">({warning})</span>
+                  </li>
+                ))}
+              </ul>
+              <AlertDialogFooter>
+                <AlertDialogAction
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  onClick={async (e) => {
+                    e.preventDefault();
+                    await finishAccountDeletion();
+                  }}
+                >
+                  I understand — sign me out
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </TabsContent>
       </Tabs>
 
@@ -935,5 +1113,3 @@ function Settings() {
     </div>
   );
 }
-
-export default Settings;
