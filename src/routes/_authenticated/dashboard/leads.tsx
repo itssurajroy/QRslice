@@ -102,7 +102,7 @@ function LeadsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-[#17142B] sm:text-3xl">Leads</h1>
+        <h1 className="text-3xl font-black tracking-[-0.03em] text-[#17142B] sm:text-4xl">Leads</h1>
         <p className="mt-1 text-sm font-medium text-[#6B6584]">
           Subscribers captured from your page. Free shows the first 10 contacts; CSV export is Pro.
         </p>

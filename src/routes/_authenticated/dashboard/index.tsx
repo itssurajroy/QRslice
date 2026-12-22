@@ -369,7 +369,7 @@ function DashboardHome() {
             <span className="text-xs font-semibold text-white/80">
               {planDisplayName(profile.plan)} plan · @{profile.username}
             </span>
-            <h1 className="mt-4 break-words text-2xl font-bold tracking-tight text-white sm:text-3xl">
+            <h1 className="mt-4 break-words text-3xl font-black tracking-[-0.03em] text-white sm:text-4xl">
               Welcome back, {profile.display_name || `@${profile.username}`}
             </h1>
             <p className="mt-1.5 text-sm text-white/85">Page activity for the last 7 days.</p>

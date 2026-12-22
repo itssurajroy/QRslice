@@ -250,7 +250,7 @@ function Settings() {
         <span className="text-xs font-semibold text-[#4328D9]">
           {planDisplayName(profile.plan)} plan · @{profile.username}
         </span>
-        <h1 className="mt-3 text-2xl font-bold tracking-tight text-[#17142B] sm:text-3xl">
+        <h1 className="mt-3 text-3xl font-black tracking-[-0.03em] text-[#17142B] sm:text-4xl">
           Settings
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">

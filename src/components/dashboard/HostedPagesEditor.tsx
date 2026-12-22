@@ -148,7 +148,7 @@ export function HostedPagesEditor() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-[#17142B] sm:text-3xl">
+        <h1 className="text-3xl font-black tracking-[-0.03em] text-[#17142B] sm:text-4xl">
           Hosted pages
         </h1>
         <p className="mt-1 max-w-2xl text-sm font-medium leading-relaxed text-[#6B6584]">

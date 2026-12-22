@@ -861,7 +861,7 @@ function Blocks() {
             {blocks ? `${blocks.length} ${blocks.length === 1 ? "block" : "blocks"} · ` : ""}
             {blocks ? `${blocks.filter((b) => b.active).length} live` : "Your page"}
           </span>
-          <h1 className="mt-3 text-2xl font-bold tracking-tight text-[#17142B] sm:text-3xl">
+          <h1 className="mt-3 text-3xl font-black tracking-[-0.03em] text-[#17142B] sm:text-4xl">
             Blocks
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">Changes are published immediately.</p>

@@ -674,7 +674,7 @@ function Analytics() {
       {/* Header and date range */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#17142B] sm:text-3xl">
+          <h1 className="text-3xl font-black tracking-[-0.03em] text-[#17142B] sm:text-4xl">
             Analytics
           </h1>
           <p className="mt-1 text-sm font-medium text-[#6B6584]">

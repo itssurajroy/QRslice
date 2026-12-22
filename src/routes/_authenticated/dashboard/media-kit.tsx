@@ -170,7 +170,9 @@ function PaidMediaKitEditor() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-[#17142B] sm:text-3xl">Media kit</h1>
+        <h1 className="text-3xl font-black tracking-[-0.03em] text-[#17142B] sm:text-4xl">
+          Media kit
+        </h1>
         <p className="mt-1 text-sm font-medium text-[#6B6584]">
           Your last 30 days of analytics and your sponsorship rates.
         </p>

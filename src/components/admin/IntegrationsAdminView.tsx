@@ -307,7 +307,7 @@ export function IntegrationsAdminView() {
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="text-2xl font-extrabold tracking-tight text-[#17142B]">
+        <h1 className="text-3xl font-black tracking-[-0.03em] text-[#17142B]">
           Integrations &amp; Site
         </h1>
         <p className="mt-1 max-w-3xl text-sm leading-relaxed text-muted-foreground">

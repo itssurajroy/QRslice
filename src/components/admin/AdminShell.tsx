@@ -356,7 +356,7 @@ export function AdminShell() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
               <div className="flex items-center gap-2.5">
-                <h1 className="truncate text-xl font-bold tracking-tight text-foreground">
+                <h1 className="truncate text-2xl font-black tracking-[-0.03em] text-[#17142B]">
                   QRslice
                 </h1>
                 <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#5738F5] px-2.5 py-0.5 text-xs font-bold uppercase tracking-wider text-white shadow-sm">
