@@ -1084,7 +1084,7 @@ function Blocks() {
               return (
                 <li
                   key={b.id}
-                  className={`flex flex-col rounded-2xl border bg-white shadow-sm transition hover:border-primary/40 ${
+                  className={`qs-card flex flex-col rounded-2xl border-2 border-[#DDD3FF] bg-white shadow-[3px_3px_0_#E4DEFF] transition hover:border-[#17142B] hover:shadow-[4px_4px_0_#5738F5] ${
                     b.active ? "border-primary/10" : "border-primary/10 bg-lavender/30 opacity-70"
                   } ${isSelected ? "bg-lavender/50 ring-4 ring-primary/20" : ""} ${
                     isPinned ? "border-primary/40 bg-lavender/40" : ""

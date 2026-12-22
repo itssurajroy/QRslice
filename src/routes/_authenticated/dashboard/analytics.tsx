@@ -305,7 +305,7 @@ function FreeToolsAnalytics() {
         {metrics.map((metric) => (
           <div
             key={metric.label}
-            className="min-w-0 rounded-2xl border border-white bg-white p-4 shadow-sm sm:p-5"
+            className="qs-card min-w-0 rounded-2xl border-2 border-[#DDD3FF] bg-white p-4 shadow-[3px_3px_0_#E4DEFF] sm:p-5"
           >
             <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#6B6584]">
               {metric.label}
@@ -705,7 +705,7 @@ function Analytics() {
 
       {/* Unified 4 Metric Cards */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <div className="min-w-0 rounded-2xl border border-white bg-white p-4 shadow-sm sm:p-5">
+        <div className="qs-card min-w-0 rounded-2xl border-2 border-[#DDD3FF] bg-white p-4 shadow-[3px_3px_0_#E4DEFF] sm:p-5">
           <div className="flex items-center justify-between">
             <p className="label-tiny text-muted-foreground uppercase tracking-wider">
               Total Page Views
@@ -720,7 +720,7 @@ function Analytics() {
           </p>
         </div>
 
-        <div className="min-w-0 rounded-2xl border border-white bg-white p-4 shadow-sm sm:p-5">
+        <div className="qs-card min-w-0 rounded-2xl border-2 border-[#DDD3FF] bg-white p-4 shadow-[3px_3px_0_#E4DEFF] sm:p-5">
           <div className="flex items-center justify-between">
             <p className="label-tiny text-muted-foreground uppercase tracking-wider">
               Total Link Clicks
@@ -735,7 +735,7 @@ function Analytics() {
           </p>
         </div>
 
-        <div className="min-w-0 rounded-2xl border border-white bg-white p-4 shadow-sm sm:p-5">
+        <div className="qs-card min-w-0 rounded-2xl border-2 border-[#DDD3FF] bg-white p-4 shadow-[3px_3px_0_#E4DEFF] sm:p-5">
           <div className="flex items-center justify-between">
             <p className="label-tiny text-muted-foreground uppercase tracking-wider">
               QR Camera Scans
@@ -756,7 +756,7 @@ function Analytics() {
           </p>
         </div>
 
-        <div className="min-w-0 rounded-2xl border border-white bg-white p-4 shadow-sm sm:p-5">
+        <div className="qs-card min-w-0 rounded-2xl border-2 border-[#DDD3FF] bg-white p-4 shadow-[3px_3px_0_#E4DEFF] sm:p-5">
           <div className="flex items-center justify-between">
             <p className="label-tiny text-muted-foreground uppercase tracking-wider">
               Scan-to-Click Rate

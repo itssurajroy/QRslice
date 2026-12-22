@@ -430,7 +430,7 @@ export function Overview() {
 
       {/* Summary */}
       <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 lg:grid-cols-3 min-[1800px]:grid-cols-6">
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+        <div className="qs-card rounded-2xl border-2 border-[#DDD3FF] bg-white p-4 shadow-[3px_3px_0_#E4DEFF] sm:p-5">
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-sm font-medium">Monthly Recurring Revenue</span>
             <CreditCard className="h-4 w-4 text-emerald-700" />
@@ -444,7 +444,7 @@ export function Overview() {
           </div>
         </div>
 
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+        <div className="qs-card rounded-2xl border-2 border-[#DDD3FF] bg-white p-4 shadow-[3px_3px_0_#E4DEFF] sm:p-5">
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-sm font-medium">Annualized Run-Rate (ARR)</span>
             <TrendingUp className="h-4 w-4 text-[#5738F5]" />
@@ -457,7 +457,7 @@ export function Overview() {
           </div>
         </div>
 
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+        <div className="qs-card rounded-2xl border-2 border-[#DDD3FF] bg-white p-4 shadow-[3px_3px_0_#E4DEFF] sm:p-5">
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-sm font-medium">Creator Pages</span>
             <Globe className="h-4 w-4 text-[#5738F5]" />
@@ -471,7 +471,7 @@ export function Overview() {
         </div>
 
         {/* Total Users (A6e: clarify paid conversion) */}
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+        <div className="qs-card rounded-2xl border-2 border-[#DDD3FF] bg-white p-4 shadow-[3px_3px_0_#E4DEFF] sm:p-5">
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-sm font-medium">Total Registered Users</span>
             <UsersIcon className="h-4 w-4 text-[#5738F5]" />
@@ -487,7 +487,7 @@ export function Overview() {
           </div>
         </div>
 
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+        <div className="qs-card rounded-2xl border-2 border-[#DDD3FF] bg-white p-4 shadow-[3px_3px_0_#E4DEFF] sm:p-5">
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-sm font-medium">Platform Traffic</span>
             <Eye className="h-4 w-4 text-sky-700" />
@@ -503,7 +503,7 @@ export function Overview() {
           </div>
         </div>
 
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+        <div className="qs-card rounded-2xl border-2 border-[#DDD3FF] bg-white p-4 shadow-[3px_3px_0_#E4DEFF] sm:p-5">
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-sm font-medium">Click-Through Rate</span>
             <MousePointerClick className="h-4 w-4 text-emerald-700" />
@@ -898,7 +898,7 @@ export function Overview() {
 
         {/* Recent activity (A4: Synthesized rich feed with real events & creators) */}
         <TabsContent value="feed" className="mt-4">
-          <div className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+          <div className="qs-card rounded-2xl border-2 border-[#DDD3FF] bg-white p-4 shadow-[3px_3px_0_#E4DEFF] sm:p-5">
             <div className="divide-y divide-border">
               {data.recentEvents.slice(0, 8).map((ev) => (
                 <div
@@ -956,7 +956,7 @@ export function Overview() {
         </TabsContent>
 
         <TabsContent value="top-profiles" className="mt-4">
-          <div className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+          <div className="qs-card rounded-2xl border-2 border-[#DDD3FF] bg-white p-4 shadow-[3px_3px_0_#E4DEFF] sm:p-5">
             <div className="divide-y divide-border">
               {data.profiles
                 .slice()
@@ -2729,7 +2729,7 @@ export function SubscriptionsManager({ hideKpiCards }: { hideKpiCards?: boolean 
       {!hideKpiCards && (
         <div className="space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+            <div className="qs-card rounded-2xl border-2 border-[#DDD3FF] bg-white p-4 shadow-[3px_3px_0_#E4DEFF] sm:p-5">
               <div className="flex items-center justify-between text-muted-foreground">
                 <span className="text-xs font-semibold uppercase tracking-wider">Active MRR</span>
                 <CreditCard className="h-4 w-4 text-emerald-700" />
@@ -2740,7 +2740,7 @@ export function SubscriptionsManager({ hideKpiCards }: { hideKpiCards?: boolean 
               <p className="mt-1 text-xs text-muted-foreground">Monthly Recurring Revenue</p>
             </div>
 
-            <div className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+            <div className="qs-card rounded-2xl border-2 border-[#DDD3FF] bg-white p-4 shadow-[3px_3px_0_#E4DEFF] sm:p-5">
               <div className="flex items-center justify-between text-muted-foreground">
                 <span className="text-xs font-semibold uppercase tracking-wider">
                   Annualized ARR
@@ -2755,7 +2755,7 @@ export function SubscriptionsManager({ hideKpiCards }: { hideKpiCards?: boolean 
               </p>
             </div>
 
-            <div className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+            <div className="qs-card rounded-2xl border-2 border-[#DDD3FF] bg-white p-4 shadow-[3px_3px_0_#E4DEFF] sm:p-5">
               <div className="flex items-center justify-between text-muted-foreground">
                 <span className="text-xs font-semibold uppercase tracking-wider">
                   Paying Subscribers

@@ -114,7 +114,7 @@ function Card({
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-3xl border border-violet-100 bg-white p-5 shadow-sm sm:p-6">
+    <section className="qs-card rounded-2xl border-2 border-[#DDD3FF] bg-white p-5 shadow-[3px_3px_0_#E4DEFF] sm:p-6">
       <h2 className="text-base font-extrabold tracking-tight text-[#17142B]">{title}</h2>
       {description ? (
         <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{description}</p>

@@ -307,7 +307,7 @@ export function QrAssignmentsView() {
       )}
 
       {/* Generate blank stock */}
-      <section className="rounded-2xl border border-[#E4DEFF] bg-white p-5 shadow-sm sm:p-6">
+      <section className="qs-card rounded-2xl border-2 border-[#DDD3FF] bg-white p-5 shadow-[3px_3px_0_#E4DEFF] sm:p-6">
         <h3 className="text-lg font-black tracking-tight text-[#17142B]">Generate blank codes</h3>
         <p className="mt-1 text-sm font-medium text-[#4B4566]">
           Unguessable 8-character codes at qrslice.com/q/CODE. Each gets a one-time claim PIN, shown
@@ -432,7 +432,7 @@ export function QrAssignmentsView() {
       </section>
 
       {/* Search / filters */}
-      <section className="rounded-2xl border border-[#E4DEFF] bg-white p-5 shadow-sm sm:p-6">
+      <section className="qs-card rounded-2xl border-2 border-[#DDD3FF] bg-white p-5 shadow-[3px_3px_0_#E4DEFF] sm:p-6">
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           <div>
             <label htmlFor="inv-search" className={qrLabelCls}>
@@ -829,7 +829,7 @@ function QrAssignmentDetail({
   const meta = QR_PRODUCT_META[row.product_type];
 
   return (
-    <section className="rounded-2xl border border-[#E4DEFF] bg-white p-5 shadow-sm sm:p-6">
+    <section className="qs-card rounded-2xl border-2 border-[#DDD3FF] bg-white p-5 shadow-[3px_3px_0_#E4DEFF] sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="font-mono text-xl font-black tracking-tight text-[#17142B]">
