@@ -672,26 +672,26 @@ function Analytics() {
   return (
     <div className="space-y-6">
       {/* Header and date range */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-col gap-4 border-b-2 border-[#DDD3FF] pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-3xl font-black tracking-[-0.03em] text-[#17142B] sm:text-4xl">
             Analytics
           </h1>
-          <p className="mt-1 text-sm font-medium text-[#6B6584]">
+          <p className="mt-1 text-sm font-medium text-[#4B4763]">
             Recorded views, clicks and QR scans. Zero means nothing recorded yet.
           </p>
         </div>
-        <div className="flex max-w-full flex-wrap gap-1 rounded-full border border-[#DDD6FE] bg-white p-1.5 shadow-sm">
+        <div className="flex max-w-full flex-wrap gap-1 rounded-xl border-2 border-[#DDD3FF] bg-white p-1.5 shadow-[2px_2px_0_#E4DEFF]">
           {[1, 7, 14, 30, 90].map((d) => (
             <button
               key={d}
               type="button"
               aria-pressed={days === d}
               onClick={() => handleDaysChange(d)}
-              className={`rounded-full px-3.5 py-2 text-xs font-bold transition ${
+              className={`min-h-11 rounded-lg px-3.5 text-xs font-bold transition ${
                 days === d
-                  ? "bg-[#5738F5] text-white shadow-sm"
-                  : "text-[#6B6584] hover:bg-[#EEEAFE] hover:text-[#17142B]"
+                  ? "border border-[#17142B] bg-[#5738F5] text-white shadow-[1px_1px_0_#17142B]"
+                  : "text-[#4B4763] hover:bg-[#EEEAFE] hover:text-[#17142B]"
               }`}
             >
               {d === 1 ? "Last 24h" : `Last ${d}d`}

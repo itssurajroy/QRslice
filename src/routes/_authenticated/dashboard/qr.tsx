@@ -632,19 +632,19 @@ function CreatorQrStudioPage() {
   return (
     <div className="min-w-0 space-y-8">
       {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-4 border-b-2 border-[#DDD3FF] pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-3xl font-black tracking-[-0.03em] text-[#17142B] sm:text-4xl">
             Your QR codes
           </h1>
-          <p className="mt-1 max-w-xl text-sm font-medium text-[#6B6584]">
+          <p className="mt-1 max-w-xl text-sm font-medium text-[#4B4763]">
             Profile QR code and dynamic QR links you can redirect at any time.
           </p>
         </div>
         <Button
           onClick={handleOpenCreate}
           size="lg"
-          className="h-12 gap-2 rounded-full bg-[#5738F5] px-6 font-bold text-white shadow-sm hover:bg-[#4328D9]"
+          className="h-12 gap-2 rounded-xl border-2 border-[#17142B] bg-[#5738F5] px-6 font-bold text-white shadow-[3px_3px_0_#17142B] transition hover:-translate-y-0.5 hover:bg-[#4328D9]"
         >
           <Plus className="h-4 w-4" />
           Create dynamic QR

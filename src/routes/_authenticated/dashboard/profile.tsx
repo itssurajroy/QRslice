@@ -161,16 +161,26 @@ function ProfileEditor() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <span className="text-xs font-semibold text-[#4328D9]">
-          {planDisplayName(profile.plan)} plan · @{profile.username}
-        </span>
-        <h1 className="mt-3 text-3xl font-black tracking-[-0.03em] text-[#17142B] sm:text-4xl">
-          Profile editor
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Handle, bio, theme, payments and sharing preview.
-        </p>
+      <div className="flex flex-col gap-4 border-b-2 border-[#DDD3FF] pb-6 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <span className="text-xs font-bold tracking-wide text-[#4328D9] uppercase">
+            {planDisplayName(profile.plan)} plan · @{profile.username}
+          </span>
+          <h1 className="mt-2 text-3xl font-black tracking-[-0.03em] text-[#17142B] sm:text-4xl">
+            Profile editor
+          </h1>
+          <p className="mt-1 text-sm font-medium text-[#4B4763]">
+            Handle, bio, theme, payments and sharing preview.
+          </p>
+        </div>
+        <Button
+          size="sm"
+          onClick={handleManualSave}
+          disabled={savingProfile}
+          className="h-11 shrink-0 rounded-xl border-2 border-[#17142B] bg-[#5738F5] px-5 text-sm font-bold text-white shadow-[2px_2px_0_#17142B] transition hover:bg-[#4328D9]"
+        >
+          {savingProfile ? "Saving..." : "Save Profile"}
+        </Button>
       </div>
       <UsernameCard profile={profile} />
       <Card
