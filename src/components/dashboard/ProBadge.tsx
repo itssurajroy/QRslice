@@ -13,7 +13,7 @@ export function ProBadge({
 }) {
   const [open, setOpen] = useState(false);
   const badgeClass =
-    "inline-flex min-h-6 items-center rounded-md bg-[#EEEAFE] px-2 py-0.5 text-[11px] font-semibold text-[#4328D9]";
+    "inline-flex min-h-6 items-center rounded-md border border-[#5738F5]/30 bg-[#EEEAFE] px-2.5 py-0.5 text-[11px] font-bold tracking-wide text-[#4328D9] uppercase";
   if (asSpan) return <span className={badgeClass}>{label}</span>;
 
   return (
@@ -59,16 +59,16 @@ export function Card({
 }) {
   return (
     <section
-      className={`min-w-0 rounded-2xl border border-primary/10 bg-white p-4 shadow-sm sm:p-5 md:p-6 ${className}`}
+      className={`qs-card min-w-0 rounded-2xl border-2 border-[#DDD3FF] bg-white p-4 shadow-[3px_3px_0_#E4DEFF] sm:p-5 md:p-6 ${className}`}
     >
       {(title || action) && (
         <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             {title && (
-              <h2 className="text-base font-bold tracking-tight text-[#17142B]">{title}</h2>
+              <h2 className="text-lg font-extrabold tracking-tight text-[#17142B]">{title}</h2>
             )}
             {desc && (
-              <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">{desc}</p>
+              <p className="mt-1 max-w-2xl text-sm leading-relaxed text-[#4B4763]">{desc}</p>
             )}
           </div>
           {action}

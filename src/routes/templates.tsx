@@ -74,7 +74,7 @@ function PublicTemplatesPage() {
             <span aria-hidden="true" className="h-px w-6 bg-[#5738F5]" />
             Starter layouts
           </span>
-          <h1 className="mt-4 text-3xl font-extrabold tracking-[-0.03em] text-[#17142B] sm:text-5xl">
+          <h1 className="mt-4 text-4xl font-black tracking-[-0.035em] text-[#17142B] sm:text-5xl">
             Templates built to be customized, not cloned blindly.
           </h1>
           <p className="mt-4 text-base leading-[1.7] text-[#4B4763]">
@@ -89,7 +89,7 @@ function PublicTemplatesPage() {
             return (
               <div
                 key={template.id}
-                className="flex flex-col rounded-2xl border border-[#E6E0FF] bg-white p-6 shadow-sm transition hover:border-[#5738F5]/40"
+                className="qs-card flex flex-col p-6 transition hover:-translate-y-1 hover:border-[#17142B] hover:shadow-[4px_4px_0_#5738F5]"
               >
                 <div className="flex items-center justify-between gap-3">
                   <div
@@ -112,8 +112,7 @@ function PublicTemplatesPage() {
                 <div className="mt-6 pt-4 border-t border-[#F0ECFF]">
                   <Button
                     asChild
-                    variant="outline"
-                    className="h-11 w-full justify-between rounded-xl border-[#DDD3FF] font-bold text-[#17142B] hover:bg-[#F4F1FF] hover:text-[#4328D9]"
+                    className="h-11 w-full justify-between rounded-xl border-2 border-[#17142B] bg-[#5738F5] font-bold text-white shadow-[2px_2px_0_#17142B] transition hover:bg-[#4328D9]"
                   >
                     <Link to="/dashboard/templates">
                       <span>Use in dashboard</span>

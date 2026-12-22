@@ -20,14 +20,14 @@ export const Route = createFileRoute("/_authenticated/dashboard/leads")({
   head: () => panelHead("Leads", "Contacts collected from your page."),
   pendingComponent: () => (
     <div className="space-y-6">
-      <Skeleton className="h-10 w-48" />
+      <Skeleton className="h-10 w-48 rounded-xl" />
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <Skeleton className="h-28 rounded-2xl" />
-        <Skeleton className="h-28 rounded-2xl" />
-        <Skeleton className="h-28 rounded-2xl" />
-        <Skeleton className="h-28 rounded-2xl" />
+        <Skeleton className="h-28 rounded-2xl border-2 border-[#DDD3FF]" />
+        <Skeleton className="h-28 rounded-2xl border-2 border-[#DDD3FF]" />
+        <Skeleton className="h-28 rounded-2xl border-2 border-[#DDD3FF]" />
+        <Skeleton className="h-28 rounded-2xl border-2 border-[#DDD3FF]" />
       </div>
-      <Skeleton className="h-64 rounded-2xl" />
+      <Skeleton className="h-64 rounded-2xl border-2 border-[#DDD3FF]" />
     </div>
   ),
   component: LeadsPage,
