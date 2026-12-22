@@ -76,10 +76,10 @@ function AdminErrorFallback({
   return (
     <div
       role="alert"
-      className="mx-auto flex max-w-xl flex-col items-center rounded-2xl border-2 border-[#17142B] bg-white px-6 py-12 text-center shadow-[4px_4px_0_#E11D48]"
+      className="mx-auto flex max-w-xl flex-col items-center rounded-3xl border border-[#E6E0FF] bg-white px-6 py-12 text-center shadow-sm"
     >
-      <span className="flex h-14 w-14 items-center justify-center rounded-xl border-2 border-[#17142B] bg-rose-700 text-white shadow-[2px_2px_0_#17142B]">
-        <AlertTriangle className="h-8 w-8" aria-hidden />
+      <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-50 text-rose-600">
+        <AlertTriangle className="h-7 w-7" aria-hidden />
       </span>
       <h2 className="mt-5 text-xl font-extrabold tracking-tight text-[#17142B]">
         This section failed to load
@@ -96,7 +96,7 @@ function AdminErrorFallback({
         <Button
           onClick={onRetry}
           disabled={retrying}
-          className="h-11 rounded-xl border-2 border-[#17142B] bg-[#5738F5] px-5 text-sm font-extrabold text-white shadow-[3px_3px_0_#17142B] transition hover:-translate-y-0.5 hover:bg-[#4328D9] disabled:opacity-60"
+          className="h-11 rounded-xl bg-[#5738F5] px-5 text-sm font-bold text-white shadow-sm transition hover:bg-[#4328D9] disabled:opacity-60"
         >
           <RefreshCw className={`h-4 w-4 ${retrying ? "animate-spin" : ""}`} aria-hidden />
           {retrying ? "Retrying…" : "Retry"}
