@@ -7,7 +7,7 @@ import {
   type FocusEvent as ReactFocusEvent,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
-import { Menu, X, ChevronDown, ArrowRight, LayoutGrid } from "lucide-react";
+import { Menu, X, ChevronDown, ArrowRight, LayoutGrid, Instagram, Linkedin } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
@@ -731,6 +731,26 @@ export function MarketingFooter({ hideCta = false }: { hideCta?: boolean }) {
                 className="inline-flex min-h-9 items-center font-medium text-[#4328D9] transition-colors hover:text-[#5738F5] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5738F5]/40"
               >
                 support@qrslice.com
+              </a>
+            </div>
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <a
+                href="https://www.instagram.com/qrslice1"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#E4DEFF] bg-white px-3 py-1.5 text-xs font-semibold text-[#17142B] transition-colors hover:border-[#5738F5] hover:text-[#4328D9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5738F5]/40"
+              >
+                <Instagram className="h-3.5 w-3.5 text-[#5738F5]" aria-hidden="true" />
+                Instagram
+              </a>
+              <a
+                href="https://www.linkedin.com/company/qrslice"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#E4DEFF] bg-white px-3 py-1.5 text-xs font-semibold text-[#17142B] transition-colors hover:border-[#5738F5] hover:text-[#4328D9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5738F5]/40"
+              >
+                <Linkedin className="h-3.5 w-3.5 text-[#5738F5]" aria-hidden="true" />
+                LinkedIn
               </a>
             </div>
           </div>
