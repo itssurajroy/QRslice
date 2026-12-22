@@ -18,4 +18,4 @@ Disallow: /_serverFn/
 # (/{username}/menu, /pay, /services ...) stay crawlable on purpose:
 # they are the pages creators share and want found.
 
-Sitemap: https://qrslice.com/sitemap.xml
+Sitemap: https://www.qrslice.com/sitemap.xml

@@ -106,7 +106,7 @@ export const PUBLIC_SECTIONS: SettingsSection[] = ["integrations", "site", "plan
 
 export const DEFAULT_SETTINGS: AllSiteSettings = {
   integrations: {
-    ga4MeasurementId: "",
+    ga4MeasurementId: "G-Z70SFP9V8H",
     gtmId: "",
     searchConsoleToken: "",
     adsensePublisherId: "",
