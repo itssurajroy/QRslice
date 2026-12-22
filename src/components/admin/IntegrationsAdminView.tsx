@@ -306,11 +306,11 @@ export function IntegrationsAdminView() {
 
   return (
     <div className="space-y-6">
-      <header>
+      <header className="border-b-2 border-[#DDD3FF] pb-6">
         <h1 className="text-3xl font-black tracking-[-0.03em] text-[#17142B]">
           Integrations &amp; Site
         </h1>
-        <p className="mt-1 max-w-3xl text-sm leading-relaxed text-muted-foreground">
+        <p className="mt-1 max-w-3xl text-sm font-medium leading-relaxed text-[#4B4763]">
           Run QRslice without code: analytics and ads, site identity, plan display, email templates,
           legal pages and guides. An empty ID means that integration is off — scripts load only
           after the visitor grants the matching cookie consent.
@@ -320,7 +320,7 @@ export function IntegrationsAdminView() {
       {payload.setupRequired ? (
         <div
           role="alert"
-          className="flex gap-3 rounded-3xl border border-amber-300 bg-amber-50 p-5"
+          className="flex gap-3 rounded-2xl border-2 border-amber-400 bg-amber-50 p-5 shadow-[3px_3px_0_#FDE68A]"
         >
           <AlertTriangle className="h-6 w-6 shrink-0 text-amber-700" aria-hidden />
           <div className="text-sm leading-relaxed text-amber-900">

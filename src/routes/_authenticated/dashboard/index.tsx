@@ -363,13 +363,13 @@ function DashboardHome() {
       )}
 
       {/* Page summary */}
-      <section className="relative overflow-hidden rounded-2xl bg-[#17142B] p-6 text-white shadow-sm sm:p-8">
+      <section className="relative overflow-hidden rounded-2xl border-2 border-[#17142B] bg-[#17142B] p-6 text-white shadow-[4px_4px_0_#5738F5] sm:p-8">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
-            <span className="text-xs font-semibold text-white/80">
+            <span className="text-xs font-bold tracking-wide text-[#C9BFFB] uppercase">
               {planDisplayName(profile.plan)} plan · @{profile.username}
             </span>
-            <h1 className="mt-4 break-words text-3xl font-black tracking-[-0.03em] text-white sm:text-4xl">
+            <h1 className="mt-3 break-words text-3xl font-black tracking-[-0.03em] text-white sm:text-4xl">
               Welcome back, {profile.display_name || `@${profile.username}`}
             </h1>
             <p className="mt-1.5 text-sm text-white/85">Page activity for the last 7 days.</p>
@@ -378,7 +378,7 @@ function DashboardHome() {
             <button
               type="button"
               onClick={copyPublicLink}
-              className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-xs font-bold text-[#4328D9] transition sm:text-sm"
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-5 text-xs font-bold text-[#4328D9] transition hover:bg-[#EEEAFE] sm:text-sm"
             >
               <Copy className="h-4 w-4" />
               Copy page link
@@ -387,7 +387,7 @@ function DashboardHome() {
               href={pageUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-bold text-white ring-1 ring-white/40 transition hover:bg-white/10 sm:text-sm"
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl px-5 text-xs font-bold text-white ring-1 ring-white/40 transition hover:bg-white/10 sm:text-sm"
             >
               <ExternalLink className="h-4 w-4" />
               View live page

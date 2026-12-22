@@ -246,23 +246,23 @@ function Settings() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <span className="text-xs font-semibold text-[#4328D9]">
+      <header className="border-b-2 border-[#DDD3FF] pb-6">
+        <span className="text-xs font-bold tracking-wide text-[#4328D9] uppercase">
           {planDisplayName(profile.plan)} plan · @{profile.username}
         </span>
-        <h1 className="mt-3 text-3xl font-black tracking-[-0.03em] text-[#17142B] sm:text-4xl">
+        <h1 className="mt-2 text-3xl font-black tracking-[-0.03em] text-[#17142B] sm:text-4xl">
           Settings
         </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <p className="mt-1 text-sm font-medium text-[#4B4763]">
           Plan, billing, payments, branding, support and account security.
         </p>
-      </div>
+      </header>
 
       <Tabs defaultValue="billing" className="space-y-6">
-        <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 rounded-2xl border border-primary/10 bg-lavender/60 p-1.5 sm:rounded-full">
+        <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1.5 rounded-xl border-2 border-[#DDD3FF] bg-[#FBFAFF] p-1.5">
           <TabsTrigger
             value="billing"
-            className="gap-2 rounded-full px-4 py-2 text-xs font-bold data-[state=active]:bg-white data-[state=active]:text-[#4328D9] data-[state=active]:shadow-sm"
+            className="min-h-11 gap-2 rounded-lg px-4 text-xs font-bold data-[state=active]:border data-[state=active]:border-[#17142B] data-[state=active]:bg-[#5738F5] data-[state=active]:text-white data-[state=active]:shadow-[2px_2px_0_#17142B]"
           >
             <CreditCard className="h-3.5 w-3.5" />
             Plan & Billing
