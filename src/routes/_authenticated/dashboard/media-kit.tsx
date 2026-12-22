@@ -169,14 +169,44 @@ function PaidMediaKitEditor() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-black tracking-[-0.03em] text-[#17142B] sm:text-4xl">
-          Media kit
-        </h1>
-        <p className="mt-1 text-sm font-medium text-[#6B6584]">
-          Your last 30 days of analytics and your sponsorship rates.
-        </p>
-      </div>
+      <header className="flex flex-col gap-4 border-b-2 border-[#DDD3FF] pb-6 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-3xl font-black tracking-[-0.03em] text-[#17142B] sm:text-4xl">
+            Media kit
+          </h1>
+          <p className="mt-1 text-sm font-medium text-[#4B4763]">
+            Your last 30 days of analytics and your sponsorship rates.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-11 gap-1.5 rounded-xl border-2 border-[#DDD3FF] bg-white px-4 text-xs font-bold text-[#17142B] hover:border-[#5738F5]/60 hover:bg-[#F4F1FF]"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(url);
+                toast.success("Media kit link copied to clipboard");
+              } catch {
+                toast.error("Could not copy the media kit link.");
+              }
+            }}
+          >
+            <Copy className="h-3.5 w-3.5" />
+            <span>Copy link</span>
+          </Button>
+          <Button
+            size="sm"
+            asChild
+            className="h-11 gap-1.5 rounded-xl border-2 border-[#17142B] bg-[#5738F5] px-4 text-xs font-bold text-white shadow-[2px_2px_0_#17142B] hover:bg-[#4328D9]"
+          >
+            <a href={`/${profile.username}/media-kit`} target="_blank" rel="noopener noreferrer">
+              <ExternalLink className="h-3.5 w-3.5" />
+              <span>View live</span>
+            </a>
+          </Button>
+        </div>
+      </header>
 
       {/* Public link */}
       <Card

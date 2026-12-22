@@ -101,46 +101,59 @@ function LeadsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-black tracking-[-0.03em] text-[#17142B] sm:text-4xl">Leads</h1>
-        <p className="mt-1 text-sm font-medium text-[#6B6584]">
-          Subscribers captured from your page. Free shows the first 10 contacts; CSV export is Pro.
-        </p>
-      </div>
+      <header className="flex flex-col gap-4 border-b-2 border-[#DDD3FF] pb-6 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-3xl font-black tracking-[-0.03em] text-[#17142B] sm:text-4xl">
+            Leads
+          </h1>
+          <p className="mt-1 text-sm font-medium text-[#4B4763]">
+            Subscribers captured from your page. Free shows the first 10 contacts; CSV export is
+            Pro.
+          </p>
+        </div>
+        <Button
+          type="button"
+          onClick={exportCsv}
+          className="h-11 shrink-0 rounded-xl border-2 border-[#17142B] bg-[#5738F5] px-5 text-sm font-bold text-white shadow-[2px_2px_0_#17142B] transition hover:bg-[#4328D9]"
+        >
+          {paid ? <Download className="mr-2 h-4 w-4" /> : <Lock className="mr-2 h-4 w-4" />}
+          <span>Export CSV</span>
+        </Button>
+      </header>
 
       {/* Summary */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-2xl border border-white bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-xs font-bold uppercase tracking-wider">Total Leads</span>
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/10 text-primary">
+        <div className="qs-card rounded-2xl border-2 border-[#DDD3FF] bg-white p-5 shadow-[3px_3px_0_#E4DEFF]">
+          <div className="flex items-center justify-between text-[#4B4763]">
+            <span className="text-xs font-extrabold uppercase tracking-wider">Total Leads</span>
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#EEEAFE] text-[#4328D9]">
               <Users className="h-4 w-4" />
             </div>
           </div>
-          <p className="mt-2 text-2xl font-bold text-foreground">
+          <p className="mt-2 text-3xl font-black tracking-tight text-[#17142B]">
             {leads.isLoading ? "…" : leads.isError ? "—" : totalCount.toLocaleString("en-IN")}
           </p>
-          <p className="mt-1 text-[11px] text-muted-foreground">
+          <p className="mt-1 text-[11px] text-[#4B4763]">
             {!paid && totalCount > 10
               ? "Free plan shows the first 10 contacts below"
               : "Contacts from your page"}
           </p>
         </div>
 
-        <div className="rounded-2xl border border-white bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-xs font-bold uppercase tracking-wider">Last 7 Days</span>
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#EEEAFE] text-[#4328D9]">
+        <div className="qs-card rounded-2xl border-2 border-[#DDD3FF] bg-white p-5 shadow-[3px_3px_0_#E4DEFF]">
+          <div className="flex items-center justify-between text-[#4B4763]">
+            <span className="text-xs font-extrabold uppercase tracking-wider">Last 7 Days</span>
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#EEEAFE] text-[#4328D9]">
               <TrendingUp className="h-4 w-4" />
             </div>
           </div>
-          <p className="mt-2 text-2xl font-bold text-foreground">
+          <p className="mt-2 text-3xl font-black tracking-tight text-[#17142B]">
             {leads.isLoading ? "…" : leads.isError ? "—" : last7DaysCount.toLocaleString("en-IN")}
           </p>
-          <p className="mt-1 text-[11px] text-muted-foreground">New contacts in the last 7 days</p>
+          <p className="mt-1 text-[11px] text-[#4B4763]">New contacts in the last 7 days</p>
         </div>
 
-        <div className="rounded-2xl border border-white bg-white p-5 shadow-sm">
+        <div className="qs-card rounded-2xl border-2 border-[#DDD3FF] bg-white p-5 shadow-[3px_3px_0_#E4DEFF]">
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-xs font-bold uppercase tracking-wider">Past 24 Hours</span>
             <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#EEEAFE] text-[#5738F5]">
