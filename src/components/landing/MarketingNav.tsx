@@ -386,14 +386,11 @@ export function MarketingNav() {
             </Link>
           </nav>
 
-          {/* Right: CTA actions */}
+          {/* Right: CTA actions — render Sign in / Start free immediately
+              instead of a pulsing skeleton while session status resolves,
+              then swap to Dashboard / Sign out once confirmed signed in. */}
           <div className="hidden items-center gap-1.5 justify-self-end lg:flex">
-            {authState === "unknown" ? (
-              <div
-                aria-hidden="true"
-                className="h-11 w-[220px] animate-pulse rounded-full bg-[#EEEAFE]/80"
-              />
-            ) : authState === "signed-in" ? (
+            {authState === "signed-in" ? (
               <>
                 <button
                   type="button"
