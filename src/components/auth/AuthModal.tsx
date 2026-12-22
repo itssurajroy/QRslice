@@ -132,7 +132,7 @@ export function AuthModal() {
           type="button"
           onClick={() => setOpen(false)}
           aria-label="Close"
-          className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-xl border-2 border-transparent text-[#4B4763] transition-colors hover:border-[#17142B] hover:bg-[#EEEAFE] hover:text-[#17142B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5738F5]/60 sm:right-4 sm:top-4"
+          className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-xl border-2 border-transparent text-[#4B4763] transition-colors hover:border-[#17142B] hover:bg-[#EEEAFE] hover:text-[#17142B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5738F5]/60 sm:right-4 sm:top-4 sm:h-10 sm:w-10"
         >
           <X className="h-5 w-5" aria-hidden="true" />
         </button>

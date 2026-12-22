@@ -364,8 +364,8 @@ function PricingPage() {
         </section>
 
         {/* Feature Comparison Matrix */}
-        <section className="bg-white section-y">
-          <div className="container-app">
+        <section className="overflow-x-clip bg-white section-y">
+          <div className="container-app min-w-0">
             <div className="mb-12 max-w-2xl">
               <h2 className="qs-h2">Compare plans</h2>
             </div>
@@ -373,7 +373,7 @@ function PricingPage() {
             <p className="mb-3 text-xs font-bold text-[#4B4763] sm:hidden">
               Swipe sideways to compare all three plans
             </p>
-            <div className="max-w-full overflow-x-auto overscroll-x-contain rounded-2xl border-2 border-[#17142B] bg-white shadow-[4px_4px_0_#E4DEFF]">
+            <div className="w-full max-w-full overflow-x-auto overscroll-x-contain rounded-2xl border-2 border-[#17142B] bg-white shadow-[4px_4px_0_#E4DEFF]">
               <table className="w-full min-w-[540px] text-left text-sm">
                 <caption className="sr-only">
                   Feature comparison across Free, Pro, and Business plans

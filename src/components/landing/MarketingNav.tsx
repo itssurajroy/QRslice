@@ -738,7 +738,7 @@ export function MarketingFooter({ hideCta = false }: { hideCta?: boolean }) {
                 href="https://www.instagram.com/qrslice1"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#E4DEFF] bg-white px-3 py-1.5 text-xs font-semibold text-[#17142B] transition-colors hover:border-[#5738F5] hover:text-[#4328D9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5738F5]/40"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-[#E4DEFF] bg-white px-3.5 py-2 text-xs font-semibold text-[#17142B] transition-colors hover:border-[#5738F5] hover:text-[#4328D9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5738F5]/40 lg:min-h-9 lg:px-3 lg:py-1.5"
               >
                 <Instagram className="h-3.5 w-3.5 text-[#5738F5]" aria-hidden="true" />
                 Instagram
@@ -747,7 +747,7 @@ export function MarketingFooter({ hideCta = false }: { hideCta?: boolean }) {
                 href="https://www.linkedin.com/company/qrslice"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#E4DEFF] bg-white px-3 py-1.5 text-xs font-semibold text-[#17142B] transition-colors hover:border-[#5738F5] hover:text-[#4328D9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5738F5]/40"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-[#E4DEFF] bg-white px-3.5 py-2 text-xs font-semibold text-[#17142B] transition-colors hover:border-[#5738F5] hover:text-[#4328D9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5738F5]/40 lg:min-h-9 lg:px-3 lg:py-1.5"
               >
                 <Linkedin className="h-3.5 w-3.5 text-[#5738F5]" aria-hidden="true" />
                 LinkedIn

@@ -383,7 +383,7 @@ function Landing() {
                           aria-label={`Set hero QR color to ${c.label}`}
                           aria-pressed={heroQrColor === c.hex}
                           onClick={() => setHeroQrColor(c.hex)}
-                          className={`h-7 w-7 rounded-full border-2 border-[#17142B] transition-transform motion-safe:hover:scale-110 ${
+                          className={`h-10 w-10 rounded-full border-2 border-[#17142B] transition-transform sm:h-8 sm:w-8 motion-safe:hover:scale-110 ${
                             heroQrColor === c.hex
                               ? "scale-110 ring-2 ring-[#5738F5] ring-offset-2"
                               : ""
