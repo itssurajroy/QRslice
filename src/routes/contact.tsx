@@ -112,7 +112,8 @@ export function ContactPage() {
               Contact
             </h1>
             <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-[#4B4566] md:text-lg">
-              Page, QR, billing, privacy, or copyright (DMCA) — send the form or email support@qrslice.com.
+              Page, QR, billing, privacy, or copyright (DMCA) — send the form or email
+              support@qrslice.com.
             </p>
           </div>
         </section>
@@ -249,9 +250,7 @@ export function ContactPage() {
                         <option value="support">General Creator Support & QR Help</option>
                         <option value="billing">Billing, Subscriptions & Invoicing</option>
                         <option value="refund">Refund Request</option>
-                        <option value="grievance">
-                          Privacy / Data / Copyright (DMCA) Request
-                        </option>
+                        <option value="grievance">Privacy / Data / Copyright (DMCA) Request</option>
                         <option value="copyright">Copyright or trademark report</option>
                         <option value="enterprise">Custom domain help</option>
                       </select>

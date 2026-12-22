@@ -102,7 +102,7 @@ export function RevealManager() {
       mutations = new MutationObserver(schedule);
       mutations.observe(document.body, { childList: true, subtree: true });
     };
-    const timer = window.setTimeout(start, 250);
+    const timer = window.setTimeout(start, 650);
     return () => {
       window.clearTimeout(timer);
       cancelAnimationFrame(raf);

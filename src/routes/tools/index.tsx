@@ -174,7 +174,7 @@ export function ToolsDirectoryPage() {
                   placeholder="Search tools: Google review, menu, GST, Instagram…"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="h-12 rounded-xl border border-[#DDD6FE] bg-white pl-12 pr-12 text-base font-medium text-[#17142B] shadow-sm placeholder:text-[#6B6584] focus-visible:border-[#5738F5] focus-visible:ring-4 focus-visible:ring-[#5738F5]/20"
+                  className="h-12 rounded-xl border-2 border-[#17142B] bg-white pl-12 pr-12 text-base font-semibold text-[#17142B] shadow-[3px_3px_0_#5738F5] placeholder:text-[#6B6584] focus-visible:border-[#5738F5] focus-visible:ring-4 focus-visible:ring-[#5738F5]/20"
                 />
                 {searchQuery && (
                   <button
@@ -189,7 +189,7 @@ export function ToolsDirectoryPage() {
               </div>
             </div>
 
-            <dl className="mx-auto mt-10 grid max-w-5xl grid-cols-2 overflow-hidden rounded-2xl border border-[#E4DEFF] bg-white text-left shadow-sm lg:grid-cols-4">
+            <dl className="mx-auto mt-10 grid max-w-5xl grid-cols-2 overflow-hidden rounded-2xl border-2 border-[#17142B] bg-white text-left shadow-[4px_4px_0_#E4DEFF] lg:grid-cols-4">
               {stats.map((stat) => (
                 <div
                   key={stat.value}
@@ -234,10 +234,10 @@ export function ToolsDirectoryPage() {
                     aria-label={c.label}
                     aria-pressed={isActive}
                     onClick={() => selectCategory(c.id)}
-                    className={`inline-flex min-h-11 shrink-0 snap-start items-center gap-2 whitespace-nowrap rounded-full border py-1.5 pl-1.5 pr-4 text-sm font-extrabold outline-none transition-colors duration-200 focus-visible:ring-4 focus-visible:ring-[#5738F5]/30 motion-reduce:transition-none ${
+                    className={`inline-flex min-h-11 shrink-0 snap-start items-center gap-2 whitespace-nowrap rounded-full border-2 py-1.5 pl-1.5 pr-4 text-sm font-extrabold outline-none transition-all duration-150 focus-visible:ring-4 focus-visible:ring-[#5738F5]/30 motion-reduce:transition-none ${
                       isActive
-                        ? "border-[#5738F5] bg-[#5738F5] text-white hover:bg-[#4328D9] focus-visible:bg-[#4328D9]"
-                        : "border-[#DDD6FE] bg-white text-[#4328D9] hover:border-[#5738F5] hover:bg-[#EEEAFE] focus-visible:border-[#5738F5] focus-visible:bg-[#EEEAFE]"
+                        ? "border-[#17142B] bg-[#5738F5] text-white shadow-[2px_2px_0_#17142B] hover:bg-[#4328D9]"
+                        : "border-[#DDD6FE] bg-white text-[#4328D9] hover:border-[#17142B] hover:bg-[#EEEAFE]"
                     }`}
                   >
                     <CategoryArt category={c.id} size={26} className="h-[26px] w-[26px] shrink-0" />

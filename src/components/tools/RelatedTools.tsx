@@ -23,10 +23,10 @@ export function ToolCard({ tool }: { tool: ToolItem }) {
     <Link
       to={tool.href}
       draggable={false}
-      className="group flex h-full min-h-[228px] flex-col rounded-2xl border border-[#E4DEFF] bg-white p-5 shadow-sm outline-none select-none [touch-action:pan-y] transition duration-200 ease-out hover:-translate-y-1 hover:border-[#5738F5] hover:shadow-[0_16px_36px_rgba(67,40,217,0.16)] focus-visible:-translate-y-1 focus-visible:border-[#5738F5] focus-visible:shadow-[0_16px_36px_rgba(67,40,217,0.16)] focus-visible:ring-4 focus-visible:ring-[#5738F5]/35 motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:focus-visible:translate-y-0"
+      className="group flex h-full min-h-[228px] flex-col rounded-2xl border-2 border-[#DDD3FF] bg-white p-5 shadow-[3px_3px_0_#E4DEFF] outline-none select-none [touch-action:pan-y] transition-all duration-150 ease-out hover:-translate-y-1 hover:border-[#17142B] hover:shadow-[4px_4px_0_#5738F5] focus-visible:-translate-y-1 focus-visible:border-[#17142B] focus-visible:shadow-[4px_4px_0_#5738F5] focus-visible:ring-4 focus-visible:ring-[#5738F5]/35 motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:focus-visible:translate-y-0"
     >
       <div className="flex items-center justify-between gap-3">
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#EEEAFE] text-[#4328D9] transition-colors duration-200 group-hover:bg-[#5738F5] group-hover:text-white group-focus-visible:bg-[#5738F5] group-focus-visible:text-white motion-reduce:transition-none">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 border-[#17142B]/10 bg-[#EEEAFE] text-[#4328D9] transition-all duration-150 group-hover:border-[#17142B] group-hover:bg-[#5738F5] group-hover:text-white group-focus-visible:border-[#17142B] group-focus-visible:bg-[#5738F5] group-focus-visible:text-white motion-reduce:transition-none">
           <Icon className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
         </div>
         <span className="min-w-0 max-w-[60%] truncate text-right text-[11px] font-extrabold uppercase leading-snug tracking-wider text-[#6B6584]">

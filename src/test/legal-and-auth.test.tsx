@@ -124,21 +124,22 @@ describe("Legal Pages & Statutory Compliance", () => {
     expect(screen.queryByText(/grievance@qrslice\.com/i)).not.toBeInTheDocument();
   });
 
-  it("renders Privacy Policy with DPDP Act 2023, GDPR, and Grievance details", () => {
+  it("renders Privacy Policy with privacy principles, scan telemetry, and rights", () => {
     render(<PrivacyPage />);
     expect(screen.getByRole("heading", { name: "Privacy Policy", level: 1 })).toBeInTheDocument();
     expect(screen.getByText(/Digital Personal Data Protection Act, 2023/i)).toBeInTheDocument();
     expect(screen.getByText(/QR Scan Telemetry & Privacy Safeguards/i)).toBeInTheDocument();
-    expect(screen.getByText(/Your Rights under DPDP Act 2023 & GDPR/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Your Privacy Rights & Choices/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/Zero Password Harvesting/i)).toBeInTheDocument();
   });
 
-  it("renders Refund & Cancellation Policy with 7-day guarantee & UPI disclaimers", () => {
+  it("renders Refund & Cancellation Policy with case-by-case review & UPI disclaimers", () => {
     render(<RefundPolicyPage />);
     expect(
       screen.getByRole("heading", { name: "Refund & Cancellation Policy", level: 1 }),
     ).toBeInTheDocument();
-    expect(screen.getAllByText(/7-Day Money-Back Guarantee/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Subscription Refunds/i).length).toBeGreaterThan(0);
+    expect(screen.getByText(/case-by-case basis/i)).toBeInTheDocument();
     expect(screen.getByText(/Direct Bank Settlement Clarification/i)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Send a billing request/i })).toHaveAttribute(
       "href",
@@ -156,11 +157,13 @@ describe("Legal Pages & Statutory Compliance", () => {
     expect(screen.getByRole("button", { name: "Manage cookie preferences" })).toBeInTheDocument();
   });
 
-  it("renders Contact page with grievance guidance and handles interactive form submission", async () => {
+  it("renders Contact page with privacy/DMCA guidance and handles interactive form submission", async () => {
     render(<ContactPage />);
     expect(screen.getByRole("heading", { name: "Contact", level: 1 })).toBeInTheDocument();
-    expect(screen.getByText(/Page, QR, billing, privacy, or grievance/i)).toBeInTheDocument();
-    expect(screen.getByText(/Grievance and privacy/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Page, QR, billing, privacy, or copyright \(DMCA\)/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Privacy & DMCA contact/i)).toBeInTheDocument();
     expect(screen.getByText(/How to reach us/i)).toBeInTheDocument();
 
     // Fill contact form

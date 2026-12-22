@@ -121,7 +121,7 @@ export function AuthModal() {
         role="dialog"
         aria-modal="true"
         aria-label={tab === "sign-in" ? "Sign in to QRslice" : "Create your QRslice account"}
-        className="qs-auth-card relative max-h-[100dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl bg-white px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-6 sm:px-7 shadow-[0_12px_32px_-16px_rgba(23,20,43,0.18)] motion-safe:animate-in motion-safe:fade-in sm:max-h-[calc(100dvh-2rem)] sm:max-w-[480px] sm:rounded-3xl sm:border sm:border-[#DDD3FF] sm:py-4"
+        className="qs-auth-card relative max-h-[100dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl border-t-2 border-[#17142B] bg-white px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-6 shadow-[0_-8px_24px_-12px_rgba(23,20,43,0.2)] motion-safe:animate-in motion-safe:fade-in sm:max-h-[calc(100dvh-2rem)] sm:max-w-[480px] sm:rounded-2xl sm:border-2 sm:border-[#17142B] sm:px-7 sm:py-5 sm:shadow-[6px_6px_0_#5738F5]"
       >
         <style>{`
           .qs-auth-card input:focus{box-shadow:0 0 0 3px rgba(87,56,245,.18)!important}
@@ -132,7 +132,7 @@ export function AuthModal() {
           type="button"
           onClick={() => setOpen(false)}
           aria-label="Close"
-          className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-full text-[#52525B] transition-colors hover:bg-[#EEEAFE] hover:text-[#17142B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5738F5]/60 sm:right-4 sm:top-4"
+          className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-xl border-2 border-transparent text-[#4B4763] transition-colors hover:border-[#17142B] hover:bg-[#EEEAFE] hover:text-[#17142B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5738F5]/60 sm:right-4 sm:top-4"
         >
           <X className="h-5 w-5" aria-hidden="true" />
         </button>
@@ -142,7 +142,7 @@ export function AuthModal() {
         </div>
 
         <div className="mb-3 text-center">
-          <h2 className="text-[1.45rem] font-bold leading-tight tracking-tight text-[#17142B]">
+          <h2 className="text-[1.5rem] font-extrabold leading-tight tracking-tight text-[#17142B]">
             {tab === "sign-in" ? "Welcome back" : "Create your account"}
           </h2>
           <p className="mx-auto mt-1 max-w-[36ch] text-balance text-sm leading-normal text-[#52525B]">

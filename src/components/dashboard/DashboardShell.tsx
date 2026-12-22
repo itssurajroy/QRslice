@@ -182,12 +182,12 @@ export function DashboardShell({ profile, children }: { profile: Profile; childr
         <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col overflow-y-auto bg-[#17142B] px-4 py-5 text-white lg:flex ">
           <div className="flex items-center justify-between px-2">
             <Logo inverted size="sm" />
-            <span className="text-xs font-semibold text-white/80">
+            <span className="rounded-md border border-[#5738F5]/60 bg-[#5738F5]/20 px-2 py-0.5 text-[11px] font-extrabold text-[#DDD3FF]">
               {planDisplayName(profile.plan)}
             </span>
           </div>
 
-          <div className="mt-7 flex items-center gap-3 rounded-2xl bg-white/10 p-3 ring-1 ring-white/15">
+          <div className="mt-7 flex items-center gap-3 rounded-xl border-2 border-[#312A59] bg-[#211C3D] p-3">
             {profile.avatar_url ? (
               <img
                 src={profile.avatar_url}

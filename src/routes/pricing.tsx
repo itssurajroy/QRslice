@@ -191,22 +191,23 @@ function PricingPage() {
 
       {/* Hero Header */}
       <main id="main-content" tabIndex={-1}>
-        <section className="bg-[#F4F1FF] pt-14 pb-24 md:pt-20 md:pb-28 text-center">
+        <section className="border-b-2 border-[#17142B] bg-[#F4F1FF] pt-14 pb-24 md:pt-20 md:pb-28 text-center">
           <div className="container-app">
+            <span className="qs-eyebrow mb-4">Transparent INR pricing</span>
             <h1 className="qs-display">Pricing</h1>
-            <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-[#4B4763] md:text-lg">
+            <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed font-medium text-[#4B4763] md:text-lg">
               Free ₹0 · Pro ₹149/mo · Business ₹299/mo. 0% platform fee on UPI tips on every plan.
             </p>
 
             {/* Billing Switch */}
-            <div className="mt-8 inline-flex max-w-full flex-wrap justify-center items-center gap-2 rounded-lg border border-[#E4DEFF] bg-white p-1.5 shadow-sm">
+            <div className="mt-8 inline-flex max-w-full flex-wrap justify-center items-center gap-2 rounded-xl border-2 border-[#17142B] bg-white p-1.5 shadow-[3px_3px_0_#17142B]">
               <button
                 type="button"
                 aria-pressed={!annual}
                 onClick={() => setAnnual(false)}
-                className={`min-h-11 rounded-sm px-4 py-3 text-[13px] font-bold whitespace-nowrap sm:px-6 sm:text-sm ${
+                className={`min-h-11 rounded-lg px-4 py-2.5 text-[13px] font-extrabold whitespace-nowrap transition-colors sm:px-6 sm:text-sm ${
                   !annual
-                    ? "bg-[#5738F5] text-white shadow-md"
+                    ? "bg-[#5738F5] text-white"
                     : "text-[#4B4763] hover:bg-[#F4F1FF] hover:text-[#4328D9]"
                 }`}
               >
@@ -216,23 +217,25 @@ function PricingPage() {
                 type="button"
                 aria-pressed={annual}
                 onClick={() => setAnnual(true)}
-                className={`flex min-h-11 items-center gap-2 rounded-sm px-4 py-3 text-[13px] font-bold whitespace-nowrap sm:px-6 sm:text-sm ${
+                className={`flex min-h-11 items-center gap-2 rounded-lg px-4 py-2.5 text-[13px] font-extrabold whitespace-nowrap transition-colors sm:px-6 sm:text-sm ${
                   annual
-                    ? "bg-[#5738F5] text-white shadow-md"
+                    ? "bg-[#5738F5] text-white"
                     : "text-[#4B4763] hover:bg-[#F4F1FF] hover:text-[#4328D9]"
                 }`}
               >
                 Annual
-                <span className="text-xs font-bold">Save 20%</span>
+                <span className="rounded-full border border-current/20 bg-white/20 px-2 py-0.5 text-[11px] font-extrabold">
+                  Save 20%
+                </span>
               </button>
             </div>
           </div>
         </section>
 
         {/* Pricing Cards */}
-        <section className="bg-[#F4F1FF] pt-14 pb-16 md:pb-24">
+        <section className="bg-white pt-14 pb-16 md:pb-24">
           <div className="container-app">
-            <div className="relative -mt-16 grid gap-6 md:-mt-20 lg:grid-cols-3 items-stretch">
+            <div className="relative -mt-20 grid gap-6 md:-mt-24 lg:grid-cols-3 items-stretch">
               {displayPlans.map((plan) => {
                 const isPro = plan.id === "pro";
                 const isFree = plan.id === "free";
@@ -240,8 +243,10 @@ function PricingPage() {
                 return (
                   <div
                     key={plan.id}
-                    className={`relative flex flex-col justify-between rounded-xl bg-white p-6 shadow-card text-[#17142B] ${
-                      isPro ? "ring-2 ring-[#5738F5]" : "border border-[#E4DEFF]"
+                    className={`relative flex flex-col justify-between rounded-2xl border-2 bg-white p-6 text-[#17142B] transition-transform duration-150 motion-safe:hover:-translate-y-1 ${
+                      isPro
+                        ? "border-[#17142B] shadow-[6px_6px_0_#5738F5]"
+                        : "border-[#DDD3FF] shadow-[4px_4px_0_#E4DEFF]"
                     }`}
                   >
                     <div>
@@ -368,8 +373,8 @@ function PricingPage() {
             <p className="mb-3 text-xs font-bold text-[#4B4763] sm:hidden">
               Swipe sideways to compare all three plans
             </p>
-            <div className="overflow-x-auto rounded-xl border border-[#E4DEFF] bg-white shadow-card">
-              <table className="w-full min-w-[640px] text-left text-sm">
+            <div className="max-w-full overflow-x-auto overscroll-x-contain rounded-2xl border-2 border-[#17142B] bg-white shadow-[4px_4px_0_#E4DEFF]">
+              <table className="w-full min-w-[540px] text-left text-sm">
                 <caption className="sr-only">
                   Feature comparison across Free, Pro, and Business plans
                 </caption>

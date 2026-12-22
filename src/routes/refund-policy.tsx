@@ -49,8 +49,8 @@ export function RefundPolicyPage() {
           <div className="flex items-start gap-2">
             <CheckCircle2 className="h-4 w-4 text-success shrink-0 mt-0.5" />
             <span>
-              <strong>Subscription Refunds:</strong> Refund requests are reviewed individually on
-              a case-by-case basis through our support team.
+              <strong>Subscription Refunds:</strong> Refund requests are reviewed individually on a
+              case-by-case basis through our support team.
             </span>
           </div>
           <div className="flex items-start gap-2">
@@ -108,10 +108,7 @@ export function RefundPolicyPage() {
               Paid plans provide immediate access to digital software features. You can cancel
               renewal at any time from your dashboard. Refund requests for duplicate charges,
               billing errors, or other eligible issues are reviewed case by case by contacting{" "}
-              <a
-                href="mailto:support@qrslice.com"
-                className="font-semibold text-primary underline"
-              >
+              <a href="mailto:support@qrslice.com" className="font-semibold text-primary underline">
                 support@qrslice.com
               </a>
               .

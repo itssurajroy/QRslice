@@ -25,7 +25,6 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { PhoneFrame } from "@/components/landing/PhoneFrame";
 import { PublicPageView } from "@/components/profile/PublicPageView";
 import { sampleBlocks, sampleProfile } from "@/components/landing/sample";
 import { PLANS } from "@/lib/plans";
@@ -155,10 +154,29 @@ const LANDING_TOOLS = POPULAR_TOOLS.slice(0, 8).map((tool) => ({
 // Real, scannable QR for the hero profile preview, built by the same
 // engine that renders profile QR codes.
 const SAMPLE_QR_URL = buildSyncQrSvgDataUrl("aaravcreates", "#5738F5");
+const HERO_QR_COLORS = [
+  { id: "violet", label: "Violet", hex: "#5738F5" },
+  { id: "ink", label: "Ink", hex: "#17142B" },
+  { id: "emerald", label: "Emerald", hex: "#059669" },
+  { id: "rose", label: "Rose", hex: "#E11D48" },
+] as const;
+const MARQUEE_ITEMS = [
+  "UPI 0% FEE",
+  "LINK-IN-BIO",
+  "MENU QR",
+  "GOOGLE REVIEW QR",
+  "PRINT-READY SVG",
+  "EDITABLE ANYTIME",
+  "NO ADS ON SCAN",
+  "FREE TO START",
+] as const;
 const TOOL_CATEGORY_COUNTS = getCategoryCounts();
 
 function Landing() {
   const [claimInput, setClaimInput] = useState("");
+  const [heroQrColor, setHeroQrColor] = useState<string>("#5738F5");
+  const [qrTilt, setQrTilt] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const heroQrUrl = buildSyncQrSvgDataUrl("aaravcreates", heroQrColor);
   // Real published guides only; the preview below stays honest when
   // none are published yet instead of inventing article titles.
   const guidesQuery = useQuery({
@@ -187,74 +205,54 @@ function Landing() {
 
       <main id="main-content" tabIndex={-1}>
         {/* Hero Section */}
-        {/* No top hairline: the floating header sits directly on the
-            hero gradient, and the hero bottom border below is the one
-            deliberate divider into the next section. */}
-        <section className="relative overflow-hidden border-b border-[#E9E3FF] bg-[linear-gradient(180deg,#FEFDFF_0%,#FBFAFF_55%,#F7F4FF_100%)] pt-12 pb-16 md:pt-16 md:pb-20 lg:pt-20">
-          {/* Static QR module pattern at 4-7% opacity, weighted to the
-              edges so the copy and phone sit on a clean centre.
-              No animation, no scan line, no grid. */}
-          <svg
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 h-full w-full [mask-image:radial-gradient(ellipse_88%_78%_at_50%_42%,transparent_30%,black_95%)]"
-          >
-            <defs>
-              <pattern id="qs-hero-qr" width="168" height="168" patternUnits="userSpaceOnUse">
-                <rect
-                  x="14"
-                  y="14"
-                  width="30"
-                  height="30"
-                  rx="4"
-                  fill="none"
-                  stroke="rgba(87,56,245,0.07)"
-                  strokeWidth="5"
-                />
-                <rect x="24" y="24" width="10" height="10" rx="2" fill="rgba(87,56,245,0.07)" />
-                <g fill="rgba(87,56,245,0.05)">
-                  <rect x="84" y="14" width="10" height="10" rx="2" />
-                  <rect x="126" y="28" width="10" height="10" rx="2" />
-                  <rect x="70" y="56" width="10" height="10" rx="2" />
-                  <rect x="112" y="70" width="10" height="10" rx="2" />
-                  <rect x="14" y="84" width="10" height="10" rx="2" />
-                  <rect x="42" y="112" width="10" height="10" rx="2" />
-                  <rect x="84" y="98" width="10" height="10" rx="2" />
-                  <rect x="140" y="126" width="10" height="10" rx="2" />
-                  <rect x="70" y="140" width="10" height="10" rx="2" />
-                  <rect x="28" y="140" width="10" height="10" rx="2" />
-                </g>
-                <g fill="rgba(87,56,245,0.04)">
-                  <rect x="98" y="42" width="10" height="10" rx="2" />
-                  <rect x="56" y="84" width="10" height="10" rx="2" />
-                  <rect x="126" y="112" width="10" height="10" rx="2" />
-                </g>
-              </pattern>
-            </defs>
-            <rect width="100%" height="100%" fill="url(#qs-hero-qr)" />
-          </svg>
-          <div className="container-app relative grid items-center gap-14 lg:grid-cols-12 lg:gap-10">
-            {/* Left hero content (5 cols); the phone column gets 7 so
-                the mockup reads as the hero's centrepiece. */}
-            <div className="lg:col-span-5 min-w-0 flex flex-col items-center text-center lg:items-start lg:text-left">
-              <span className="inline-flex items-center gap-3 text-[11px] font-bold tracking-[0.18em] text-[#4328D9] uppercase">
-                <span aria-hidden="true" className="h-px w-8 bg-[#5738F5]" />
-                Link-in-bio + QR, made for India
-              </span>
-              <h1 className="qs-display mt-6 text-balance leading-[0.98] tracking-[-0.035em] text-[#17142B]">
-                One link. One QR. <span className="text-[#5738F5]">Everything you do.</span>
+        <section className="border-b-2 border-[#17142B] bg-white pt-10 pb-14 md:pt-14 md:pb-20">
+          <div className="container-app grid items-center gap-12 lg:grid-cols-12 lg:gap-10">
+            {/* Left hero copy (6 cols) */}
+            <div className="min-w-0 flex flex-col items-center text-center lg:col-span-6 lg:items-start lg:text-left">
+              <div className="flex flex-wrap items-center justify-center gap-2 lg:justify-start">
+                <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#17142B] bg-[#5738F5] px-3 py-1 text-[11px] font-extrabold tracking-[0.08em] text-white uppercase shadow-[2px_2px_0_#17142B] motion-safe:-rotate-1">
+                  <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
+                  QR Identity
+                </span>
+                <span className="inline-flex items-center rounded-full border-2 border-[#17142B] bg-[#EEEAFE] px-3 py-1 text-[11px] font-extrabold tracking-[0.08em] text-[#17142B] uppercase shadow-[2px_2px_0_#17142B] motion-safe:rotate-1">
+                  0% UPI Fee
+                </span>
+              </div>
+
+              <h1 className="mt-6 text-[2.75rem] leading-[0.98] font-extrabold tracking-[-0.04em] text-balance text-[#17142B] sm:text-6xl lg:text-[4.25rem]">
+                One link. One QR.{" "}
+                <span className="inline-block text-[#5738F5]">Built to scan.</span>
               </h1>
 
-              <p className="mt-6 max-w-[34rem] text-base leading-[1.7] text-[#4B4763] md:text-[1.0625rem]">
-                Your links, a UPI support button, and a printable QR code on one page — for
-                creators, cafes, and counters across India. Tips go straight to your UPI ID, with 0%
-                platform fee.
+              <p className="mt-5 max-w-[33rem] text-base leading-[1.6] font-medium text-[#4B4763] md:text-lg">
+                Your link-in-bio page, direct UPI tipping with 0% platform fee, and print-ready QR
+                codes you can update anytime without reprinting.
               </p>
 
-              {/* Interactive Claim Username Form */}
-              <div className="mt-9 w-full max-w-xl">
-                <p className="mb-3 text-left text-[11px] font-bold tracking-[0.16em] text-[#6B6785] uppercase">
-                  Claim your username
-                </p>
+              {/* Primary & secondary CTAs */}
+              <div className="mt-7 flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center">
+                <Button
+                  asChild
+                  size="lg"
+                  className="h-12 rounded-xl border-2 border-[#17142B] bg-[#5738F5] px-6 text-sm font-extrabold text-white shadow-[4px_4px_0_#17142B] transition-all hover:-translate-y-0.5 hover:bg-[#4328D9] hover:shadow-[5px_5px_0_#17142B] active:translate-y-0 active:shadow-[2px_2px_0_#17142B]"
+                >
+                  <Link to="/tools/qr-generator">
+                    Create free QR
+                    <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
+                  </Link>
+                </Button>
+                <Button
+                  asChild
+                  size="lg"
+                  variant="outline"
+                  className="h-12 rounded-xl border-2 border-[#17142B] bg-white px-6 text-sm font-extrabold text-[#17142B] shadow-[4px_4px_0_#E4DEFF] transition-all hover:-translate-y-0.5 hover:bg-[#F7F5FF] hover:shadow-[5px_5px_0_#DDD3FF] active:translate-y-0"
+                >
+                  <Link to="/tools">Explore tools</Link>
+                </Button>
+              </div>
+
+              {/* Claim username bar */}
+              <div className="mt-7 w-full max-w-md">
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
@@ -269,9 +267,9 @@ function Landing() {
                     }
                     openAuthModal("sign-up");
                   }}
-                  className="flex items-center rounded-[1.25rem] border border-[#DDD3FF] bg-white p-1.5 shadow-[0_1px_2px_rgba(23,20,43,0.05),0_20px_44px_-20px_rgba(87,56,245,0.4)] transition focus-within:border-[#5738F5] focus-within:ring-4 focus-within:ring-[#5738F5]/15"
+                  className="flex items-center rounded-xl border-2 border-[#17142B] bg-white p-1.5 shadow-[3px_3px_0_#E4DEFF] transition focus-within:border-[#5738F5] focus-within:shadow-[3px_3px_0_#5738F5]"
                 >
-                  <span className="shrink-0 pl-2.5 text-[11px] font-semibold tracking-tight text-[#6B6785] select-none sm:pl-4 sm:text-sm">
+                  <span className="shrink-0 pl-3 text-xs font-bold text-[#4B4763] select-none sm:text-sm">
                     qrslice.com/
                   </span>
                   <input
@@ -281,205 +279,251 @@ function Landing() {
                     placeholder="yourname"
                     value={claimInput}
                     onChange={(e) => setClaimInput(e.target.value.toLowerCase())}
-                    className="min-w-0 flex-1 bg-transparent px-1.5 py-3 text-base font-bold tracking-tight text-[#17142B] placeholder:font-medium placeholder:text-[#9A96B3] focus:outline-none sm:px-2"
+                    className="min-w-0 flex-1 bg-transparent px-1.5 py-2 text-sm font-bold text-[#17142B] placeholder:font-medium placeholder:text-[#8E89A8] focus:outline-none"
                   />
                   <Button
                     type="submit"
-                    className="h-12 shrink-0 rounded-[0.9rem] bg-[#5738F5] px-4 text-sm font-bold whitespace-nowrap text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_10px_24px_-10px_rgba(87,56,245,0.8)] transition hover:bg-[#4328D9] sm:px-7 sm:text-base"
+                    className="h-9 shrink-0 rounded-lg bg-[#17142B] px-4 text-xs font-bold whitespace-nowrap text-white transition-colors hover:bg-[#5738F5] sm:text-sm"
                   >
-                    Claim my link
-                    <ArrowRight className="ml-1.5 hidden h-4 w-4 sm:block" aria-hidden="true" />
+                    Claim link
                   </Button>
                 </form>
                 <p
                   id="hero-claim-hint"
-                  className={`mt-2.5 text-left text-xs font-medium pl-2 ${
+                  className={`mt-2 pl-1 text-left text-xs font-medium ${
                     sanitizedClaim.length >= 3 && sanitizedClaim.length <= 30
-                      ? "text-[#4328D9] font-semibold"
+                      ? "font-bold text-[#4328D9]"
                       : "text-[#4B4763]"
                   }`}
                 >
                   {claimHint}
                 </p>
               </div>
-
-              {/* Trust Highlights (high contrast) */}
-              <div className="mt-8 flex w-full max-w-xl flex-wrap items-center justify-center gap-x-6 gap-y-2.5 border-t border-[#E6E0FF] pt-6 text-[13px] font-medium text-[#17142B] lg:justify-start">
-                {[
-                  "Start free",
-                  "0% fee on UPI tips",
-                  `${TOOL_COUNT} free QR tools`,
-                  "Edit anytime — same QR",
-                ].map((point) => (
-                  <span key={point} className="flex items-center gap-2">
-                    <Check
-                      className="h-4 w-4 shrink-0 text-[#5738F5]"
-                      strokeWidth={2.5}
-                      aria-hidden="true"
-                    />
-                    {point}
-                  </span>
-                ))}
-              </div>
             </div>
 
-            {/* Right phone preview: the phone is the centrepiece and
-                stays large on every screen size. Floating tool cards
-                frame it only from xl up, where the column is wide
-                enough that they never cover the screen; below xl they
-                become a tidy pill row under the phone. */}
-            <div className="lg:col-span-7 min-w-0 flex flex-col items-center">
-              <div className="relative mx-auto flex w-full max-w-[720px] flex-col items-center px-1 py-2 sm:px-6">
-                {/* Deliberate frame: hairline columns the cards align to. */}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-y-0 left-0 hidden w-px bg-[#5738F5]/10 md:block"
-                />
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-y-0 right-0 hidden w-px bg-[#5738F5]/10 md:block"
-                />
-
-                {/* Floating tool cards (xl and up, clear of the screen) */}
-                <Link
-                  to="/tools/menu-qr-generator"
-                  className="absolute top-32 left-0 z-20 hidden w-40 items-center gap-2.5 rounded-2xl border border-[#E6E0FF] bg-white p-2.5 shadow-[0_1px_2px_rgba(23,20,43,0.06),0_16px_36px_-16px_rgba(23,20,43,0.28)] transition hover:border-[#5738F5]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5738F5]/60 motion-safe:hover:-translate-y-0.5 xl:flex"
-                >
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EEEAFE] text-[#4328D9]">
-                    <UtensilsCrossed className="h-5 w-5" aria-hidden="true" />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-[13px] font-bold whitespace-nowrap text-[#17142B]">
-                      Menu QR
+            {/* Right: Interactive Hover-Tilt QR Identity Card (6 cols) */}
+            <div className="min-w-0 lg:col-span-6">
+              <div
+                onMouseMove={(e) => {
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  const px = (e.clientX - rect.left) / rect.width - 0.5;
+                  const py = (e.clientY - rect.top) / rect.height - 0.5;
+                  setQrTilt({ x: -py * 6, y: px * 6 });
+                }}
+                onMouseLeave={() => setQrTilt({ x: 0, y: 0 })}
+                style={{
+                  transform: `perspective(900px) rotateX(${qrTilt.x}deg) rotateY(${qrTilt.y}deg)`,
+                }}
+                className="overflow-hidden rounded-2xl border-2 border-[#17142B] bg-white shadow-[8px_8px_0_#5738F5] transition-transform duration-150 ease-out motion-reduce:transform-none"
+              >
+                {/* Application window header */}
+                <div className="flex items-center justify-between gap-3 border-b-2 border-[#17142B] bg-[#17142B] px-4 py-2.5 text-white">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#5738F5]" aria-hidden="true" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#EEEAFE]" aria-hidden="true" />
+                    <span className="ml-1 truncate text-xs font-bold tracking-tight text-white/90">
+                      qrslice.com/aaravcreates
                     </span>
-                    <span className="block text-[11px] leading-snug whitespace-nowrap text-[#4B4763]">
-                      Scan at the table
-                    </span>
-                  </span>
-                </Link>
-                <Link
-                  to="/tools/google-review-qr-generator"
-                  className="absolute top-32 right-0 z-20 hidden w-40 items-center gap-2.5 rounded-2xl border border-[#E6E0FF] bg-white p-2.5 shadow-[0_1px_2px_rgba(23,20,43,0.06),0_16px_36px_-16px_rgba(23,20,43,0.28)] transition hover:border-[#5738F5]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5738F5]/60 motion-safe:hover:-translate-y-0.5 xl:flex"
-                >
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EEEAFE] text-[#4328D9]">
-                    <Star className="h-5 w-5 fill-[#5738F5] text-[#5738F5]" aria-hidden="true" />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-[13px] font-bold whitespace-nowrap text-[#17142B]">
-                      Google Review
-                    </span>
-                    <span className="block text-[11px] leading-snug whitespace-nowrap text-[#4B4763]">
-                      One scan to review
-                    </span>
-                  </span>
-                </Link>
-                <Link
-                  to="/tools/upi-qr-generator"
-                  className="absolute bottom-52 left-0 z-20 hidden w-40 items-center gap-2.5 rounded-2xl border border-[#E6E0FF] bg-white p-2.5 shadow-[0_1px_2px_rgba(23,20,43,0.06),0_16px_36px_-16px_rgba(23,20,43,0.28)] transition hover:border-[#5738F5]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5738F5]/60 motion-safe:hover:-translate-y-0.5 xl:flex"
-                >
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EEEAFE] text-[#4328D9]">
-                    <IndianRupee className="h-5 w-5" aria-hidden="true" />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-[13px] font-bold whitespace-nowrap text-[#17142B]">
-                      UPI QR
-                    </span>
-                    <span className="block text-[11px] leading-snug whitespace-nowrap text-[#4B4763]">
-                      0% platform fee
-                    </span>
-                  </span>
-                </Link>
-                <Link
-                  to="/tools/link-in-bio-qr-generator"
-                  className="absolute right-0 bottom-52 z-20 hidden w-40 items-center gap-2.5 rounded-2xl border border-[#E6E0FF] bg-white p-2.5 shadow-[0_1px_2px_rgba(23,20,43,0.06),0_16px_36px_-16px_rgba(23,20,43,0.28)] transition hover:border-[#5738F5]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5738F5]/60 motion-safe:hover:-translate-y-0.5 xl:flex"
-                >
-                  {SAMPLE_QR_URL ? (
-                    <img
-                      src={SAMPLE_QR_URL}
-                      alt=""
-                      aria-hidden="true"
-                      width={40}
-                      height={40}
-                      loading="lazy"
-                      decoding="async"
-                      className="h-10 w-10 shrink-0 rounded-lg border border-[#EEEAFE] bg-white"
-                    />
-                  ) : null}
-                  <span className="min-w-0">
-                    <span className="block text-[13px] font-bold whitespace-nowrap text-[#17142B]">
-                      Your page QR
-                    </span>
-                    <span className="block text-[11px] leading-snug whitespace-nowrap text-[#4B4763]">
-                      Print-ready PNG
-                    </span>
-                  </span>
-                </Link>
-
-                {/* Phone mockup: link-in-bio profile preview. Width
-                    matches PhoneFrame size=hero at every breakpoint;
-                    on mobile it is min(340px, 90vw), so it dominates
-                    the stacked layout without ever overflowing. */}
-                <figure
-                  className="relative mx-auto block w-[min(340px,90vw)] max-w-full flex-none sm:w-[364px] lg:w-[384px] xl:w-[400px]"
-                  aria-label="QRslice profile on a phone"
-                >
-                  {/* Layered ground shadow the phone actually sits on:
-                      a wide violet wash under a tighter dark core. */}
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-0 bottom-10 h-14 rounded-[100%] bg-[#5738F5]/25 blur-2xl"
-                  />
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-10 bottom-12 h-9 rounded-[100%] bg-[#17142B]/35 blur-xl"
-                  />
-                  <div className="relative z-10 block min-h-[662px] sm:min-h-[706px] lg:min-h-[742px] xl:min-h-[772px]">
-                    <PhoneFrame size="hero">
-                      <PublicPageView
-                        profile={sampleProfile(selectedTheme)}
-                        blocks={sampleBlocks}
-                        products={[]}
-                        preview
-                      />
-                    </PhoneFrame>
                   </div>
-                  <figcaption className="relative z-10 mt-9 text-center">
-                    <span className="inline-flex items-center gap-2 rounded-full border border-[#E6E0FF] bg-white px-4 py-2 text-[13px] font-semibold tracking-tight text-[#4B4763] shadow-[0_1px_2px_rgba(23,20,43,0.06),0_12px_28px_-14px_rgba(23,20,43,0.3)]">
-                      <QrCode className="h-4 w-4 text-[#5738F5]" aria-hidden="true" />
-                      qrslice.com/<span className="font-bold text-[#17142B]">aaravcreates</span>
-                    </span>
-                  </figcaption>
-                </figure>
+                  <span className="shrink-0 rounded-md bg-[#5738F5] px-2 py-0.5 text-[10px] font-extrabold tracking-wider text-white uppercase">
+                    Live QR
+                  </span>
+                </div>
 
-                {/* Tool pills below xl: the floating cards, stacked cleanly
-                    under the phone instead of covering its screen. */}
-                <div className="relative z-10 mt-7 flex flex-wrap items-center justify-center gap-2 xl:hidden">
-                  <Link
-                    to="/tools/menu-qr-generator"
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[#E6E0FF] bg-white px-4 text-sm font-bold text-[#17142B] shadow-[0_1px_2px_rgba(23,20,43,0.06)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5738F5]/60"
-                  >
-                    <UtensilsCrossed className="h-4 w-4 text-[#4328D9]" aria-hidden="true" />
-                    Menu QR
-                  </Link>
-                  <Link
-                    to="/tools/google-review-qr-generator"
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[#E6E0FF] bg-white px-4 text-sm font-bold text-[#17142B] shadow-[0_1px_2px_rgba(23,20,43,0.06)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5738F5]/60"
-                  >
-                    <Star className="h-4 w-4 fill-[#5738F5] text-[#5738F5]" aria-hidden="true" />
-                    Google Review
-                  </Link>
-                  <Link
-                    to="/tools/upi-qr-generator"
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[#E6E0FF] bg-white px-4 text-sm font-bold text-[#17142B] shadow-[0_1px_2px_rgba(23,20,43,0.06)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5738F5]/60"
-                  >
-                    <IndianRupee className="h-4 w-4 text-[#4328D9]" aria-hidden="true" />
-                    UPI QR
-                  </Link>
+                {/* Mockup body: Live Scannable QR + Interactive Accent Switcher */}
+                <div className="grid gap-0 md:grid-cols-[248px_1fr]">
+                  <div className="flex flex-col items-center justify-center border-b-2 border-[#17142B] bg-[#F4F1FF] p-5 md:border-r-2 md:border-b-0">
+                    <div className="relative flex aspect-square w-full max-w-[184px] items-center justify-center overflow-hidden rounded-xl border-2 border-[#17142B] bg-white p-3 shadow-[3px_3px_0_#17142B]">
+                      {/* Viewfinder corner brackets */}
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute top-1.5 left-1.5 z-10 h-3.5 w-3.5 rounded-tl border-t-2 border-l-2 border-[#5738F5]"
+                      />
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute top-1.5 right-1.5 z-10 h-3.5 w-3.5 rounded-tr border-t-2 border-r-2 border-[#5738F5]"
+                      />
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute bottom-1.5 left-1.5 z-10 h-3.5 w-3.5 rounded-bl border-b-2 border-l-2 border-[#5738F5]"
+                      />
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute right-1.5 bottom-1.5 z-10 h-3.5 w-3.5 rounded-br border-r-2 border-b-2 border-[#5738F5]"
+                      />
+                      {/* Animated scan line */}
+                      <div
+                        aria-hidden="true"
+                        className="qs-scan-line pointer-events-none absolute inset-x-2 top-2 bottom-2 z-10"
+                      >
+                        <div className="h-0.5 w-full bg-[#5738F5]" />
+                      </div>
+                      {heroQrUrl ? (
+                        <img
+                          src={heroQrUrl}
+                          alt="Interactive QRslice QR code for qrslice.com/aaravcreates"
+                          width={168}
+                          height={168}
+                          decoding="async"
+                          className="h-full w-full rounded-md bg-white"
+                        />
+                      ) : null}
+                    </div>
+
+                    {/* Interactive QR color switcher */}
+                    <div
+                      className="mt-4 flex items-center gap-2"
+                      role="group"
+                      aria-label="Preview QR color"
+                    >
+                      {HERO_QR_COLORS.map((c) => (
+                        <button
+                          key={c.id}
+                          type="button"
+                          aria-label={`Set hero QR color to ${c.label}`}
+                          aria-pressed={heroQrColor === c.hex}
+                          onClick={() => setHeroQrColor(c.hex)}
+                          className={`h-7 w-7 rounded-full border-2 border-[#17142B] transition-transform motion-safe:hover:scale-110 ${
+                            heroQrColor === c.hex
+                              ? "scale-110 ring-2 ring-[#5738F5] ring-offset-2"
+                              : ""
+                          }`}
+                          style={{ backgroundColor: c.hex }}
+                        />
+                      ))}
+                    </div>
+                    <p className="mt-2 text-center text-[11px] font-bold tracking-wide text-[#4B4763] uppercase">
+                      Tap a dot to recolor
+                    </p>
+                  </div>
+
+                  {/* Right pane: Interactive links & capabilities */}
+                  <div className="divide-y-2 divide-[#E4DEFF]">
+                    <div className="flex items-center justify-between gap-4 px-5 py-3.5">
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-extrabold tracking-[0.1em] text-[#4B4763] uppercase">
+                          Status
+                        </p>
+                        <p className="mt-0.5 truncate text-sm font-bold text-[#17142B]">
+                          Editable · No ads on scan
+                        </p>
+                      </div>
+                      <span className="shrink-0 rounded-md border border-[#17142B] bg-[#EEEAFE] px-2 py-0.5 text-[11px] font-extrabold text-[#4328D9]">
+                        Free
+                      </span>
+                    </div>
+
+                    <Link
+                      to="/tools/upi-qr-generator"
+                      className="group flex items-center justify-between gap-4 px-5 py-3.5 transition-colors hover:bg-[#F7F5FF]"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border-2 border-[#17142B] bg-[#5738F5] text-white transition-transform motion-safe:group-hover:-rotate-6">
+                          <IndianRupee className="h-4 w-4" aria-hidden="true" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-extrabold text-[#17142B]">
+                            Direct UPI Payment
+                          </p>
+                          <p className="truncate text-xs font-medium text-[#4B4763]">
+                            GPay, PhonePe, Paytm — 0% fee
+                          </p>
+                        </div>
+                      </div>
+                      <ArrowRight
+                        className="h-4 w-4 shrink-0 text-[#17142B] transition-transform motion-safe:group-hover:translate-x-1"
+                        aria-hidden="true"
+                      />
+                    </Link>
+
+                    <Link
+                      to="/tools/menu-qr-generator"
+                      className="group flex items-center justify-between gap-4 px-5 py-3.5 transition-colors hover:bg-[#F7F5FF]"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border-2 border-[#17142B] bg-[#EEEAFE] text-[#4328D9] transition-transform motion-safe:group-hover:-rotate-6">
+                          <UtensilsCrossed className="h-4 w-4" aria-hidden="true" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-extrabold text-[#17142B]">
+                            Restaurant Menu QR
+                          </p>
+                          <p className="truncate text-xs font-medium text-[#4B4763]">
+                            Edit prices, keep the same code
+                          </p>
+                        </div>
+                      </div>
+                      <ArrowRight
+                        className="h-4 w-4 shrink-0 text-[#17142B] transition-transform motion-safe:group-hover:translate-x-1"
+                        aria-hidden="true"
+                      />
+                    </Link>
+
+                    <Link
+                      to="/tools/google-review-qr-generator"
+                      className="group flex items-center justify-between gap-4 px-5 py-3.5 transition-colors hover:bg-[#F7F5FF]"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border-2 border-[#17142B] bg-[#EEEAFE] text-[#4328D9] transition-transform motion-safe:group-hover:-rotate-6">
+                          <Star
+                            className="h-4 w-4 fill-[#5738F5] text-[#5738F5]"
+                            aria-hidden="true"
+                          />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-extrabold text-[#17142B]">
+                            Google Review QR
+                          </p>
+                          <p className="truncate text-xs font-medium text-[#4B4763]">
+                            One scan straight to review
+                          </p>
+                        </div>
+                      </div>
+                      <ArrowRight
+                        className="h-4 w-4 shrink-0 text-[#17142B] transition-transform motion-safe:group-hover:translate-x-1"
+                        aria-hidden="true"
+                      />
+                    </Link>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 bg-[#FBFAFF] px-5 py-3">
+                      <span className="text-xs font-bold text-[#4B4763]">
+                        Free ₹0 · Pro ₹149/mo · Business ₹299/mo
+                      </span>
+                      <Link
+                        to="/pricing"
+                        className="text-xs font-extrabold text-[#5738F5] hover:underline"
+                      >
+                        Compare →
+                      </Link>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
         </section>
+
+        {/* Marquee Ticker Band */}
+        <div
+          aria-hidden="true"
+          className="qs-marquee-wrap overflow-hidden border-b-2 border-[#17142B] bg-[#17142B] py-3 text-white select-none"
+        >
+          <div className="qs-marquee-track">
+            {[0, 1].map((dup) => (
+              <div key={dup} className="flex shrink-0 items-center gap-8 pr-8">
+                {MARQUEE_ITEMS.map((item) => (
+                  <span
+                    key={`${dup}-${item}`}
+                    className="inline-flex items-center gap-8 text-xs font-extrabold tracking-[0.16em] whitespace-nowrap uppercase"
+                  >
+                    <span>{item}</span>
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#5738F5]" />
+                  </span>
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
 
         {/* How it works */}
         <section className="bg-white section-y">
@@ -543,15 +587,17 @@ function Landing() {
           </div>
         </section>
 
-        {/* Use cases: one QR for each job, linked to the real tool */}
-        <section className="qs-band-lavender section-y">
+        {/* Use cases: dark contrast section */}
+        <section className="bg-[#17142B] text-white section-y">
           <div className="container-app">
             <div className="mx-auto mb-12 max-w-3xl text-center">
-              <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#4328D9]">
+              <p className="inline-flex items-center rounded-full border border-[#5738F5]/60 bg-[#5738F5]/15 px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#DDD3FF]">
                 Built for how India scans
               </p>
-              <h2 className="qs-h2 mt-2">One code on the counter. Every job done.</h2>
-              <p className="mt-3 text-base text-[#4B4763]">
+              <h2 className="mt-4 text-3xl font-extrabold tracking-tight text-white md:text-4xl">
+                One code on the counter. Every job done.
+              </h2>
+              <p className="mt-3 text-base text-[#C9C2F2]">
                 Menus, reviews, payments, and your bio link — pick the job, make the QR, print it.
                 Update the page behind it any time without reprinting.
               </p>
@@ -592,21 +638,21 @@ function Landing() {
                   <Link
                     key={item.title}
                     to={item.href}
-                    className="qs-card group flex flex-col p-6 transition duration-200 hover:border-[#5738F5]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5738F5]/50 motion-safe:hover:-translate-y-1"
+                    className="group flex flex-col rounded-2xl border-2 border-[#312A59] bg-[#211C3D] p-6 text-white transition-all duration-150 hover:border-[#5738F5] hover:shadow-[4px_4px_0_#5738F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A78BFA] motion-safe:hover:-translate-y-1"
                   >
-                    <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#5738F5] text-white">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#5738F5] text-white transition-transform motion-safe:group-hover:-rotate-6">
                       <Icon className="h-5 w-5" aria-hidden="true" />
                     </div>
-                    <h3 className="mt-5 text-lg font-bold tracking-tight text-[#17142B]">
+                    <h3 className="mt-5 text-lg font-extrabold tracking-tight text-white">
                       {item.title}
                     </h3>
-                    <p className="mt-2 flex-1 text-sm leading-relaxed text-[#4B4763]">
+                    <p className="mt-2 flex-1 text-sm leading-relaxed text-[#C9C2F2]">
                       {item.desc}
                     </p>
-                    <span className="mt-5 inline-flex items-center gap-1.5 text-sm font-bold text-[#4328D9]">
+                    <span className="mt-5 inline-flex items-center gap-1.5 text-sm font-bold text-[#C4B5FD] group-hover:text-white">
                       {item.cta}
                       <ArrowRight
-                        className="h-4 w-4 transition-transform motion-safe:group-hover:translate-x-0.5"
+                        className="h-4 w-4 transition-transform motion-safe:group-hover:translate-x-1"
                         aria-hidden="true"
                       />
                     </span>
@@ -618,13 +664,13 @@ function Landing() {
               <Button
                 type="button"
                 size="lg"
-                className="h-12 rounded-lg bg-[#5738F5] px-6 text-base font-bold text-white hover:bg-[#4328D9]"
+                className="h-12 rounded-xl border-2 border-white bg-white px-6 text-sm font-extrabold text-[#17142B] shadow-[4px_4px_0_#5738F5] transition-all hover:-translate-y-0.5 hover:bg-[#EEEAFE]"
                 onClick={() => openAuthModal("sign-up")}
               >
                 Claim your free page
                 <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
               </Button>
-              <p className="text-sm font-medium text-[#4B4763]">
+              <p className="text-sm font-medium text-[#C9C2F2]">
                 Free plan included — start there, upgrade later.
               </p>
             </div>
@@ -632,7 +678,7 @@ function Landing() {
         </section>
 
         {/* Features Bento Grid */}
-        <section className="qs-band-lavender section-y">
+        <section className="bg-white section-y">
           <div className="container-app">
             <div className="mx-auto mb-12 max-w-3xl text-center">
               <h2 className="qs-h2">What you get</h2>
@@ -668,14 +714,14 @@ function Landing() {
         </section>
 
         {/* Interactive Live QR Playground Widget */}
-        <section className="bg-white section-y">
+        <section className="qs-band-lavender section-y">
           <div className="container-app">
             <LiveMiniQrDemo />
           </div>
         </section>
 
         {/* Theme Customizer Showcase */}
-        <section className="qs-band-lavender section-y">
+        <section className="bg-white section-y">
           <div className="container-app">
             <div className="mx-auto mb-12 max-w-3xl text-center">
               <h2 className="qs-h2">Your page, in your colours</h2>
@@ -740,9 +786,9 @@ function Landing() {
                 {THEME_DEFS.map((theme) => (
                   <li key={theme.id} className="rounded-2xl border border-[#E4DEFF] bg-white p-3.5">
                     <span className="flex gap-1.5" aria-hidden="true">
-                      {theme.swatches.map((swatch) => (
+                      {theme.swatches.map((swatch, idx) => (
                         <span
-                          key={swatch}
+                          key={`${swatch}-${idx}`}
                           className="h-7 flex-1 rounded-lg border border-black/5"
                           style={{ backgroundColor: swatch }}
                         />
@@ -764,14 +810,14 @@ function Landing() {
         </section>
 
         {/* Live Earnings Estimator */}
-        <section className="qs-band-white section-y">
+        <section className="qs-band-lavender section-y">
           <div className="container-app">
             <LiveEarningsSimulator />
           </div>
         </section>
 
         {/* Free Creator Tools Suite Showcase (Clean Light Cards) */}
-        <section className="qs-band-lavender section-y">
+        <section className="bg-white section-y">
           <div className="container-app">
             <div className="mx-auto mb-12 max-w-3xl text-center">
               <h2 className="qs-h2">Free tools that do real work</h2>
@@ -852,7 +898,7 @@ function Landing() {
         </section>
 
         {/* Honest comparison: generic free-QR pattern vs QRslice */}
-        <section className="bg-white section-y">
+        <section className="qs-band-lavender section-y">
           <div className="container-app">
             <div className="mx-auto mb-12 max-w-3xl text-center">
               <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#4328D9]">
@@ -1042,7 +1088,7 @@ function Landing() {
         </section>
 
         {/* Guides preview: live published guides, honest empty state */}
-        <section className="bg-white section-y">
+        <section className="qs-band-lavender section-y">
           <div className="container-app">
             <div className="mx-auto mb-10 max-w-3xl text-center">
               <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#4328D9]">Guides</p>
@@ -1100,7 +1146,7 @@ function Landing() {
         </section>
 
         {/* FAQ Accordion */}
-        <section className="qs-band-lavender section-y">
+        <section className="bg-white section-y">
           <div className="container-app grid gap-8 lg:grid-cols-[1fr_2fr] lg:gap-14">
             <div>
               <h2 className="qs-h2">Questions, answered straight</h2>
@@ -1124,7 +1170,7 @@ function Landing() {
           </div>
         </section>
         {/* Final CTA */}
-        <section className="bg-[#5738F5] section-y">
+        <section className="bg-[#4328D9] section-y">
           <div className="container-app text-center">
             <h2 className="mx-auto max-w-3xl text-3xl font-extrabold tracking-tight text-white md:text-4xl">
               Your next customer is already holding a phone.
@@ -1135,24 +1181,25 @@ function Landing() {
             </p>
             <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <Button
-                type="button"
+                asChild
                 size="lg"
-                className="h-12 rounded-lg bg-white px-6 text-base font-bold text-[#4328D9] hover:bg-[#EEEAFE]"
-                onClick={() => openAuthModal("sign-up")}
+                className="h-11 rounded-lg bg-white px-5 text-sm font-semibold text-[#4328D9] transition-colors hover:bg-[#EEEAFE]"
               >
-                Claim your free page
-                <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
+                <Link to="/tools/qr-generator">
+                  Create free QR
+                  <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
+                </Link>
               </Button>
               <Button
                 asChild
                 size="lg"
                 variant="outline"
-                className="h-12 rounded-lg border-white/50 bg-transparent px-6 text-base font-bold text-white hover:bg-white/10 hover:text-white"
+                className="h-11 rounded-lg border-white/40 bg-transparent px-5 text-sm font-semibold text-white transition-colors hover:bg-white/10 hover:text-white"
               >
-                <Link to="/tools">Try the free tools first</Link>
+                <Link to="/tools">Explore tools</Link>
               </Button>
             </div>
-            <p className="mt-5 text-sm font-medium text-white/75">
+            <p className="mt-5 text-sm font-medium text-white/80">
               Free ₹0 · Pro ₹149/mo · Business ₹299/mo · 0% platform fee on UPI tips
             </p>
           </div>
@@ -1160,7 +1207,7 @@ function Landing() {
         <AdSlot placement="homepage" />
       </main>
 
-      <MarketingFooter />
+      <MarketingFooter hideCta />
     </div>
   );
 }

@@ -649,6 +649,14 @@ const FOOTER_PRODUCT_LINKS = [
   { name: "Dynamic QR", href: "/dashboard/dynamic-qr" },
 ] as const;
 
+const FOOTER_TOOLS_LINKS = [
+  { name: "All Free Tools", href: "/tools" },
+  { name: "UPI QR Generator", href: "/tools/upi-qr-generator" },
+  { name: "Menu QR Generator", href: "/tools/menu-qr-generator" },
+  { name: "Google Review QR", href: "/tools/google-review-qr-generator" },
+  { name: "Link-in-Bio QR", href: "/tools/link-in-bio-qr-generator" },
+] as const;
+
 const FOOTER_COMPANY_LINKS = [
   { name: "About", href: "/about" },
   { name: "Contact", href: "/contact" },
@@ -663,30 +671,16 @@ const FOOTER_LEGAL_LINKS = [
   { name: "Refund Policy", href: "/refund-policy" },
 ] as const;
 
-// Free Tools strip: the top two tools from each of the nine catalog
-// categories, derived from the same groups as the mega-menu so the
-// footer can never drift from the catalog. The QR generator tool is
-// excluded here because Product already links it once as "QR Generator";
-// listing it again under Link & Content was the duplicate. The full
-// catalog lives on /tools, linked once from the strip header.
-const FOOTER_TOOL_GROUPS = TOOL_NAV_GROUPS.map(({ category, tools }) => ({
-  category,
-  total: tools.length,
-  tools: tools.filter((tool) => tool.id !== "qr-generator").slice(0, 2),
-}));
-
 export function MarketingFooter({ hideCta = false }: { hideCta?: boolean }) {
   return (
     <footer className="border-t border-[#E4DEFF] bg-[#F4F1FF] text-[#17142B]">
       <div className="container-app pb-8 pt-12 sm:pt-14">
-        {/* Closing CTA: one white card on the same lavender ground as the
-            footer, so page -> CTA -> footer reads as one even section
-            with no dark band in between. Hidden on pages that end with
-            their own CTA. */}
+        {/* Closing CTA: flat white card on the lavender footer ground.
+            Hidden on pages that end with their own CTA. */}
         {!hideCta && (
           <div
             data-reveal
-            className="rounded-xl border border-[#E4DEFF] bg-white px-6 py-8 shadow-card sm:px-10"
+            className="rounded-xl border border-[#E4DEFF] bg-white px-6 py-8 shadow-[0_1px_2px_rgba(23,20,43,0.04)] sm:px-10"
           >
             <div className="flex flex-col gap-7 lg:flex-row lg:items-center lg:justify-between">
               <div className="max-w-xl">
@@ -701,7 +695,7 @@ export function MarketingFooter({ hideCta = false }: { hideCta?: boolean }) {
                 <Button
                   type="button"
                   onClick={() => openAuthModal("sign-up")}
-                  className="h-12 rounded-lg bg-[#5738F5] px-6 text-base font-bold text-white transition-colors hover:bg-[#4328D9]"
+                  className="h-11 rounded-lg bg-[#5738F5] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#4328D9]"
                 >
                   <span className="inline-flex items-center gap-2">
                     Start free
@@ -711,7 +705,7 @@ export function MarketingFooter({ hideCta = false }: { hideCta?: boolean }) {
                 <Button
                   asChild
                   variant="outline"
-                  className="h-12 rounded-lg border-[#E4DEFF] bg-white px-6 text-base font-bold text-[#4328D9] transition-colors hover:bg-[#EEEAFE] hover:text-[#4328D9]"
+                  className="h-11 rounded-lg border-[#E4DEFF] bg-white px-5 text-sm font-semibold text-[#4328D9] transition-colors hover:bg-[#EEEAFE] hover:text-[#4328D9]"
                 >
                   <Link to="/pricing">See pricing</Link>
                 </Button>
@@ -720,23 +714,25 @@ export function MarketingFooter({ hideCta = false }: { hideCta?: boolean }) {
           </div>
         )}
 
-        {/* Link columns: brand, then Product / Company / Legal at even
-            heights. Free Tools gets its own full-width strip below so
-            nine categories never unbalance a single column. On mobile
-            the brand spans the row and the columns pair up two-across. */}
+        {/* Complete footer columns: Brand, Product, Tools, Company, Legal. */}
         <div
-          className={`${hideCta ? "" : "mt-12 "}grid grid-cols-2 gap-x-6 gap-y-10 sm:gap-x-8 lg:grid-cols-[1.7fr_1fr_1fr_1fr]`}
+          className={`${hideCta ? "" : "mt-12 "}grid grid-cols-2 gap-x-6 gap-y-10 sm:gap-x-8 lg:grid-cols-[1.6fr_1fr_1fr_1fr_1fr]`}
         >
-          {/* Brand */}
+          {/* Brand & contact */}
           <div className="col-span-2 lg:col-span-1">
             <Logo size="md" />
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-[#4B4763]">
               Link-in-bio pages with UPI support and printable QR codes, made for India.
             </p>
-            <p className="mt-5 text-sm leading-snug text-[#4B4763]">
-              <span className="font-bold text-[#17142B]">qrslice.com/yourname</span> — your QR opens
-              your page.
-            </p>
+            <div className="mt-5 space-y-1.5 text-sm text-[#4B4763]">
+              <p className="font-semibold text-[#17142B]">Support</p>
+              <a
+                href="mailto:support@qrslice.com"
+                className="inline-flex min-h-9 items-center font-medium text-[#4328D9] transition-colors hover:text-[#5738F5] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5738F5]/40"
+              >
+                support@qrslice.com
+              </a>
+            </div>
           </div>
 
           {/* Product */}
@@ -744,6 +740,20 @@ export function MarketingFooter({ hideCta = false }: { hideCta?: boolean }) {
             <h3 className={FOOTER_HEADING_CLASS}>Product</h3>
             <ul className="mt-3">
               {FOOTER_PRODUCT_LINKS.map((link) => (
+                <li key={link.href}>
+                  <Link to={link.href} className={FOOTER_LINK_CLASS}>
+                    {link.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+
+          {/* Tools */}
+          <nav aria-label="Tools">
+            <h3 className={FOOTER_HEADING_CLASS}>Tools</h3>
+            <ul className="mt-3">
+              {FOOTER_TOOLS_LINKS.map((link) => (
                 <li key={link.href}>
                   <Link to={link.href} className={FOOTER_LINK_CLASS}>
                     {link.name}
@@ -767,10 +777,10 @@ export function MarketingFooter({ hideCta = false }: { hideCta?: boolean }) {
             </ul>
           </nav>
 
-          {/* Legal: cookie preferences live inside the Cookie Policy page. */}
-          <nav aria-label="Legal" className="col-span-2 lg:col-span-1">
-            <h4 className={FOOTER_HEADING_CLASS}>Legal</h4>
-            <ul className="mt-3 grid grid-cols-2 gap-x-6 lg:block">
+          {/* Legal */}
+          <nav aria-label="Legal">
+            <h3 className={FOOTER_HEADING_CLASS}>Legal</h3>
+            <ul className="mt-3">
               {FOOTER_LEGAL_LINKS.map((link) => (
                 <li key={link.href}>
                   <Link to={link.href} className={FOOTER_LINK_CLASS}>
@@ -782,53 +792,23 @@ export function MarketingFooter({ hideCta = false }: { hideCta?: boolean }) {
           </nav>
         </div>
 
-        {/* Free Tools by category: two top tools per category, each name
-            appearing exactly once in the footer, with the single
-            View-all link to the full directory in the strip header. */}
-        <nav aria-label="Free tools" className="mt-12 border-t border-[#E4DEFF] pt-8">
-          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-            <h3 className={FOOTER_HEADING_CLASS}>Free Tools</h3>
-            <Link
-              to="/tools"
-              className="group inline-flex min-h-11 items-center gap-1.5 rounded-md text-sm font-bold text-[#4328D9] transition-colors hover:text-[#5738F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5738F5]/40 lg:min-h-9"
-            >
-              {`View all ${TOOL_COUNT} tools`}
-              <ArrowRight
-                className="h-4 w-4 transition-transform motion-safe:group-hover:translate-x-0.5"
-                aria-hidden="true"
-              />
-            </Link>
-          </div>
-          <div className="mt-5 grid grid-cols-2 gap-x-6 gap-y-7 sm:gap-x-8 md:grid-cols-3">
-            {FOOTER_TOOL_GROUPS.map(({ category, total, tools }) => (
-              <div key={category.id}>
-                <h4 className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[#17142B]/60">
-                  <span>{category.label}</span>
-                  <span className="text-[11px] font-bold normal-case tracking-normal tabular-nums text-[#4B4763]">
-                    {total}
-                  </span>
-                </h4>
-                <ul className="mt-1.5">
-                  {tools.map((tool) => (
-                    <li key={tool.id}>
-                      <Link
-                        to={tool.href}
-                        className="flex min-h-9 items-center rounded-md text-sm font-medium leading-snug text-[#4B4763] transition-colors hover:text-[#4328D9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5738F5]/40"
-                      >
-                        {tool.name}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-        </nav>
-
-        {/* Bottom bar: copyright only. */}
-        <div className="mt-10 flex flex-col items-center justify-between gap-1 border-t border-[#E4DEFF] pt-5 text-center text-xs text-[#4B4763] sm:flex-row sm:text-left">
+        {/* Bottom bar: copyright and support link. */}
+        <div className="mt-10 flex flex-col items-center justify-between gap-2 border-t border-[#E4DEFF] pt-6 text-center text-xs text-[#4B4763] sm:flex-row sm:text-left">
           <p className="font-semibold">
             {`© ${new Date().getFullYear()} QRslice. All rights reserved.`}
+          </p>
+          <p>
+            Need help?{" "}
+            <a
+              href="mailto:support@qrslice.com"
+              className="font-semibold text-[#4328D9] hover:underline"
+            >
+              support@qrslice.com
+            </a>{" "}
+            ·{" "}
+            <Link to="/help" className="font-semibold text-[#4328D9] hover:underline">
+              Help Centre
+            </Link>
           </p>
         </div>
       </div>
