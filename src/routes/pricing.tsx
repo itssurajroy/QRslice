@@ -358,7 +358,7 @@ function PricingPage() {
           <div className="container-app">
             <HostedArtShowcase
               title="What your plan puts on the counter"
-              description="Every plan includes hosted pages such as menu, pay, and Wi-Fi. Pro and Business remove QRslice branding, unlock high-resolution exports, and make printed standees and table tents cleaner to produce."
+              description="Every plan includes hosted pages such as menu, pay, and Wi-Fi. Pro and Business remove QRslice branding and add high-resolution exports so standees and table tents print sharp."
             />
           </div>
         </section>

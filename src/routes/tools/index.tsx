@@ -413,7 +413,7 @@ export function ToolsDirectoryPage() {
               </h2>
               <p className="mb-5 mt-1 max-w-2xl text-sm font-medium leading-relaxed text-[#4B4566]">
                 Finished designs, not plain black squares. Four presets are Free in every QR tool;
-                Pro unlocks the full library, gradient, logo and transparent exports.
+                Pro includes the full library, gradients, logo overlays, and transparent exports.
               </p>
               <QrDesignGallery compact />
             </div>

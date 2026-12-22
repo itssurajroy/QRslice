@@ -225,8 +225,8 @@ function Landing() {
               </h1>
 
               <p className="mt-5 max-w-[33rem] text-base leading-[1.6] font-medium text-[#4B4763] md:text-lg">
-                Your link-in-bio page, direct UPI tipping with 0% platform fee, and print-ready QR
-                codes you can update anytime without reprinting.
+                One page for your Instagram bio, UPI tips with 0% fee, and print-ready QR codes for
+                creators, cafes, salons, and freelancers. Change links anytime without reprinting.
               </p>
 
               {/* Primary & secondary CTAs */}
