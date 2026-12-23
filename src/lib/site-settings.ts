@@ -265,7 +265,10 @@ export const VENDOR_CSP: Record<
     script: ["https://www.googletagmanager.com"],
     connect: [
       "https://www.google-analytics.com",
+      "https://*.google-analytics.com",
       "https://analytics.google.com",
+      "https://*.analytics.google.com",
+      "https://www.google.com",
       "https://www.googletagmanager.com",
     ],
     frame: [],
