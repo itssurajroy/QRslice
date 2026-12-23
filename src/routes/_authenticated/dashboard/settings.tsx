@@ -325,9 +325,10 @@ function Settings() {
           >
             <div className="space-y-4">
               {subQuery.isLoading ? (
-                <p className="text-xs font-semibold text-muted-foreground">
-                  Loading your subscription status…
-                </p>
+                <div className="space-y-2 rounded-2xl border-2 border-[#DDD3FF] bg-[#FBFAFF] p-4">
+                  <div className="h-4 w-48 animate-pulse rounded bg-[#EEEAFE]" />
+                  <div className="h-4 w-64 animate-pulse rounded bg-[#EEEAFE]" />
+                </div>
               ) : subQuery.isError ? (
                 <p className="rounded-2xl bg-lavender px-4 py-3 text-xs font-semibold text-[#4328D9]">
                   Couldn&apos;t load live subscription status — showing the plan saved on your
@@ -356,7 +357,7 @@ function Settings() {
                 )}
               </ul>
 
-              <div className="space-y-2 rounded-2xl border border-primary/10 bg-lavender/40 p-4 text-xs">
+              <div className="space-y-2.5 rounded-2xl border-2 border-[#DDD3FF] bg-[#FBFAFF] p-4 text-xs shadow-[2px_2px_0_#E4DEFF]">
                 <div className="flex items-center justify-between">
                   <span className="text-muted-foreground flex items-center gap-1.5">
                     <Calendar className="h-3.5 w-3.5" />
@@ -400,7 +401,7 @@ function Settings() {
               <div className="flex flex-wrap items-center gap-3 pt-2">
                 {currentPlanId !== "business" && (
                   <Button
-                    className="rounded-full px-5 font-bold text-white bg-[#5738F5] hover:bg-[#4328D9] shadow-sm"
+                    className="h-11 rounded-xl border-2 border-[#17142B] bg-[#5738F5] px-5 font-bold text-white shadow-[3px_3px_0_#17142B] transition hover:-translate-y-0.5 hover:bg-[#4328D9]"
                     onClick={() => {
                       setTargetPlan("business");
                       setCheckoutOpen(true);
@@ -412,7 +413,7 @@ function Settings() {
                 {currentPlanId === "free" && (
                   <Button
                     variant="outline"
-                    className="rounded-full px-5 font-bold"
+                    className="h-11 rounded-xl border-2 border-[#DDD3FF] px-5 font-bold text-[#17142B] hover:border-[#5738F5]/60 hover:bg-[#F4F1FF]"
                     onClick={() => {
                       setTargetPlan("pro");
                       setCheckoutOpen(true);
@@ -425,7 +426,7 @@ function Settings() {
                   <>
                     <Button
                       variant="ghost"
-                      className="text-destructive hover:bg-destructive/10"
+                      className="h-11 text-destructive hover:bg-destructive/10"
                       disabled={cancelling}
                       onClick={() => setCancelConfirmOpen(true)}
                     >
@@ -475,6 +476,91 @@ function Settings() {
               </div>
             </div>
           </Card>
+
+          {/* Plan Comparison Grid */}
+          <section aria-label="Compare plans" className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            {[
+              {
+                id: "free" as const,
+                name: "Free",
+                monthly: "₹0",
+                annual: "Free forever",
+                desc: "1 creator page, up to 100 links, direct UPI tips (0% platform fee).",
+                featured: false,
+              },
+              {
+                id: "pro" as const,
+                name: "Pro",
+                monthly: "₹149",
+                annual: "₹1,430 / year",
+                desc: "Custom styling, high-res QR exports, CSV leads export, and extended analytics.",
+                featured: true,
+              },
+              {
+                id: "business" as const,
+                name: "Business",
+                monthly: "₹299",
+                annual: "₹2,870 / year",
+                desc: "Up to 3 link-in-bio profiles, dynamic QR routing, and priority business features.",
+                featured: false,
+              },
+            ].map((tier) => {
+              const isCurrent = currentPlanId === tier.id;
+              return (
+                <article
+                  key={tier.id}
+                  className={`qs-card flex min-w-0 flex-col justify-between rounded-2xl border-2 bg-white p-5 ${
+                    isCurrent || tier.featured
+                      ? "border-[#17142B] shadow-[4px_4px_0_#5738F5]"
+                      : "border-[#DDD3FF] shadow-[3px_3px_0_#E4DEFF]"
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-lg font-black tracking-tight text-[#17142B]">
+                        {tier.name}
+                      </h3>
+                      {isCurrent && (
+                        <Badge className="bg-[#EEEAFE] text-[#4328D9] text-[11px] font-bold">
+                          Current
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="mt-3 text-3xl font-black tracking-tight text-[#17142B]">
+                      {tier.monthly}
+                      <span className="ml-1 text-xs font-semibold text-[#4B4763]">/ mo</span>
+                    </p>
+                    <p className="mt-1 text-xs font-bold text-[#4328D9]">{tier.annual}</p>
+                    <p className="mt-3 text-xs leading-relaxed text-[#4B4763]">{tier.desc}</p>
+                  </div>
+                  <div className="mt-5 pt-4 border-t border-[#F0ECFF]">
+                    {tier.id === "free" ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled
+                        className="h-11 w-full rounded-xl border-2 border-[#DDD3FF] text-xs font-bold"
+                      >
+                        {isCurrent ? "Current plan" : "Available on cancel"}
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        disabled={isCurrent}
+                        onClick={() => {
+                          setTargetPlan(tier.id);
+                          setCheckoutOpen(true);
+                        }}
+                        className="h-11 w-full rounded-xl border-2 border-[#17142B] bg-[#5738F5] text-xs font-bold text-white shadow-[2px_2px_0_#17142B] transition hover:bg-[#4328D9] disabled:opacity-60"
+                      >
+                        {isCurrent ? "Current plan" : `Switch to ${tier.name}`}
+                      </Button>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </section>
 
           {/* Invoices & Receipts Card */}
           <Card
