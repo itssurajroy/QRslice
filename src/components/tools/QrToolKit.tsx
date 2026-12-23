@@ -1,3 +1,4 @@
+import { QR_FRAMED_PRESETS } from "@/lib/qr-framed-presets";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   AlertTriangle,
@@ -806,6 +807,52 @@ export function QrDesignPanel({
                 surface and test-scan it there. PDF prints on white.
               </p>
             )}
+          </div>
+
+          <div>
+            <span className={labelCls}>Framed QR Presets (Pro / Business)</span>
+            <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {QR_FRAMED_PRESETS.map((preset) => {
+                const active =
+                  current.frameStyle === preset.frameStyle &&
+                  current.frameLabel === preset.frameLabel &&
+                  current.darkColor === preset.fg;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() =>
+                      onChange({
+                        ...current,
+                        frameStyle: preset.frameStyle,
+                        frameLabel: preset.frameLabel,
+                        darkColor: preset.fg,
+                        lightColor: preset.bg,
+                      })
+                    }
+                    className={`min-h-11 rounded-xl border-2 px-3 py-2 text-left text-xs font-bold outline-none transition focus-visible:ring-4 focus-visible:ring-[#5738F5]/30 ${
+                      active
+                        ? "border-[#17142B] bg-[#5738F5] text-white shadow-[2px_2px_0_#17142B]"
+                        : "border-[#DDD3FF] bg-white text-[#17142B] hover:border-[#5738F5]/60 hover:bg-[#F4F1FF]"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      <span
+                        aria-hidden="true"
+                        className="h-3.5 w-3.5 shrink-0 rounded-full border border-white/60"
+                        style={{
+                          background: preset.secondaryAccent
+                            ? `linear-gradient(135deg, ${preset.accent} 50%, ${preset.secondaryAccent} 50%)`
+                            : preset.accent,
+                        }}
+                      />
+                      <span className="truncate">{preset.label}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div>
