@@ -370,6 +370,14 @@ export function MarketingNav() {
             </div>
 
             <Link
+              to="/blog"
+              activeProps={{ className: NAV_LINK_ACTIVE_CLASS }}
+              className={NAV_LINK_CLASS}
+            >
+              Blog
+            </Link>
+
+            <Link
               to="/about"
               activeProps={{ className: NAV_LINK_ACTIVE_CLASS }}
               className={NAV_LINK_CLASS}
