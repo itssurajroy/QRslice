@@ -68,7 +68,8 @@ export function renderEmailShell({
           <tr>
             <td style="background-color:#5738F5;padding:20px 28px;border-bottom:2px solid #17142B;">
               <a href="https://www.qrslice.com" style="text-decoration:none;font-size:22px;font-weight:900;letter-spacing:-0.03em;color:#FFFFFF;">
-                QRslice
+                <img src="https://www.qrslice.com/icon.png" alt="QRslice" width="32" height="32" style="display:inline-block;vertical-align:middle;border-radius:8px;margin-right:10px;border:0;object-fit:contain;" />
+                <span style="vertical-align:middle;">QRslice</span>
               </a>
             </td>
           </tr>
