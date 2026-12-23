@@ -1,3 +1,4 @@
+import { renderStoreReceiptEmail } from "@/lib/email-templates";
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeader } from "@tanstack/react-start/server";
 import { requireAal2, requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -1648,6 +1649,13 @@ export async function sendReceiptEmail(params: {
 
   const resendKey = process.env["RESEND_API_KEY"];
   if (resendKey) {
+    const rendered = renderStoreReceiptEmail({
+      productTitle,
+      sellerName,
+      orderId: params.orderId,
+      amountInr: params.amountInr,
+      downloadLink,
+    });
     try {
       await fetch("https://api.resend.com/emails", {
         method: "POST",
@@ -1659,30 +1667,9 @@ export async function sendReceiptEmail(params: {
         body: JSON.stringify({
           from: "QRslice Store <receipts@qrslice.com>",
           to: params.buyerEmail,
-          subject: `Your purchase: ${productTitle} — QRslice`,
-          html: `
-            <div style="font-family: 'Manrope', -apple-system, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #171714; background: #ffffff;">
-              <h2 style="color: #2E1065; font-size: 22px; font-weight: 800; margin-bottom: 8px;">Your purchase: ${safeTitle}</h2>
-              <p style="color: #6B7280; font-size: 14px; margin-top: 0;">Thank you for your order with ${safeSeller} on QRslice.</p>
-              
-              <div style="background: #F6F3FF; border: 1px solid #EDE9FE; border-radius: 12px; padding: 16px; margin: 20px 0;">
-                <p style="margin: 4px 0; font-size: 13px;"><strong>Product:</strong> ${safeTitle}</p>
-                <p style="margin: 4px 0; font-size: 13px;"><strong>Price Paid:</strong> ₹${params.amountInr} (Includes 18% GST)</p>
-                <p style="margin: 4px 0; font-size: 13px;"><strong>Seller:</strong> ${safeSeller}</p>
-                <p style="margin: 4px 0; font-size: 13px;"><strong>Order ID:</strong> ${safeOrderId}</p>
-              </div>
-
-              <div style="text-align: center; margin: 28px 0;">
-                <a href="${downloadLink}" style="background: #7C3AED; color: #ffffff; padding: 12px 24px; border-radius: 8px; text-decoration: none; font-weight: 700; font-size: 14px; display: inline-block;">
-                  Download Your Files
-                </a>
-              </div>
-
-              <p style="color: #6B7280; font-size: 12px; line-height: 1.5; margin-top: 24px; border-top: 1px solid #E5E7EB; padding-top: 16px;">
-                Download links are valid for 30 days (up to 5 downloads). If expired, you can enter your email to refresh access anytime.
-              </p>
-            </div>
-          `,
+          subject: rendered.subject,
+          html: rendered.html,
+          text: rendered.text,
         }),
       });
       return true;
