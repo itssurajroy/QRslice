@@ -3869,7 +3869,48 @@ export function PlansView() {
           </Button>
         </div>
 
-        <div className="overflow-x-auto rounded-2xl border-2 border-[#DDD3FF] bg-white shadow-[3px_3px_0_#E4DEFF]">
+        {/* Mobile stacked cards (< md) */}
+        <div className="space-y-3 md:hidden">
+          {(data.coupons ?? []).map((c: any) => (
+            <article
+              key={c.id}
+              className="qs-card space-y-2.5 rounded-2xl border-2 border-[#DDD3FF] bg-white p-4 shadow-[3px_3px_0_#E4DEFF]"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="font-mono text-sm font-extrabold text-[#4328D9]">{c.code}</p>
+                  <p className="text-xs font-bold text-[#17142B]">{c.discountPercent}% OFF</p>
+                </div>
+                <Badge
+                  variant={c.active ? "outline" : "secondary"}
+                  className={c.active ? "border-emerald-300 text-emerald-700" : ""}
+                >
+                  {c.active ? "Active" : "Disabled"}
+                </Badge>
+              </div>
+              <p className="text-xs text-[#4B4763]">
+                Expires: {c.expiresAt ? new Date(c.expiresAt).toLocaleDateString("en-IN") : "Never"}
+              </p>
+              <div className="border-t border-[#EEEAFE] pt-2.5">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-11 w-full rounded-xl border-2 border-[#DDD3FF] text-xs font-bold"
+                  onClick={() =>
+                    run({
+                      action: "coupon_toggle",
+                      code: c.code,
+                      status: c.active ? "disabled" : "active",
+                    })
+                  }
+                >
+                  {c.active ? "Disable coupon" : "Enable coupon"}
+                </Button>
+              </div>
+            </article>
+          ))}
+        </div>
+        <div className="hidden overflow-x-auto rounded-2xl border-2 border-[#DDD3FF] bg-white shadow-[3px_3px_0_#E4DEFF] md:block">
           <table className="w-full min-w-[560px] text-left text-xs">
             <thead className="border-b border-border bg-pale/50 text-muted-foreground">
               <tr>
@@ -4029,7 +4070,39 @@ export function PlansView() {
           </div>
           <Badge variant="outline">{(data.draftPlans ?? []).length} Plans</Badge>
         </div>
-        <div className="overflow-x-auto rounded-2xl border-2 border-[#DDD3FF] bg-white shadow-[3px_3px_0_#E4DEFF]">
+        {/* Mobile stacked cards (< md) */}
+        <div className="space-y-3 md:hidden">
+          {(data.draftPlans ?? []).map((dp: any) => (
+            <article
+              key={dp.id}
+              className="qs-card space-y-2.5 rounded-2xl border-2 border-[#DDD3FF] bg-white p-4 shadow-[3px_3px_0_#E4DEFF]"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="text-sm font-extrabold text-[#17142B]">{dp.name}</p>
+                  <p className="text-xs font-bold tabular-nums text-[#4328D9]">
+                    {currency(dp.priceMonthly)} / mo · {dp.limitPages} pages
+                  </p>
+                </div>
+                <Badge variant={dp.active ? "secondary" : "outline"} className="shrink-0">
+                  {dp.active ? "Draft" : "Deactivated"}
+                </Badge>
+              </div>
+              <p className="text-xs text-[#4B4763]">{(dp.perks ?? []).join(", ")}</p>
+              <div className="border-t border-rose-100 pt-2.5">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-11 w-full rounded-xl border-2 border-rose-200 text-xs font-bold text-rose-700 hover:bg-rose-50"
+                  onClick={() => setDraftDeactivateTarget(dp.name)}
+                >
+                  Deactivate draft plan
+                </Button>
+              </div>
+            </article>
+          ))}
+        </div>
+        <div className="hidden overflow-x-auto rounded-2xl border-2 border-[#DDD3FF] bg-white shadow-[3px_3px_0_#E4DEFF] md:block">
           <table className="w-full min-w-[720px] text-left text-xs">
             <thead className="border-b border-border bg-pale/50 text-muted-foreground">
               <tr>
@@ -4705,7 +4778,32 @@ export function AdminSettings() {
             <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
               Configured Checks
             </h4>
-            <div className="overflow-x-auto rounded-2xl border-2 border-[#DDD3FF] bg-white shadow-[3px_3px_0_#E4DEFF]">
+            {/* Mobile stacked cards (< md) */}
+            <div className="space-y-2.5 md:hidden">
+              <div className="qs-card flex items-center justify-between gap-3 rounded-xl border-2 border-[#DDD3FF] bg-white p-3.5 shadow-[2px_2px_0_#E4DEFF]">
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-[#17142B]">
+                    Check 1: Zero-Link + Spam Keywords
+                  </p>
+                  <p className="text-xs text-[#4B4763]">
+                    Flags empty pages with suspicious keywords
+                  </p>
+                </div>
+                <span className="shrink-0 font-extrabold text-[#4328D9]">
+                  {data.heuristics?.[0]?.flaggedCount ?? "—"}
+                </span>
+              </div>
+              <div className="qs-card flex items-center justify-between gap-3 rounded-xl border-2 border-[#DDD3FF] bg-white p-3.5 shadow-[2px_2px_0_#E4DEFF]">
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-[#17142B]">Check 2: Rapid Block Creation</p>
+                  <p className="text-xs text-[#4B4763]">Flags &gt;5 blocks configured within 60s</p>
+                </div>
+                <span className="shrink-0 font-extrabold text-[#4328D9]">
+                  {data.heuristics?.[1]?.flaggedCount ?? "—"}
+                </span>
+              </div>
+            </div>
+            <div className="hidden overflow-x-auto rounded-2xl border-2 border-[#DDD3FF] bg-white shadow-[3px_3px_0_#E4DEFF] md:block">
               <table className="w-full min-w-[560px] text-left text-xs">
                 <thead className="bg-pale/50 text-muted-foreground border-b border-border">
                   <tr>
@@ -4816,7 +4914,35 @@ export function AdminSettings() {
           <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">
             Failed Sign-in Monitor (Hashed IP Anonymized)
           </h4>
-          <div className="overflow-x-auto rounded-2xl border-2 border-[#DDD3FF] bg-white shadow-[3px_3px_0_#E4DEFF]">
+          {/* Mobile stacked cards (< md) */}
+          <div className="space-y-2.5 md:hidden">
+            {(data.failedSignins ?? []).length === 0 ? (
+              <div className="rounded-xl border-2 border-[#DDD3FF] bg-white p-4 text-center text-xs text-[#4B4763]">
+                No recent failed authentication attempts.
+              </div>
+            ) : (
+              (data.failedSignins ?? []).map((fs: any, i: number) => (
+                <article
+                  key={i}
+                  className="qs-card space-y-1.5 rounded-xl border-2 border-[#DDD3FF] bg-white p-3.5 shadow-[2px_2px_0_#E4DEFF]"
+                >
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-mono font-bold text-[#17142B]">{fs.identifier}</span>
+                    <Badge variant="outline" className="border-amber-300 text-amber-700 text-xs">
+                      {fs.reason}
+                    </Badge>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-[#4B4763]">
+                    <span className="font-mono truncate">{fs.hashedIp}</span>
+                    <span className="shrink-0">
+                      {new Date(fs.timestamp).toLocaleTimeString("en-IN")}
+                    </span>
+                  </div>
+                </article>
+              ))
+            )}
+          </div>
+          <div className="hidden overflow-x-auto rounded-2xl border-2 border-[#DDD3FF] bg-white shadow-[3px_3px_0_#E4DEFF] md:block">
             <table className="w-full min-w-[640px] text-left text-xs">
               <thead className="bg-pale/50 text-muted-foreground border-b border-border">
                 <tr>
@@ -4939,7 +5065,42 @@ export function AdminSettings() {
             <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
               Active Staff Sessions
             </h4>
-            <div className="overflow-x-auto rounded-2xl border-2 border-[#DDD3FF] bg-white shadow-[3px_3px_0_#E4DEFF]">
+            {/* Mobile stacked cards (< md) */}
+            <div className="space-y-3 md:hidden">
+              {(data.adminSessions ?? []).map((s: any) => (
+                <article
+                  key={s.id}
+                  className="qs-card space-y-2 rounded-2xl border-2 border-[#DDD3FF] bg-white p-4 shadow-[3px_3px_0_#E4DEFF]"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-sm font-bold text-[#17142B]">{s.userAgent}</p>
+                    {s.isCurrent && (
+                      <Badge className="shrink-0 bg-emerald-100 text-emerald-800 border-emerald-300 text-xs">
+                        Current
+                      </Badge>
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between text-xs text-[#4B4763]">
+                    <span className="font-mono">{s.ip}</span>
+                    <span>{new Date(s.lastActive).toLocaleTimeString("en-IN")}</span>
+                  </div>
+                  {!s.isCurrent && (
+                    <div className="border-t border-rose-100 pt-2.5">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-11 w-full rounded-xl border-2 border-rose-200 text-xs font-bold text-rose-700 hover:bg-rose-50"
+                        disabled={busy}
+                        onClick={() => setSessionRevokeTarget(s.id)}
+                      >
+                        Revoke session
+                      </Button>
+                    </div>
+                  )}
+                </article>
+              ))}
+            </div>
+            <div className="hidden overflow-x-auto rounded-2xl border-2 border-[#DDD3FF] bg-white shadow-[3px_3px_0_#E4DEFF] md:block">
               <table className="w-full min-w-[620px] text-left text-xs">
                 <thead className="bg-pale/50 text-muted-foreground border-b border-border">
                   <tr>
@@ -5107,7 +5268,33 @@ export function AdminSettings() {
           </Select>
         </div>
 
-        <div className="overflow-x-auto rounded-2xl border-2 border-[#DDD3FF] bg-white shadow-[3px_3px_0_#E4DEFF]">
+        {/* Mobile stacked cards (< md) */}
+        <div className="space-y-2.5 md:hidden">
+          {pagedAuditLogs.map((log) => (
+            <article
+              key={log.id}
+              className="qs-card space-y-1.5 rounded-xl border-2 border-[#DDD3FF] bg-white p-3.5 shadow-[2px_2px_0_#E4DEFF]"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <Badge variant="outline" className="font-mono text-[11px]">
+                  {log.action}
+                </Badge>
+                <span className="text-[11px] text-[#4B4763]">
+                  {new Date(log.created_at).toLocaleString("en-IN", {
+                    month: "short",
+                    day: "numeric",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
+                </span>
+              </div>
+              <p className="text-xs font-bold text-[#17142B]">{log.actor}</p>
+              <p className="truncate font-mono text-[11px] text-[#4B4763]">{log.target}</p>
+              {log.details && <p className="text-xs text-[#4B4763]">{log.details}</p>}
+            </article>
+          ))}
+        </div>
+        <div className="hidden overflow-x-auto rounded-2xl border-2 border-[#DDD3FF] bg-white shadow-[3px_3px_0_#E4DEFF] md:block">
           <table className="w-full min-w-[820px] text-left text-xs">
             <thead className="border-b border-border bg-pale/50 text-muted-foreground">
               <tr>
