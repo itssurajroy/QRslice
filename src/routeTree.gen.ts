@@ -39,6 +39,8 @@ import { Route as UsernameWifiRouteImport } from './routes/$username_.wifi'
 import { Route as AuthenticatedAdminRouteRouteImport } from './routes/_authenticated/admin/route'
 import { Route as AuthenticatedDashboardRouteRouteImport } from './routes/_authenticated/dashboard/route'
 import { Route as AuthenticatedModeratorRouteImport } from './routes/_authenticated/moderator'
+import { Route as BlogIndexRouteImport } from './routes/blog.index'
+import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
 import { Route as DTokenRouteImport } from './routes/d.$token'
 import { Route as GuidesIndexRouteImport } from './routes/guides/index'
 import { Route as GuidesSlugRouteImport } from './routes/guides/$slug'
@@ -309,6 +311,16 @@ const AuthenticatedModeratorRoute = AuthenticatedModeratorRouteImport.update({
   id: '/moderator',
   path: '/moderator',
   getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const BlogIndexRoute = BlogIndexRouteImport.update({
+  id: '/blog/',
+  path: '/blog/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BlogSlugRoute = BlogSlugRouteImport.update({
+  id: '/blog/$slug',
+  path: '/blog/$slug',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const DTokenRoute = DTokenRouteImport.update({
   id: '/d/$token',
@@ -996,6 +1008,7 @@ export interface FileRoutesByFullPath {
   '/$username/services': typeof UsernameServicesRouteWithChildren
   '/$username/wifi': typeof UsernameWifiRoute
   '/moderator': typeof AuthenticatedModeratorRoute
+  '/blog/$slug': typeof BlogSlugRoute
   '/d/$token': typeof DTokenRoute
   '/guides/$slug': typeof GuidesSlugRoute
   '/q/$code': typeof QCodeRoute
@@ -1086,6 +1099,7 @@ export interface FileRoutesByFullPath {
   '/tools/youtube-qr-generator': typeof ToolsYoutubeQrGeneratorRoute
   '/tools/zomato-qr-generator': typeof ToolsZomatoQrGeneratorRoute
   '/tools/zoom-qr-generator': typeof ToolsZoomQrGeneratorRoute
+  '/blog/': typeof BlogIndexRoute
   '/guides/': typeof GuidesIndexRoute
   '/q/': typeof QIndexRoute
   '/tools/': typeof ToolsIndexRoute
@@ -1145,6 +1159,7 @@ export interface FileRoutesByTo {
   '/$username/services': typeof UsernameServicesRouteWithChildren
   '/$username/wifi': typeof UsernameWifiRoute
   '/moderator': typeof AuthenticatedModeratorRoute
+  '/blog/$slug': typeof BlogSlugRoute
   '/d/$token': typeof DTokenRoute
   '/guides/$slug': typeof GuidesSlugRoute
   '/q/$code': typeof QCodeRoute
@@ -1235,6 +1250,7 @@ export interface FileRoutesByTo {
   '/tools/youtube-qr-generator': typeof ToolsYoutubeQrGeneratorRoute
   '/tools/zomato-qr-generator': typeof ToolsZomatoQrGeneratorRoute
   '/tools/zoom-qr-generator': typeof ToolsZoomQrGeneratorRoute
+  '/blog': typeof BlogIndexRoute
   '/guides': typeof GuidesIndexRoute
   '/q': typeof QIndexRoute
   '/tools': typeof ToolsIndexRoute
@@ -1298,6 +1314,7 @@ export interface FileRoutesById {
   '/$username_/services': typeof UsernameServicesRouteWithChildren
   '/$username_/wifi': typeof UsernameWifiRoute
   '/_authenticated/moderator': typeof AuthenticatedModeratorRoute
+  '/blog/$slug': typeof BlogSlugRoute
   '/d/$token': typeof DTokenRoute
   '/guides/$slug': typeof GuidesSlugRoute
   '/q/$code': typeof QCodeRoute
@@ -1388,6 +1405,7 @@ export interface FileRoutesById {
   '/tools/youtube-qr-generator': typeof ToolsYoutubeQrGeneratorRoute
   '/tools/zomato-qr-generator': typeof ToolsZomatoQrGeneratorRoute
   '/tools/zoom-qr-generator': typeof ToolsZoomQrGeneratorRoute
+  '/blog/': typeof BlogIndexRoute
   '/guides/': typeof GuidesIndexRoute
   '/q/': typeof QIndexRoute
   '/tools/': typeof ToolsIndexRoute
@@ -1451,6 +1469,7 @@ export interface FileRouteTypes {
     | '/$username/services'
     | '/$username/wifi'
     | '/moderator'
+    | '/blog/$slug'
     | '/d/$token'
     | '/guides/$slug'
     | '/q/$code'
@@ -1541,6 +1560,7 @@ export interface FileRouteTypes {
     | '/tools/youtube-qr-generator'
     | '/tools/zomato-qr-generator'
     | '/tools/zoom-qr-generator'
+    | '/blog/'
     | '/guides/'
     | '/q/'
     | '/tools/'
@@ -1600,6 +1620,7 @@ export interface FileRouteTypes {
     | '/$username/services'
     | '/$username/wifi'
     | '/moderator'
+    | '/blog/$slug'
     | '/d/$token'
     | '/guides/$slug'
     | '/q/$code'
@@ -1690,6 +1711,7 @@ export interface FileRouteTypes {
     | '/tools/youtube-qr-generator'
     | '/tools/zomato-qr-generator'
     | '/tools/zoom-qr-generator'
+    | '/blog'
     | '/guides'
     | '/q'
     | '/tools'
@@ -1752,6 +1774,7 @@ export interface FileRouteTypes {
     | '/$username_/services'
     | '/$username_/wifi'
     | '/_authenticated/moderator'
+    | '/blog/$slug'
     | '/d/$token'
     | '/guides/$slug'
     | '/q/$code'
@@ -1842,6 +1865,7 @@ export interface FileRouteTypes {
     | '/tools/youtube-qr-generator'
     | '/tools/zomato-qr-generator'
     | '/tools/zoom-qr-generator'
+    | '/blog/'
     | '/guides/'
     | '/q/'
     | '/tools/'
@@ -1902,6 +1926,7 @@ export interface RootRouteChildren {
   UsernamePayRoute: typeof UsernamePayRoute
   UsernameServicesRoute: typeof UsernameServicesRouteWithChildren
   UsernameWifiRoute: typeof UsernameWifiRoute
+  BlogSlugRoute: typeof BlogSlugRoute
   DTokenRoute: typeof DTokenRoute
   GuidesSlugRoute: typeof GuidesSlugRoute
   QCodeRoute: typeof QCodeRoute
@@ -1992,6 +2017,7 @@ export interface RootRouteChildren {
   ToolsYoutubeQrGeneratorRoute: typeof ToolsYoutubeQrGeneratorRoute
   ToolsZomatoQrGeneratorRoute: typeof ToolsZomatoQrGeneratorRoute
   ToolsZoomQrGeneratorRoute: typeof ToolsZoomQrGeneratorRoute
+  BlogIndexRoute: typeof BlogIndexRoute
   GuidesIndexRoute: typeof GuidesIndexRoute
   QIndexRoute: typeof QIndexRoute
   ToolsIndexRoute: typeof ToolsIndexRoute
@@ -2209,6 +2235,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/moderator'
       preLoaderRoute: typeof AuthenticatedModeratorRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/blog/': {
+      id: '/blog/'
+      path: '/blog'
+      fullPath: '/blog/'
+      preLoaderRoute: typeof BlogIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/blog/$slug': {
+      id: '/blog/$slug'
+      path: '/blog/$slug'
+      fullPath: '/blog/$slug'
+      preLoaderRoute: typeof BlogSlugRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/d/$token': {
       id: '/d/$token'
@@ -3202,6 +3242,7 @@ const rootRouteChildren: RootRouteChildren = {
   UsernamePayRoute: UsernamePayRoute,
   UsernameServicesRoute: UsernameServicesRouteWithChildren,
   UsernameWifiRoute: UsernameWifiRoute,
+  BlogSlugRoute: BlogSlugRoute,
   DTokenRoute: DTokenRoute,
   GuidesSlugRoute: GuidesSlugRoute,
   QCodeRoute: QCodeRoute,
@@ -3292,6 +3333,7 @@ const rootRouteChildren: RootRouteChildren = {
   ToolsYoutubeQrGeneratorRoute: ToolsYoutubeQrGeneratorRoute,
   ToolsZomatoQrGeneratorRoute: ToolsZomatoQrGeneratorRoute,
   ToolsZoomQrGeneratorRoute: ToolsZoomQrGeneratorRoute,
+  BlogIndexRoute: BlogIndexRoute,
   GuidesIndexRoute: GuidesIndexRoute,
   QIndexRoute: QIndexRoute,
   ToolsIndexRoute: ToolsIndexRoute,

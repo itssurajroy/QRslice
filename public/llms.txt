@@ -1,0 +1,38 @@
+# QRslice
+
+> Link-in-bio page and free QR code generator built for creators, cafes, and small businesses in India. Direct UPI tips with 0% platform fee.
+
+## Key Facts
+- Website: https://www.qrslice.com
+- Free Tools: 84 free QR and creator tools at https://www.qrslice.com/tools
+- Pricing (INR):
+  - Free: ₹0 forever (1 creator page, up to 100 links, direct UPI button, WhatsApp button, 512px PNG QR download)
+  - Pro: ₹149/month (₹1,430/year) — high-res 1024px exports without watermark, CSV leads export, extended analytics
+  - Business: ₹299/month (₹2,870/year) — up to 3 link-in-bio profiles, dynamic QR routing
+- Platform fee on UPI tips: 0% (direct bank-to-bank via visitor's UPI app)
+- Hosted page types: menu, services, offers, pay, contact, wifi, event, feedback, book
+- Contact: support@qrslice.com
+
+## Key Pages
+- Home: https://www.qrslice.com/
+- Tools Directory (84 tools): https://www.qrslice.com/tools
+- Pricing: https://www.qrslice.com/pricing
+- Templates: https://www.qrslice.com/templates
+- Blog: https://www.qrslice.com/blog
+- About: https://www.qrslice.com/about
+- Contact: https://www.qrslice.com/contact
+- Privacy Policy: https://www.qrslice.com/privacy
+- Terms of Service: https://www.qrslice.com/terms
+- Refund Policy: https://www.qrslice.com/refund-policy
+
+## Guides & Blog Posts
+- https://www.qrslice.com/blog/upi-payment-qr-code-safety-guide
+- https://www.qrslice.com/blog/link-in-bio-instagram-creators-india
+- https://www.qrslice.com/blog/qr-menu-for-cafes-and-restaurants
+- https://www.qrslice.com/blog/wifi-qr-code-for-guests
+- https://www.qrslice.com/blog/whatsapp-qr-code-for-small-business
+- https://www.qrslice.com/blog/qr-code-for-salon-bookings-and-reviews
+- https://www.qrslice.com/blog/static-vs-dynamic-qr-code
+- https://www.qrslice.com/blog/how-to-print-qr-code-that-scans-first-time
+- https://www.qrslice.com/blog/qr-code-for-freelancers-and-portfolio
+- https://www.qrslice.com/blog/upi-tips-zero-percent-fee-explained
