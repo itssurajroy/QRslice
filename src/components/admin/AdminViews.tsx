@@ -677,7 +677,37 @@ export function Overview() {
               Top 10
             </Badge>
           </div>
-          <div className="overflow-x-auto">
+          {/* Mobile stacked cards (< md) */}
+          <div className="space-y-2.5 md:hidden">
+            {(data.growthMetrics?.topCreatorsByViews ?? []).slice(0, 10).map((c, i) => (
+              <div
+                key={c.id}
+                className="qs-card flex items-center justify-between gap-3 rounded-xl border-2 border-[#DDD3FF] bg-white p-3.5 shadow-[2px_2px_0_#E4DEFF]"
+              >
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-[#4B4763]">#{i + 1}</p>
+                  <a
+                    href={`/${c.username}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-11 items-center text-sm font-extrabold text-[#17142B] hover:text-[#4328D9]"
+                  >
+                    @{c.username}
+                  </a>
+                </div>
+                <div className="flex flex-col items-end gap-1 text-right text-xs">
+                  <Badge variant="outline" className="text-[11px] font-bold uppercase">
+                    {c.plan}
+                  </Badge>
+                  <span className="font-bold tabular-nums text-[#17142B]">
+                    {number(c.views)} views
+                  </span>
+                  <span className="tabular-nums text-[#4B4763]">{number(c.clicks)} clicks</span>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[520px] text-left text-xs">
               <thead className="border-b border-border bg-pale/50 text-muted-foreground">
                 <tr>
@@ -744,7 +774,40 @@ export function Overview() {
               Top 10
             </Badge>
           </div>
-          <div className="overflow-x-auto">
+          {/* Mobile stacked cards (< md) */}
+          <div className="space-y-2.5 md:hidden">
+            {(data.growthMetrics?.topCreatorsByClicks ?? []).slice(0, 10).map((c, i) => {
+              const creatorCtr = c.views > 0 ? ((c.clicks / c.views) * 100).toFixed(1) : "0.0";
+              return (
+                <div
+                  key={c.id}
+                  className="qs-card flex items-center justify-between gap-3 rounded-xl border-2 border-[#DDD3FF] bg-white p-3.5 shadow-[2px_2px_0_#E4DEFF]"
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-[#4B4763]">#{i + 1}</p>
+                    <a
+                      href={`/${c.username}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-11 items-center text-sm font-extrabold text-[#17142B] hover:text-[#4328D9]"
+                    >
+                      @{c.username}
+                    </a>
+                  </div>
+                  <div className="flex flex-col items-end gap-1 text-right text-xs">
+                    <Badge variant="outline" className="text-[11px] font-bold uppercase">
+                      {c.plan}
+                    </Badge>
+                    <span className="font-bold tabular-nums text-[#17142B]">
+                      {number(c.clicks)} clicks
+                    </span>
+                    <span className="tabular-nums text-[#4B4763]">{creatorCtr}% CTR</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[520px] text-left text-xs">
               <thead className="border-b border-border bg-pale/50 text-muted-foreground">
                 <tr>
@@ -821,7 +884,27 @@ export function Overview() {
             </div>
             <Badge variant="outline">{data.growthMetrics.topLinks.length} Tracked</Badge>
           </div>
-          <div className="overflow-x-auto">
+          {/* Mobile stacked cards (< md) */}
+          <div className="space-y-2.5 md:hidden">
+            {data.growthMetrics.topLinks.map((link, idx) => (
+              <div
+                key={link.id}
+                className="qs-card space-y-1.5 rounded-xl border-2 border-[#DDD3FF] bg-white p-3.5 shadow-[2px_2px_0_#E4DEFF]"
+              >
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="font-bold text-[#4B4763]">
+                    #{idx + 1} · @{link.username}
+                  </span>
+                  <span className="font-extrabold tabular-nums text-[#4328D9]">
+                    {number(link.clicks)} clicks
+                  </span>
+                </div>
+                <p className="text-sm font-bold text-[#17142B]">{link.title}</p>
+                <p className="truncate font-mono text-[11px] text-[#4B4763]">{link.url}</p>
+              </div>
+            ))}
+          </div>
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[640px] text-left text-xs">
               <thead className="border-b border-border bg-pale/50 text-muted-foreground">
                 <tr>
