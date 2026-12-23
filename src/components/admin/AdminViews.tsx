@@ -1457,7 +1457,7 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
             )}
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-border bg-card">
+        <div className="overflow-x-auto rounded-2xl border-2 border-[#DDD3FF] bg-white shadow-[3px_3px_0_#E4DEFF]">
           <table className="w-full min-w-[1100px] text-left text-sm">
             <thead className="bg-pale text-muted-foreground">
               <tr>
@@ -2529,7 +2529,7 @@ export function ProfilesView() {
           )}
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-border bg-card">
+        <div className="overflow-x-auto rounded-2xl border-2 border-[#DDD3FF] bg-white shadow-[3px_3px_0_#E4DEFF]">
           <table className="w-full min-w-[850px] text-left text-sm">
             <thead className="bg-pale text-muted-foreground">
               <tr>
@@ -3005,7 +3005,7 @@ export function SubscriptionsManager({ hideKpiCards }: { hideKpiCards?: boolean 
         </div>
 
         {/* Subscribers Table */}
-        <div className="mt-4 overflow-x-auto rounded-xl border border-border">
+        <div className="mt-4 overflow-x-auto rounded-2xl border-2 border-[#DDD3FF] bg-white shadow-[3px_3px_0_#E4DEFF]">
           <table className="w-full min-w-[900px] text-left text-xs">
             <thead className="border-b border-border bg-pale/50 text-muted-foreground">
               <tr>
@@ -3759,7 +3759,7 @@ export function PlansView() {
           </Button>
         </div>
 
-        <div className="overflow-x-auto rounded-xl border border-border">
+        <div className="overflow-x-auto rounded-2xl border-2 border-[#DDD3FF] bg-white shadow-[3px_3px_0_#E4DEFF]">
           <table className="w-full min-w-[560px] text-left text-xs">
             <thead className="border-b border-border bg-pale/50 text-muted-foreground">
               <tr>
@@ -3919,7 +3919,7 @@ export function PlansView() {
           </div>
           <Badge variant="outline">{(data.draftPlans ?? []).length} Plans</Badge>
         </div>
-        <div className="overflow-x-auto rounded-xl border border-border">
+        <div className="overflow-x-auto rounded-2xl border-2 border-[#DDD3FF] bg-white shadow-[3px_3px_0_#E4DEFF]">
           <table className="w-full min-w-[720px] text-left text-xs">
             <thead className="border-b border-border bg-pale/50 text-muted-foreground">
               <tr>
@@ -4595,7 +4595,7 @@ export function AdminSettings() {
             <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
               Configured Checks
             </h4>
-            <div className="overflow-x-auto rounded-xl border border-border">
+            <div className="overflow-x-auto rounded-2xl border-2 border-[#DDD3FF] bg-white shadow-[3px_3px_0_#E4DEFF]">
               <table className="w-full min-w-[560px] text-left text-xs">
                 <thead className="bg-pale/50 text-muted-foreground border-b border-border">
                   <tr>
@@ -4706,7 +4706,7 @@ export function AdminSettings() {
           <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">
             Failed Sign-in Monitor (Hashed IP Anonymized)
           </h4>
-          <div className="overflow-x-auto rounded-xl border border-border">
+          <div className="overflow-x-auto rounded-2xl border-2 border-[#DDD3FF] bg-white shadow-[3px_3px_0_#E4DEFF]">
             <table className="w-full min-w-[640px] text-left text-xs">
               <thead className="bg-pale/50 text-muted-foreground border-b border-border">
                 <tr>
@@ -4829,7 +4829,7 @@ export function AdminSettings() {
             <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
               Active Staff Sessions
             </h4>
-            <div className="overflow-x-auto rounded-xl border border-border">
+            <div className="overflow-x-auto rounded-2xl border-2 border-[#DDD3FF] bg-white shadow-[3px_3px_0_#E4DEFF]">
               <table className="w-full min-w-[620px] text-left text-xs">
                 <thead className="bg-pale/50 text-muted-foreground border-b border-border">
                   <tr>
@@ -4997,7 +4997,7 @@ export function AdminSettings() {
           </Select>
         </div>
 
-        <div className="overflow-x-auto rounded-xl border border-border">
+        <div className="overflow-x-auto rounded-2xl border-2 border-[#DDD3FF] bg-white shadow-[3px_3px_0_#E4DEFF]">
           <table className="w-full min-w-[820px] text-left text-xs">
             <thead className="border-b border-border bg-pale/50 text-muted-foreground">
               <tr>
