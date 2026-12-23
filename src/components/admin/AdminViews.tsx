@@ -1457,298 +1457,343 @@ export function UsersView({ paidOnly = false }: { paidOnly?: boolean }) {
             )}
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border-2 border-[#DDD3FF] bg-white shadow-[3px_3px_0_#E4DEFF]">
-          <table className="w-full min-w-[1100px] text-left text-sm">
-            <thead className="bg-pale text-muted-foreground">
-              <tr>
-                <th scope="col" className="p-4 w-10">
-                  <input
-                    type="checkbox"
-                    className="h-5 w-5 cursor-pointer rounded border-border accent-[#5738F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5738F5] focus-visible:ring-offset-2"
-                    checked={rows.length > 0 && selectedUserIds.size === rows.length}
-                    onChange={toggleSelectAll}
-                    aria-label="Select all creators"
-                  />
-                </th>
-                <th scope="col" className="p-4 font-semibold">
-                  Creator / Account
-                </th>
-                <th scope="col" className="p-4 font-semibold">
-                  Pages
-                </th>
-                <th scope="col" className="p-4 font-semibold">
-                  Plan
-                </th>
-                <th scope="col" className="p-4 font-semibold">
-                  Activity & Source
-                </th>
-                <th scope="col" className="p-4 font-semibold">
-                  Traffic
-                </th>
-                <th scope="col" className="p-4 font-semibold">
-                  Status
-                </th>
-                <th scope="col" className="p-4 font-semibold">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {pagedRows.map((u: any) => {
-                const profiles = data.profiles.filter((p) => p.user_id === u.id);
-                const primary = profiles[0];
-                const totalViews = profiles.reduce((n, p) => n + p.views, 0);
-                const plan = userPlan(data, u.id);
-                const isSelected = selectedUserIds.has(u.id);
-
-                return (
-                  <tr
-                    key={u.id}
-                    className={`transition-colors hover:bg-pale/50 ${isSelected ? "bg-violet-50/50" : ""}`}
-                  >
-                    <td className="p-4">
+        <>
+          {/* Mobile stacked cards (< md) */}
+          <div className="space-y-3 md:hidden">
+            {pagedRows.map((u: any) => {
+              const profiles = data.profiles.filter((p) => p.user_id === u.id);
+              const primary = profiles[0];
+              const totalViews = profiles.reduce((n, p) => n + p.views, 0);
+              const plan = userPlan(data, u.id);
+              const isSelected = selectedUserIds.has(u.id);
+              return (
+                <article
+                  key={u.id}
+                  className={`qs-card space-y-2.5 rounded-2xl border-2 p-4 shadow-[3px_3px_0_#E4DEFF] ${
+                    isSelected ? "border-[#5738F5] bg-[#F4F1FF]" : "border-[#DDD3FF] bg-white"
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-start gap-2.5 min-w-0">
                       <input
                         type="checkbox"
-                        className="h-5 w-5 cursor-pointer rounded border-border accent-[#5738F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5738F5] focus-visible:ring-offset-2"
+                        className="mt-1 h-5 w-5 shrink-0 accent-[#5738F5]"
                         checked={isSelected}
                         onChange={() => toggleSelectUser(u.id)}
                         aria-label={`Select ${u.email}`}
                       />
-                    </td>
-                    <td className="p-4">
-                      <div className="flex flex-col gap-1">
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setDossierUser(u)}
-                            className="rounded-sm text-left font-semibold text-foreground hover:text-[#4328D9] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5738F5]"
-                            title="Click to view full dossier"
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-extrabold text-[#17142B]">
+                          {primary ? `@${primary.username}` : u.name || "Creator"}
+                        </p>
+                        <p className="truncate text-xs text-[#4B4763]">{u.email}</p>
+                      </div>
+                    </div>
+                    <Badge variant="outline" className="shrink-0 text-[11px] font-bold uppercase">
+                      {plan}
+                    </Badge>
+                  </div>
+                  <div className="flex items-center justify-between text-xs text-[#4B4763]">
+                    <span>{profiles.length} page(s)</span>
+                    <span className="font-bold tabular-nums">{number(totalViews)} views</span>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+          <div className="hidden overflow-x-auto rounded-2xl border-2 border-[#DDD3FF] bg-white shadow-[3px_3px_0_#E4DEFF] md:block">
+            <table className="w-full min-w-[1100px] text-left text-sm">
+              <thead className="bg-pale text-muted-foreground">
+                <tr>
+                  <th scope="col" className="p-4 w-10">
+                    <input
+                      type="checkbox"
+                      className="h-5 w-5 cursor-pointer rounded border-border accent-[#5738F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5738F5] focus-visible:ring-offset-2"
+                      checked={rows.length > 0 && selectedUserIds.size === rows.length}
+                      onChange={toggleSelectAll}
+                      aria-label="Select all creators"
+                    />
+                  </th>
+                  <th scope="col" className="p-4 font-semibold">
+                    Creator / Account
+                  </th>
+                  <th scope="col" className="p-4 font-semibold">
+                    Pages
+                  </th>
+                  <th scope="col" className="p-4 font-semibold">
+                    Plan
+                  </th>
+                  <th scope="col" className="p-4 font-semibold">
+                    Activity & Source
+                  </th>
+                  <th scope="col" className="p-4 font-semibold">
+                    Traffic
+                  </th>
+                  <th scope="col" className="p-4 font-semibold">
+                    Status
+                  </th>
+                  <th scope="col" className="p-4 font-semibold">
+                    Actions
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {pagedRows.map((u: any) => {
+                  const profiles = data.profiles.filter((p) => p.user_id === u.id);
+                  const primary = profiles[0];
+                  const totalViews = profiles.reduce((n, p) => n + p.views, 0);
+                  const plan = userPlan(data, u.id);
+                  const isSelected = selectedUserIds.has(u.id);
+
+                  return (
+                    <tr
+                      key={u.id}
+                      className={`transition-colors hover:bg-pale/50 ${isSelected ? "bg-violet-50/50" : ""}`}
+                    >
+                      <td className="p-4">
+                        <input
+                          type="checkbox"
+                          className="h-5 w-5 cursor-pointer rounded border-border accent-[#5738F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5738F5] focus-visible:ring-offset-2"
+                          checked={isSelected}
+                          onChange={() => toggleSelectUser(u.id)}
+                          aria-label={`Select ${u.email}`}
+                        />
+                      </td>
+                      <td className="p-4">
+                        <div className="flex flex-col gap-1">
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setDossierUser(u)}
+                              className="rounded-sm text-left font-semibold text-foreground hover:text-[#4328D9] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5738F5]"
+                              title="Click to view full dossier"
+                            >
+                              {u.name || primary?.display_name || "Creator"}
+                            </button>
+                            {u.flag === "vip" && (
+                              <Badge className="bg-amber-100 text-amber-800 border-amber-300 text-xs">
+                                VIP
+                              </Badge>
+                            )}
+                            {u.flag === "partner" && (
+                              <Badge className="bg-sky-100 text-sky-800 border-sky-300 text-xs">
+                                Partner
+                              </Badge>
+                            )}
+                            {u.flag === "suspicious" && (
+                              <Badge className="bg-rose-100 text-rose-800 border-rose-300 text-xs">
+                                Suspicious
+                              </Badge>
+                            )}
+                            {u.role === "admin" && (
+                              <Badge
+                                variant="outline"
+                                className="border-violet-300 bg-violet-50 text-xs text-violet-700 font-bold"
+                              >
+                                Staff Admin
+                              </Badge>
+                            )}
+                            {u.role === "moderator" && (
+                              <Badge
+                                variant="outline"
+                                className="border-amber-300 bg-amber-50 text-xs text-amber-800 font-bold"
+                              >
+                                Moderator
+                              </Badge>
+                            )}
+                          </div>
+                          <p className="text-xs text-muted-foreground">{u.email}</p>
+                        </div>
+                      </td>
+                      <td className="p-4">
+                        {profiles.length > 0 ? (
+                          <div className="flex flex-wrap gap-1">
+                            {profiles.map((p) => (
+                              <Badge key={p.id} variant="secondary" className="text-xs">
+                                @{p.username}
+                              </Badge>
+                            ))}
+                          </div>
+                        ) : (
+                          <span className="text-muted-foreground text-xs">—</span>
+                        )}
+                      </td>
+                      <td className="p-4">
+                        <Select
+                          value={plan}
+                          disabled={busy || !primary}
+                          onValueChange={(val) => {
+                            if (
+                              (val === "free" || val === "pro" || val === "business") &&
+                              val !== plan
+                            ) {
+                              setPlanChangeDialog({ user: u, plan: val });
+                            }
+                          }}
+                        >
+                          <SelectTrigger
+                            aria-label={`Change plan for ${u.email}`}
+                            className="h-11 w-28 text-xs font-semibold"
                           >
-                            {u.name || primary?.display_name || "Creator"}
-                          </button>
-                          {u.flag === "vip" && (
-                            <Badge className="bg-amber-100 text-amber-800 border-amber-300 text-xs">
-                              VIP
-                            </Badge>
-                          )}
-                          {u.flag === "partner" && (
-                            <Badge className="bg-sky-100 text-sky-800 border-sky-300 text-xs">
-                              Partner
-                            </Badge>
-                          )}
-                          {u.flag === "suspicious" && (
-                            <Badge className="bg-rose-100 text-rose-800 border-rose-300 text-xs">
-                              Suspicious
-                            </Badge>
-                          )}
-                          {u.role === "admin" && (
-                            <Badge
-                              variant="outline"
-                              className="border-violet-300 bg-violet-50 text-xs text-violet-700 font-bold"
-                            >
-                              Staff Admin
-                            </Badge>
-                          )}
-                          {u.role === "moderator" && (
-                            <Badge
-                              variant="outline"
-                              className="border-amber-300 bg-amber-50 text-xs text-amber-800 font-bold"
-                            >
-                              Moderator
-                            </Badge>
-                          )}
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="free">Free</SelectItem>
+                            <SelectItem value="pro">Pro</SelectItem>
+                            <SelectItem value="business">Business</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </td>
+                      <td className="p-4 text-xs">
+                        <div className="space-y-0.5">
+                          <div className="text-muted-foreground">
+                            Active:{" "}
+                            <span className="font-medium text-foreground">
+                              {u.lastActive
+                                ? new Date(u.lastActive).toLocaleDateString("en-IN", {
+                                    day: "numeric",
+                                    month: "short",
+                                  })
+                                : "—"}
+                            </span>
+                          </div>
+                          <div className="text-xs text-muted-foreground flex items-center gap-1">
+                            Source:{" "}
+                            <span className="capitalize font-semibold text-foreground">
+                              {u.signupSource || "—"}
+                            </span>
+                          </div>
                         </div>
-                        <p className="text-xs text-muted-foreground">{u.email}</p>
-                      </div>
-                    </td>
-                    <td className="p-4">
-                      {profiles.length > 0 ? (
-                        <div className="flex flex-wrap gap-1">
-                          {profiles.map((p) => (
-                            <Badge key={p.id} variant="secondary" className="text-xs">
-                              @{p.username}
-                            </Badge>
-                          ))}
+                      </td>
+                      <td className="p-4">
+                        <div className="flex items-center gap-1 font-semibold text-foreground text-xs">
+                          <Eye className="h-3.5 w-3.5 text-muted-foreground" />
+                          {number(totalViews)}
                         </div>
-                      ) : (
-                        <span className="text-muted-foreground text-xs">—</span>
-                      )}
-                    </td>
-                    <td className="p-4">
-                      <Select
-                        value={plan}
-                        disabled={busy || !primary}
-                        onValueChange={(val) => {
-                          if (
-                            (val === "free" || val === "pro" || val === "business") &&
-                            val !== plan
-                          ) {
-                            setPlanChangeDialog({ user: u, plan: val });
-                          }
-                        }}
-                      >
-                        <SelectTrigger
-                          aria-label={`Change plan for ${u.email}`}
-                          className="h-11 w-28 text-xs font-semibold"
-                        >
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="free">Free</SelectItem>
-                          <SelectItem value="pro">Pro</SelectItem>
-                          <SelectItem value="business">Business</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </td>
-                    <td className="p-4 text-xs">
-                      <div className="space-y-0.5">
-                        <div className="text-muted-foreground">
-                          Active:{" "}
-                          <span className="font-medium text-foreground">
-                            {u.lastActive
-                              ? new Date(u.lastActive).toLocaleDateString("en-IN", {
-                                  day: "numeric",
-                                  month: "short",
-                                })
-                              : "—"}
-                          </span>
-                        </div>
-                        <div className="text-xs text-muted-foreground flex items-center gap-1">
-                          Source:{" "}
-                          <span className="capitalize font-semibold text-foreground">
-                            {u.signupSource || "—"}
-                          </span>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="p-4">
-                      <div className="flex items-center gap-1 font-semibold text-foreground text-xs">
-                        <Eye className="h-3.5 w-3.5 text-muted-foreground" />
-                        {number(totalViews)}
-                      </div>
-                    </td>
-                    <td className="p-4">
-                      {u.suspended ? (
-                        <Badge variant="destructive" className="gap-1 text-xs">
-                          <XCircle className="h-3 w-3" /> Suspended
-                        </Badge>
-                      ) : (
-                        <Badge
-                          variant="outline"
-                          className="gap-1 border-emerald-300 text-xs text-emerald-700"
-                        >
-                          <CheckCircle2 className="h-3 w-3" /> Active
-                        </Badge>
-                      )}
-                    </td>
-                    <td className="p-4">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="min-h-11 px-2 text-xs font-semibold"
-                          onClick={() => setDossierUser(u)}
-                          title="View user dossier"
-                        >
-                          Dossier
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="min-h-11 px-2 text-xs"
-                          onClick={() =>
-                            setNoteDialog({
-                              open: true,
-                              user: u,
-                              noteText: "",
-                              flag: u.flag || "standard",
-                            })
-                          }
-                          title="Internal notes and flagging"
-                        >
-                          <Tag className="h-3.5 w-3.5 mr-1" />
-                          Notes
-                        </Button>
-                        {primary && (
+                      </td>
+                      <td className="p-4">
+                        {u.suspended ? (
+                          <Badge variant="destructive" className="gap-1 text-xs">
+                            <XCircle className="h-3 w-3" /> Suspended
+                          </Badge>
+                        ) : (
+                          <Badge
+                            variant="outline"
+                            className="gap-1 border-emerald-300 text-xs text-emerald-700"
+                          >
+                            <CheckCircle2 className="h-3 w-3" /> Active
+                          </Badge>
+                        )}
+                      </td>
+                      <td className="p-4">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="min-h-11 px-2 text-xs font-semibold"
+                            onClick={() => setDossierUser(u)}
+                            title="View user dossier"
+                          >
+                            Dossier
+                          </Button>
                           <Button
                             size="sm"
                             variant="outline"
                             className="min-h-11 px-2 text-xs"
-                            onClick={() => setPreviewUser(u)}
-                            title="Read-only creator preview"
-                          >
-                            <Eye className="h-3.5 w-3.5 mr-1" />
-                            Preview
-                          </Button>
-                        )}
-                        {/* Role Change */}
-                        {u.role !== "admin" ? (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="min-h-11 px-2 text-xs text-violet-700 hover:text-violet-800"
                             onClick={() =>
-                              setRoleDialog({
+                              setNoteDialog({
                                 open: true,
                                 user: u,
-                                targetRole: u.role === "moderator" ? "admin" : "moderator",
+                                noteText: "",
+                                flag: u.flag || "standard",
                               })
                             }
-                            title="Change account role"
+                            title="Internal notes and flagging"
                           >
-                            <UserPlus className="h-3.5 w-3.5 mr-1" />
-                            Role
+                            <Tag className="h-3.5 w-3.5 mr-1" />
+                            Notes
                           </Button>
-                        ) : u.id !== data.account.id ? (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="min-h-11 px-2 text-xs text-rose-700 hover:text-rose-800"
-                            onClick={() =>
-                              setRoleDialog({
-                                open: true,
-                                user: u,
-                                targetRole: "user",
-                              })
-                            }
-                            title="Demote Staff Administrator"
-                          >
-                            <UserMinus className="h-3.5 w-3.5 mr-1" />
-                            Demote
-                          </Button>
-                        ) : null}
+                          {primary && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="min-h-11 px-2 text-xs"
+                              onClick={() => setPreviewUser(u)}
+                              title="Read-only creator preview"
+                            >
+                              <Eye className="h-3.5 w-3.5 mr-1" />
+                              Preview
+                            </Button>
+                          )}
+                          {/* Role Change */}
+                          {u.role !== "admin" ? (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="min-h-11 px-2 text-xs text-violet-700 hover:text-violet-800"
+                              onClick={() =>
+                                setRoleDialog({
+                                  open: true,
+                                  user: u,
+                                  targetRole: u.role === "moderator" ? "admin" : "moderator",
+                                })
+                              }
+                              title="Change account role"
+                            >
+                              <UserPlus className="h-3.5 w-3.5 mr-1" />
+                              Role
+                            </Button>
+                          ) : u.id !== data.account.id ? (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="min-h-11 px-2 text-xs text-rose-700 hover:text-rose-800"
+                              onClick={() =>
+                                setRoleDialog({
+                                  open: true,
+                                  user: u,
+                                  targetRole: "user",
+                                })
+                              }
+                              title="Demote Staff Administrator"
+                            >
+                              <UserMinus className="h-3.5 w-3.5 mr-1" />
+                              Demote
+                            </Button>
+                          ) : null}
 
-                        {/* Suspension control with Dialog confirmation (A5) */}
-                        {u.role !== "admin" ? (
-                          <Button
-                            size="sm"
-                            variant={u.suspended ? "default" : "outline"}
-                            className="min-h-11 px-2 text-xs font-semibold"
-                            disabled={busy}
-                            onClick={() =>
-                              setSuspendDialog({
-                                open: true,
-                                user: u,
-                                action: u.suspended ? "restore" : "suspend",
-                                reason: "",
-                              })
-                            }
-                          >
-                            {u.suspended ? "Restore" : "Suspend"}
-                          </Button>
-                        ) : (
-                          <Badge variant="outline" className="text-xs text-muted-foreground">
-                            Protected
-                          </Badge>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                          {/* Suspension control with Dialog confirmation (A5) */}
+                          {u.role !== "admin" ? (
+                            <Button
+                              size="sm"
+                              variant={u.suspended ? "default" : "outline"}
+                              className="min-h-11 px-2 text-xs font-semibold"
+                              disabled={busy}
+                              onClick={() =>
+                                setSuspendDialog({
+                                  open: true,
+                                  user: u,
+                                  action: u.suspended ? "restore" : "suspend",
+                                  reason: "",
+                                })
+                              }
+                            >
+                              {u.suspended ? "Restore" : "Suspend"}
+                            </Button>
+                          ) : (
+                            <Badge variant="outline" className="text-xs text-muted-foreground">
+                              Protected
+                            </Badge>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
 
       {rows.length > 0 && (
@@ -2529,121 +2574,157 @@ export function ProfilesView() {
           )}
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border-2 border-[#DDD3FF] bg-white shadow-[3px_3px_0_#E4DEFF]">
-          <table className="w-full min-w-[850px] text-left text-sm">
-            <thead className="bg-pale text-muted-foreground">
-              <tr>
-                {[
-                  "Handle & Display Name",
-                  "Account Owner",
-                  "Plan",
-                  "Engagement Stats",
-                  "Status",
-                  "Actions",
-                ].map((t) => (
-                  <th scope="col" key={t} className="p-4 font-semibold">
-                    {t}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {pagedProfiles.map((p) => {
-                const owner = data.users.find((u) => u.id === p.user_id);
-                return (
-                  <tr key={p.id} className="transition-colors hover:bg-pale/50">
-                    <td className="p-4">
-                      <div>
-                        <div className="flex items-center gap-1.5 font-bold text-foreground">
-                          <span>@{p.username}</span>
+        <>
+          {/* Mobile stacked cards (< md) */}
+          <div className="space-y-3 md:hidden">
+            {pagedProfiles.map((p) => {
+              const owner = data.users.find((u) => u.id === p.user_id);
+              return (
+                <article
+                  key={p.id}
+                  className="qs-card space-y-2 rounded-2xl border-2 border-[#DDD3FF] bg-white p-4 shadow-[3px_3px_0_#E4DEFF]"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-extrabold text-[#17142B]">
+                        @{p.username}
+                      </p>
+                      <p className="truncate text-xs text-[#4B4763]">
+                        {p.display_name || "Untitled Page"}
+                      </p>
+                    </div>
+                    <Badge variant="outline" className="shrink-0 text-[11px] font-bold capitalize">
+                      {p.plan}
+                    </Badge>
+                  </div>
+                  <div className="flex items-center justify-between text-xs text-[#4B4763]">
+                    <span className="truncate">{owner?.email || "—"}</span>
+                    <span className="shrink-0 font-bold tabular-nums">
+                      {number(p.views)} views · {number(p.clicks)} clicks
+                    </span>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+          <div className="hidden overflow-x-auto rounded-2xl border-2 border-[#DDD3FF] bg-white shadow-[3px_3px_0_#E4DEFF] md:block">
+            <table className="w-full min-w-[850px] text-left text-sm">
+              <thead className="bg-pale text-muted-foreground">
+                <tr>
+                  {[
+                    "Handle & Display Name",
+                    "Account Owner",
+                    "Plan",
+                    "Engagement Stats",
+                    "Status",
+                    "Actions",
+                  ].map((t) => (
+                    <th scope="col" key={t} className="p-4 font-semibold">
+                      {t}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {pagedProfiles.map((p) => {
+                  const owner = data.users.find((u) => u.id === p.user_id);
+                  return (
+                    <tr key={p.id} className="transition-colors hover:bg-pale/50">
+                      <td className="p-4">
+                        <div>
+                          <div className="flex items-center gap-1.5 font-bold text-foreground">
+                            <span>@{p.username}</span>
+                          </div>
+                          <p className="text-xs text-muted-foreground">
+                            {p.display_name || "Untitled Page"}
+                          </p>
                         </div>
-                        <p className="text-xs text-muted-foreground">
-                          {p.display_name || "Untitled Page"}
-                        </p>
-                      </div>
-                    </td>
-                    <td className="p-4">
-                      <p className="font-medium text-foreground">{owner?.name || "Creator"}</p>
-                      <p className="text-xs text-muted-foreground">{owner?.email || "—"}</p>
-                    </td>
-                    <td className="p-4">
-                      <Badge variant="outline" className="capitalize font-semibold">
-                        {p.plan}
-                      </Badge>
-                    </td>
-                    <td className="p-4">
-                      <div className="flex items-center gap-3 text-xs">
-                        <span className="flex items-center gap-1" title="Total Views">
-                          <Eye className="h-3.5 w-3.5 text-muted-foreground" />
-                          <strong className="tabular-nums">{number(p.views)}</strong>
-                        </span>
-                        <span className="flex items-center gap-1" title="Link Clicks">
-                          <MousePointerClick className="h-3.5 w-3.5 text-muted-foreground" />
-                          <strong className="tabular-nums">{number(p.clicks)}</strong>
-                        </span>
-                        <span
-                          className="flex items-center gap-1 text-muted-foreground"
-                          title="Total Blocks"
-                        >
-                          <Layers className="h-3.5 w-3.5" />
-                          {number(p.links)}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="p-4">
-                      <Badge
-                        variant={p.active ? "outline" : "secondary"}
-                        className={
-                          p.active ? "border-emerald-300 text-emerald-700" : "text-muted-foreground"
-                        }
-                      >
-                        {p.active ? "Public" : "Deactivated"}
-                      </Badge>
-                    </td>
-                    <td className="p-4">
-                      <div className="flex items-center gap-2">
-                        <Button
-                          size="icon"
-                          variant="outline"
-                          className="h-11 w-11"
-                          aria-label={`Open live @${p.username}`}
-                          asChild
-                        >
-                          <a
-                            href={`/${p.username}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            aria-label={`Open live @${p.username}`}
-                            title={`Open live @${p.username}`}
+                      </td>
+                      <td className="p-4">
+                        <p className="font-medium text-foreground">{owner?.name || "Creator"}</p>
+                        <p className="text-xs text-muted-foreground">{owner?.email || "—"}</p>
+                      </td>
+                      <td className="p-4">
+                        <Badge variant="outline" className="capitalize font-semibold">
+                          {p.plan}
+                        </Badge>
+                      </td>
+                      <td className="p-4">
+                        <div className="flex items-center gap-3 text-xs">
+                          <span className="flex items-center gap-1" title="Total Views">
+                            <Eye className="h-3.5 w-3.5 text-muted-foreground" />
+                            <strong className="tabular-nums">{number(p.views)}</strong>
+                          </span>
+                          <span className="flex items-center gap-1" title="Link Clicks">
+                            <MousePointerClick className="h-3.5 w-3.5 text-muted-foreground" />
+                            <strong className="tabular-nums">{number(p.clicks)}</strong>
+                          </span>
+                          <span
+                            className="flex items-center gap-1 text-muted-foreground"
+                            title="Total Blocks"
                           >
-                            <ExternalLink className="h-4 w-4" />
-                          </a>
-                        </Button>
-                        {/* Deactivate confirmation dialog (A5) */}
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="min-h-11 text-xs font-semibold"
-                          disabled={busy}
-                          onClick={() =>
-                            setDeactivateDialog({
-                              open: true,
-                              profile: p,
-                              action: p.active ? "deactivate" : "reactivate",
-                              reason: "",
-                            })
+                            <Layers className="h-3.5 w-3.5" />
+                            {number(p.links)}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="p-4">
+                        <Badge
+                          variant={p.active ? "outline" : "secondary"}
+                          className={
+                            p.active
+                              ? "border-emerald-300 text-emerald-700"
+                              : "text-muted-foreground"
                           }
                         >
-                          {p.active ? "Deactivate" : "Reactivate"}
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                          {p.active ? "Public" : "Deactivated"}
+                        </Badge>
+                      </td>
+                      <td className="p-4">
+                        <div className="flex items-center gap-2">
+                          <Button
+                            size="icon"
+                            variant="outline"
+                            className="h-11 w-11"
+                            aria-label={`Open live @${p.username}`}
+                            asChild
+                          >
+                            <a
+                              href={`/${p.username}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              aria-label={`Open live @${p.username}`}
+                              title={`Open live @${p.username}`}
+                            >
+                              <ExternalLink className="h-4 w-4" />
+                            </a>
+                          </Button>
+                          {/* Deactivate confirmation dialog (A5) */}
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="min-h-11 text-xs font-semibold"
+                            disabled={busy}
+                            onClick={() =>
+                              setDeactivateDialog({
+                                open: true,
+                                profile: p,
+                                action: p.active ? "deactivate" : "reactivate",
+                                reason: "",
+                              })
+                            }
+                          >
+                            {p.active ? "Deactivate" : "Reactivate"}
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
 
       {filteredProfiles.length > 0 && (
@@ -3004,8 +3085,37 @@ export function SubscriptionsManager({ hideKpiCards }: { hideKpiCards?: boolean 
           </div>
         </div>
 
+        {/* Mobile stacked cards (< md) */}
+        <div className="mt-4 space-y-3 md:hidden">
+          {pagedSubs.map((sub) => (
+            <article
+              key={sub.id}
+              className="qs-card space-y-2 rounded-2xl border-2 border-[#DDD3FF] bg-white p-4 shadow-[3px_3px_0_#E4DEFF]"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-extrabold text-[#17142B]">{sub.user_email}</p>
+                  <p className="font-mono text-xs text-[#4B4763]">
+                    {sub.username ? `@${sub.username}` : `UID: ${sub.user_id.slice(0, 8)}...`}
+                  </p>
+                </div>
+                <span className="shrink-0 font-extrabold tabular-nums text-[#4328D9]">
+                  {currency(sub.amount_inr)}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <Badge variant="outline" className="capitalize font-bold">
+                  {sub.plan} · {sub.billing_cycle}
+                </Badge>
+                <span className="rounded-full bg-[#F4F1FF] px-2.5 py-0.5 text-[11px] font-bold capitalize text-[#4328D9]">
+                  {sub.status}
+                </span>
+              </div>
+            </article>
+          ))}
+        </div>
         {/* Subscribers Table */}
-        <div className="mt-4 overflow-x-auto rounded-2xl border-2 border-[#DDD3FF] bg-white shadow-[3px_3px_0_#E4DEFF]">
+        <div className="mt-4 hidden overflow-x-auto rounded-2xl border-2 border-[#DDD3FF] bg-white shadow-[3px_3px_0_#E4DEFF] md:block">
           <table className="w-full min-w-[900px] text-left text-xs">
             <thead className="border-b border-border bg-pale/50 text-muted-foreground">
               <tr>
