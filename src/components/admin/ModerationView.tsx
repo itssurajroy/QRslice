@@ -385,7 +385,43 @@ export function ModerationView() {
             </div>
           ) : (
             <>
-              <div className="overflow-x-auto rounded-2xl border border-[#EEEAFE] bg-white shadow-sm">
+              {/* Mobile stacked cards (< md) */}
+              <div className="space-y-3 md:hidden">
+                {paginate(filteredPending, pendingPage).map((rep) => (
+                  <article
+                    key={rep.id}
+                    className="qs-card space-y-3 rounded-2xl border-2 border-[#DDD3FF] bg-white p-4 shadow-[3px_3px_0_#E4DEFF]"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-extrabold text-[#17142B]">@{rep.username}</p>
+                        {rep.details && (
+                          <p className="mt-1 line-clamp-2 text-xs text-[#4B4763]">
+                            "{rep.details}"
+                          </p>
+                        )}
+                      </div>
+                      <Badge
+                        variant="outline"
+                        className="shrink-0 border-rose-200 bg-rose-50 text-xs text-rose-700"
+                      >
+                        {rep.reason}
+                      </Badge>
+                    </div>
+                    <div className="flex items-center justify-between text-xs text-[#4B4763]">
+                      <span className="truncate">{rep.reporterEmail}</span>
+                      <span className="shrink-0">
+                        {new Date(rep.createdAt).toLocaleDateString("en-IN", {
+                          day: "numeric",
+                          month: "short",
+                        })}
+                      </span>
+                    </div>
+                  </article>
+                ))}
+              </div>
+
+              <div className="hidden overflow-x-auto rounded-2xl border-2 border-[#DDD3FF] bg-white shadow-[3px_3px_0_#E4DEFF] md:block">
                 <table className="w-full min-w-[700px] text-left text-xs">
                   <thead className="border-b border-[#EEEAFE] bg-[#F4F1FF] text-[#17142B]">
                     <tr>
@@ -584,7 +620,36 @@ export function ModerationView() {
             </div>
           ) : (
             <>
-              <div className="overflow-x-auto rounded-2xl border border-[#EEEAFE] bg-white shadow-sm">
+              {/* Mobile stacked cards (< md) */}
+              <div className="space-y-3 md:hidden">
+                {paginate(filteredResolved, resolvedPage).map((rep) => (
+                  <article
+                    key={rep.id}
+                    className="qs-card space-y-2 rounded-2xl border-2 border-[#DDD3FF] bg-white p-4 shadow-[3px_3px_0_#E4DEFF]"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <p className="text-sm font-extrabold text-[#17142B]">@{rep.username}</p>
+                      <Badge
+                        variant={rep.status === "resolved" ? "secondary" : "outline"}
+                        className="shrink-0 text-xs capitalize"
+                      >
+                        {rep.status}
+                      </Badge>
+                    </div>
+                    <div className="flex items-center justify-between text-xs text-[#4B4763]">
+                      <span>{rep.reason}</span>
+                      <span>
+                        {new Date(rep.createdAt).toLocaleDateString("en-IN", {
+                          day: "numeric",
+                          month: "short",
+                        })}
+                      </span>
+                    </div>
+                  </article>
+                ))}
+              </div>
+
+              <div className="hidden overflow-x-auto rounded-2xl border-2 border-[#DDD3FF] bg-white shadow-[3px_3px_0_#E4DEFF] md:block">
                 <table className="w-full min-w-[700px] text-left text-xs">
                   <thead className="border-b border-[#EEEAFE] bg-[#F4F1FF] text-[#17142B]">
                     <tr>

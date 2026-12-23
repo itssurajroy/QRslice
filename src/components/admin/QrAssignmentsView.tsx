@@ -597,8 +597,48 @@ export function QrAssignmentsView() {
           </p>
         </div>
 
-        {/* Inventory table */}
-        <div className="mt-5 overflow-x-auto rounded-2xl ring-1 ring-[#E4DEFF]">
+        {/* Mobile stacked cards (< md) */}
+        <div className="mt-5 space-y-3 md:hidden">
+          {rows.map((row) => (
+            <article
+              key={row.id}
+              onClick={() => setDetailId(row.id)}
+              className={`qs-card cursor-pointer space-y-3 rounded-2xl border-2 p-4 shadow-[3px_3px_0_#E4DEFF] transition ${
+                detailId === row.id ? "border-[#5738F5] bg-[#F4F1FF]" : "border-[#DDD3FF] bg-white"
+              }`}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <input
+                    type="checkbox"
+                    aria-label={`Select code ${row.code}`}
+                    className="mt-1 h-5 w-5 shrink-0 accent-[#5738F5]"
+                    checked={selected.has(row.id)}
+                    onClick={(e) => e.stopPropagation()}
+                    onChange={() => toggle(row.id)}
+                  />
+                  <div className="min-w-0">
+                    <p className="font-mono text-sm font-extrabold text-[#17142B]">{row.code}</p>
+                    <p className="truncate text-xs text-[#4B4763]">
+                      {qrCodeDisplay(row.code)}
+                      {row.label ? ` · ${row.label}` : ""}
+                    </p>
+                  </div>
+                </div>
+                <span className="shrink-0 rounded-full border border-[#DDD3FF] bg-[#F4F1FF] px-2.5 py-0.5 text-[11px] font-bold text-[#4328D9] uppercase">
+                  {row.status}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#4B4763]">
+                <span className="font-semibold text-[#17142B]">{row.product_type}</span>
+                <span className="font-bold tabular-nums">{row.scans_count ?? 0} scans</span>
+              </div>
+            </article>
+          ))}
+        </div>
+
+        {/* Inventory table (desktop >= md) */}
+        <div className="mt-5 hidden overflow-x-auto rounded-2xl border-2 border-[#DDD3FF] shadow-[3px_3px_0_#E4DEFF] md:block">
           <table className="w-full min-w-[72rem] text-left text-sm">
             <thead className="bg-[#F4F1FF] text-xs font-extrabold uppercase tracking-wide text-[#4328D9]">
               <tr>
