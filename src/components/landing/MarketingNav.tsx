@@ -553,6 +553,15 @@ export function MarketingNav() {
               </div>
 
               <Link
+                to="/blog"
+                onClick={() => setMobileOpen(false)}
+                className="flex items-center justify-between rounded-2xl px-4 py-3.5 text-base font-bold tracking-tight text-[#17142B] transition-colors hover:bg-[#EEEAFE]/70"
+              >
+                Blog
+                <ArrowRight className="h-4 w-4 text-[#5738F5]" />
+              </Link>
+
+              <Link
                 to="/about"
                 onClick={() => setMobileOpen(false)}
                 className="flex items-center justify-between rounded-2xl px-4 py-3.5 text-base font-bold tracking-tight text-[#17142B] transition-colors hover:bg-[#EEEAFE]/70"
@@ -822,6 +831,10 @@ export function MarketingFooter({ hideCta = false }: { hideCta?: boolean }) {
             >
               support@qrslice.com
             </a>{" "}
+            ·{" "}
+            <Link to="/blog" className="font-semibold text-[#4328D9] hover:underline">
+              Blog
+            </Link>{" "}
             ·{" "}
             <Link to="/help" className="font-semibold text-[#4328D9] hover:underline">
               Help Centre
