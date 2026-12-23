@@ -496,7 +496,76 @@ export function AnnouncementsView() {
           </div>
         ) : (
           <>
-            <div className="overflow-x-auto rounded-2xl border border-[#EEEAFE] bg-white shadow-sm">
+            {/* Mobile stacked cards (< md) */}
+            <div className="space-y-3 md:hidden">
+              {pageAnnouncements.map((anc) => (
+                <article
+                  key={anc.id}
+                  className="qs-card space-y-3 rounded-2xl border-2 border-[#DDD3FF] bg-white p-4 shadow-[3px_3px_0_#E4DEFF]"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-extrabold text-[#17142B]">{anc.title}</h3>
+                      <p className="mt-1 line-clamp-2 text-xs text-[#4B4763]">{anc.message}</p>
+                    </div>
+                    <Badge
+                      variant={anc.status === "published" ? "default" : "outline"}
+                      className={`shrink-0 gap-1 text-xs capitalize ${
+                        anc.status === "published"
+                          ? "bg-emerald-700"
+                          : "border-violet-300 text-violet-700"
+                      }`}
+                    >
+                      {anc.status === "published" ? (
+                        <CheckCircle2 className="h-3 w-3" />
+                      ) : (
+                        <Clock className="h-3 w-3" />
+                      )}
+                      {anc.status}
+                    </Badge>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <Badge
+                      variant="outline"
+                      className="border-violet-200 bg-violet-50 text-xs text-violet-800 capitalize"
+                    >
+                      {anc.audience === "all" ? "All Users" : `${anc.audience} Tier`}
+                    </Badge>
+                    <Badge
+                      variant={
+                        anc.severity === "critical"
+                          ? "destructive"
+                          : anc.severity === "warning"
+                            ? "secondary"
+                            : "outline"
+                      }
+                      className="text-xs capitalize"
+                    >
+                      {anc.severity}
+                    </Badge>
+                    <span className="text-muted-foreground">
+                      {anc.status === "scheduled" && anc.scheduledFor
+                        ? new Date(anc.scheduledFor).toLocaleString("en-IN")
+                        : new Date(anc.createdAt).toLocaleDateString("en-IN")}
+                    </span>
+                  </div>
+                  <div className="border-t border-rose-100 pt-3">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => setDeleteTarget(anc)}
+                      className="h-11 w-full rounded-xl border-2 border-rose-200 text-xs font-bold text-rose-700 hover:bg-rose-50"
+                    >
+                      Delete announcement
+                    </Button>
+                  </div>
+                </article>
+              ))}
+            </div>
+
+            {/* Desktop dense table (>= md) */}
+            <div className="hidden overflow-x-auto rounded-2xl border-2 border-[#DDD3FF] bg-white shadow-[3px_3px_0_#E4DEFF] md:block">
               <table className="w-full min-w-[700px] text-left text-xs">
                 <thead className="border-b border-[#EEEAFE] bg-[#F4F1FF] text-[#17142B]">
                   <tr>

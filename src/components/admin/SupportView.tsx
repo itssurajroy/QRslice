@@ -324,7 +324,58 @@ export function SupportView() {
         </div>
       ) : (
         <>
-          <div className="overflow-x-auto rounded-2xl border border-[#EEEAFE] bg-white shadow-sm">
+          {/* Mobile stacked cards (< md) */}
+          <div className="space-y-3 md:hidden">
+            {pageTickets.map((t) => (
+              <article
+                key={t.id}
+                className="qs-card space-y-3 rounded-2xl border-2 border-[#DDD3FF] bg-white p-4 shadow-[3px_3px_0_#E4DEFF]"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-bold text-[#4328D9]">{t.userEmail}</p>
+                    <h3 className="mt-1 text-sm font-extrabold text-[#17142B]">{t.subject}</h3>
+                  </div>
+                  <Badge
+                    variant="outline"
+                    className={`shrink-0 text-xs capitalize ${
+                      t.status === "open"
+                        ? "border-amber-300 bg-amber-50 text-amber-800"
+                        : t.status === "answered"
+                          ? "border-emerald-300 bg-emerald-50 text-emerald-800"
+                          : "border-slate-300 bg-slate-50 text-slate-700"
+                    }`}
+                  >
+                    {t.status}
+                  </Badge>
+                </div>
+                <div className="flex items-center justify-between text-xs text-[#4B4763]">
+                  <span>
+                    {t.replies.length} {t.replies.length === 1 ? "reply" : "replies"}
+                  </span>
+                  <span>
+                    {new Date(t.createdAt).toLocaleDateString("en-IN", {
+                      day: "numeric",
+                      month: "short",
+                    })}
+                  </span>
+                </div>
+                <Button
+                  type="button"
+                  onClick={() => {
+                    setSelectedTicketId(t.id);
+                    setReplyText("");
+                  }}
+                  className="h-11 w-full rounded-xl border-2 border-[#17142B] bg-[#5738F5] text-xs font-bold text-white shadow-[2px_2px_0_#17142B] hover:bg-[#4328D9]"
+                >
+                  View Thread →
+                </Button>
+              </article>
+            ))}
+          </div>
+
+          {/* Desktop dense table (>= md) */}
+          <div className="hidden overflow-x-auto rounded-2xl border-2 border-[#DDD3FF] bg-white shadow-[3px_3px_0_#E4DEFF] md:block">
             <table className="w-full min-w-[700px] text-left text-xs">
               <thead className="border-b border-[#EEEAFE] bg-[#F4F1FF] text-[#17142B]">
                 <tr>
