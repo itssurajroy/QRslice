@@ -171,17 +171,17 @@ export function ToolHero({
   chips?: string[];
 }) {
   return (
-    <section className="pb-8 pt-10 text-center md:pb-12 md:pt-16">
+    <section className="border-b-2 border-[#DDD3FF] bg-[#FBFAFF] pb-8 pt-10 text-center md:pb-12 md:pt-14">
       <div className="mx-auto w-full max-w-[1400px] px-4 sm:px-6 lg:px-10">
         {badge && (
-          <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-[#DDD6FE] bg-white px-4 py-1.5 text-xs font-extrabold uppercase tracking-wider text-[#4328D9]">
+          <p className="mb-5 inline-flex items-center gap-2 rounded-full border-2 border-[#17142B] bg-white px-4 py-1.5 text-xs font-extrabold uppercase tracking-wider text-[#4328D9] shadow-[2px_2px_0_#5738F5]">
             {badge}
           </p>
         )}
-        <h1 className="mx-auto max-w-4xl text-balance text-[2rem] font-black leading-[1.08] tracking-tight text-[#17142B] sm:text-4xl md:text-5xl">
+        <h1 className="mx-auto max-w-4xl text-balance text-[2rem] font-black leading-[1.06] tracking-[-0.03em] text-[#17142B] sm:text-4xl md:text-5xl">
           {title}
         </h1>
-        <p className="mx-auto mt-4 max-w-2xl text-pretty text-base font-medium leading-relaxed text-[#4B4566] md:text-lg">
+        <p className="mx-auto mt-4 max-w-2xl text-pretty text-base font-medium leading-relaxed text-[#4B4763] md:text-lg">
           {subtitle}
         </p>
         {chips && chips.length > 0 && (
@@ -189,7 +189,7 @@ export function ToolHero({
             {chips.map((chip) => (
               <li
                 key={chip}
-                className="rounded-full border border-[#DDD6FE] bg-white px-3.5 py-1.5 text-xs font-extrabold text-[#4328D9]"
+                className="rounded-xl border-2 border-[#DDD3FF] bg-white px-3.5 py-1.5 text-xs font-extrabold text-[#4328D9] shadow-[2px_2px_0_#E4DEFF]"
               >
                 {chip}
               </li>
