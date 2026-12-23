@@ -146,23 +146,23 @@ export function HostedPagesEditor() {
   );
 
   return (
-    <div className="space-y-6">
-      <div>
+    <div className="min-w-0 space-y-6">
+      <header className="border-b-2 border-[#DDD3FF] pb-6">
         <h1 className="text-3xl font-black tracking-[-0.03em] text-[#17142B] sm:text-4xl">
           Hosted pages
         </h1>
-        <p className="mt-1 max-w-2xl text-sm font-medium leading-relaxed text-[#6B6584]">
+        <p className="mt-1 max-w-2xl text-sm font-medium leading-relaxed text-[#4B4763]">
           Menu, services, pay, contact, WiFi, offers, event, feedback and booking pages hosted
           directly on your QRslice link — no separate website needed.{" "}
           {limits.paid
             ? "Your plan includes unlimited pages and items with no QRslice branding."
             : `Free includes 1 page of each type and ${limits.itemsPerPage} items per page, with a small “Made with QRslice” footer. Pro (₹149/month) removes both limits and the branding.`}
         </p>
-      </div>
+      </header>
 
       <nav
         aria-label="Hosted page types"
-        className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex gap-2 overflow-x-auto pb-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {HOSTED_TYPES.map((option) => {
           const live =
@@ -177,10 +177,10 @@ export function HostedPagesEditor() {
                 setType(option);
                 setSelectedId("auto");
               }}
-              className={`flex min-h-11 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-extrabold transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#5738F5]/30 ${
+              className={`flex min-h-11 shrink-0 items-center gap-2 rounded-xl border-2 px-4 text-sm font-extrabold transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#5738F5]/30 ${
                 type === option
-                  ? "bg-[#5738F5] text-white shadow-sm"
-                  : "border border-[#DDD3FF] bg-white text-[#4328D9] hover:bg-[#EEEAFE]"
+                  ? "border-[#17142B] bg-[#5738F5] text-white shadow-[2px_2px_0_#17142B]"
+                  : "border-[#DDD3FF] bg-white text-[#4328D9] hover:border-[#5738F5]/60 hover:bg-[#EEEAFE]"
               }`}
             >
               {HOSTED_TYPE_META[option].label}
@@ -197,8 +197,8 @@ export function HostedPagesEditor() {
 
       {query.isLoading ? (
         <div className="space-y-4">
-          <Skeleton className="h-40 rounded-2xl" />
-          <Skeleton className="h-64 rounded-2xl" />
+          <Skeleton className="h-40 rounded-2xl border-2 border-[#DDD3FF]" />
+          <Skeleton className="h-64 rounded-2xl border-2 border-[#DDD3FF]" />
         </div>
       ) : query.isError ? (
         <div className={cardCls} role="alert">
