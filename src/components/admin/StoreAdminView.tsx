@@ -523,143 +523,166 @@ export function StoreAdminView() {
               )}
             </div>
           ) : (
-            <div className="overflow-x-auto rounded-2xl border border-border bg-card shadow-xs">
-              <table className="w-full min-w-[780px] text-left text-xs">
-                <thead className="border-b border-border bg-pale/50 font-bold text-muted-foreground">
-                  <tr>
-                    <th scope="col" className="px-4 py-3">
-                      Creator
-                    </th>
-                    <th scope="col" className="px-4 py-3">
-                      Amount
-                    </th>
-                    <th scope="col" className="px-4 py-3">
-                      Method & Details
-                    </th>
-                    <th scope="col" className="px-4 py-3">
-                      Requested Date
-                    </th>
-                    <th scope="col" className="px-4 py-3">
-                      Status
-                    </th>
-                    <th scope="col" className="px-4 py-3">
-                      Note
-                    </th>
-                    <th scope="col" className="px-4 py-3 text-right">
-                      Actions
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {pagedPayouts.pageItems.map((p) => (
-                    <tr key={p.id} className="hover:bg-pale/30 transition-colors">
-                      <td className="px-4 py-3.5">
-                        <span className="font-bold text-foreground">@{p.profileUsername}</span>
-                      </td>
-                      <td className="px-4 py-3.5 font-extrabold tabular-nums text-foreground">
+            <>
+              <div className="space-y-3 md:hidden">
+                {pagedPayouts.pageItems.map((p) => (
+                  <article
+                    key={p.id}
+                    className="qs-card space-y-2 rounded-2xl border-2 border-[#DDD3FF] bg-white p-4 shadow-[3px_3px_0_#E4DEFF]"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="text-sm font-extrabold text-[#17142B]">
+                        @{p.profileUsername}
+                      </span>
+                      <span className="text-sm font-black tabular-nums text-[#4328D9]">
                         ₹{p.amountRupees.toLocaleString("en-IN")}
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <div className="space-y-0.5">
-                          <div className="flex items-center gap-1.5 font-semibold text-foreground">
-                            {p.payoutMethod === "upi" ? (
-                              <span className="inline-flex items-center gap-1 text-violet-primary">
-                                <Smartphone className="h-3 w-3" /> UPI
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 text-foreground">
-                                <Building2 className="h-3 w-3" /> Bank
-                              </span>
-                            )}
-                            <span className="text-xs text-muted-foreground">
-                              ({p.payoutAccountHolder})
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-1 font-mono text-xs text-muted-foreground">
-                            <span className="truncate max-w-[200px]" title={p.payoutDestination}>
-                              {p.payoutDestination}
-                            </span>
-                            {p.payoutDestination && (
-                              <button
-                                type="button"
-                                aria-label={`Copy payout destination for @${p.profileUsername}`}
-                                title="Copy account details"
-                                onClick={() => {
-                                  if (!p.payoutDestination) return;
-                                  navigator.clipboard.writeText(p.payoutDestination);
-                                  toast.success("Copied payout destination to clipboard");
-                                }}
-                                className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground transition hover:bg-[#EEEAFE] hover:text-[#4328D9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5738F5]"
-                              >
-                                <Copy className="h-3.5 w-3.5" aria-hidden />
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3.5 text-muted-foreground">
-                        {new Date(p.requested_at).toLocaleDateString("en-IN", {
-                          day: "numeric",
-                          month: "short",
-                          year: "numeric",
-                        })}
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <Badge
-                          variant="outline"
-                          className={
-                            p.status === "paid"
-                              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                              : p.status === "rejected"
-                                ? "bg-rose-50 text-rose-700 border-rose-200"
-                                : "bg-amber-50 text-amber-700 border-amber-200"
-                          }
-                        >
-                          <span className="capitalize">{p.status}</span>
-                        </Badge>
-                      </td>
-                      <td
-                        className="px-4 py-3.5 text-muted-foreground max-w-xs truncate"
-                        title={p.note || undefined}
-                      >
-                        {p.note || "—"}
-                      </td>
-                      <td className="px-4 py-3.5 text-right space-x-2">
-                        {p.status === "requested" && (
-                          <>
-                            <Button
-                              size="sm"
-                              disabled={isSubmitting}
-                              onClick={() =>
-                                setPaidTarget({
-                                  id: p.id,
-                                  username: p.profileUsername,
-                                  amountRupees: p.amountRupees,
-                                })
-                              }
-                              className="min-h-11 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold"
-                            >
-                              <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
-                              Mark as Paid
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              disabled={isSubmitting}
-                              onClick={() => openRejectModal(p.id, "payout")}
-                              className="min-h-11 rounded-lg text-rose-700 hover:bg-rose-50 border-rose-200 text-xs font-bold"
-                            >
-                              <XCircle className="h-3.5 w-3.5 mr-1" />
-                              Reject
-                            </Button>
-                          </>
-                        )}
-                      </td>
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-xs text-[#4B4763]">
+                      <span className="capitalize">{p.status}</span>
+                      <span>{new Date(p.requested_at).toLocaleDateString("en-IN")}</span>
+                    </div>
+                  </article>
+                ))}
+              </div>
+              <div className="hidden overflow-x-auto rounded-2xl border-2 border-[#DDD3FF] bg-white shadow-[3px_3px_0_#E4DEFF] md:block">
+                <table className="w-full min-w-[780px] text-left text-xs">
+                  <thead className="border-b border-border bg-pale/50 font-bold text-muted-foreground">
+                    <tr>
+                      <th scope="col" className="px-4 py-3">
+                        Creator
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        Amount
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        Method & Details
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        Requested Date
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        Status
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        Note
+                      </th>
+                      <th scope="col" className="px-4 py-3 text-right">
+                        Actions
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {pagedPayouts.pageItems.map((p) => (
+                      <tr key={p.id} className="hover:bg-pale/30 transition-colors">
+                        <td className="px-4 py-3.5">
+                          <span className="font-bold text-foreground">@{p.profileUsername}</span>
+                        </td>
+                        <td className="px-4 py-3.5 font-extrabold tabular-nums text-foreground">
+                          ₹{p.amountRupees.toLocaleString("en-IN")}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <div className="space-y-0.5">
+                            <div className="flex items-center gap-1.5 font-semibold text-foreground">
+                              {p.payoutMethod === "upi" ? (
+                                <span className="inline-flex items-center gap-1 text-violet-primary">
+                                  <Smartphone className="h-3 w-3" /> UPI
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 text-foreground">
+                                  <Building2 className="h-3 w-3" /> Bank
+                                </span>
+                              )}
+                              <span className="text-xs text-muted-foreground">
+                                ({p.payoutAccountHolder})
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1 font-mono text-xs text-muted-foreground">
+                              <span className="truncate max-w-[200px]" title={p.payoutDestination}>
+                                {p.payoutDestination}
+                              </span>
+                              {p.payoutDestination && (
+                                <button
+                                  type="button"
+                                  aria-label={`Copy payout destination for @${p.profileUsername}`}
+                                  title="Copy account details"
+                                  onClick={() => {
+                                    if (!p.payoutDestination) return;
+                                    navigator.clipboard.writeText(p.payoutDestination);
+                                    toast.success("Copied payout destination to clipboard");
+                                  }}
+                                  className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground transition hover:bg-[#EEEAFE] hover:text-[#4328D9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5738F5]"
+                                >
+                                  <Copy className="h-3.5 w-3.5" aria-hidden />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5 text-muted-foreground">
+                          {new Date(p.requested_at).toLocaleDateString("en-IN", {
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
+                          })}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <Badge
+                            variant="outline"
+                            className={
+                              p.status === "paid"
+                                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                : p.status === "rejected"
+                                  ? "bg-rose-50 text-rose-700 border-rose-200"
+                                  : "bg-amber-50 text-amber-700 border-amber-200"
+                            }
+                          >
+                            <span className="capitalize">{p.status}</span>
+                          </Badge>
+                        </td>
+                        <td
+                          className="px-4 py-3.5 text-muted-foreground max-w-xs truncate"
+                          title={p.note || undefined}
+                        >
+                          {p.note || "—"}
+                        </td>
+                        <td className="px-4 py-3.5 text-right space-x-2">
+                          {p.status === "requested" && (
+                            <>
+                              <Button
+                                size="sm"
+                                disabled={isSubmitting}
+                                onClick={() =>
+                                  setPaidTarget({
+                                    id: p.id,
+                                    username: p.profileUsername,
+                                    amountRupees: p.amountRupees,
+                                  })
+                                }
+                                className="min-h-11 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold"
+                              >
+                                <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
+                                Mark as Paid
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={isSubmitting}
+                                onClick={() => openRejectModal(p.id, "payout")}
+                                className="min-h-11 rounded-lg text-rose-700 hover:bg-rose-50 border-rose-200 text-xs font-bold"
+                              >
+                                <XCircle className="h-3.5 w-3.5 mr-1" />
+                                Reject
+                              </Button>
+                            </>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
           {!isPending && !showError && filteredPayouts.length > 0 && (
             <PaginationControls
@@ -706,108 +729,130 @@ export function StoreAdminView() {
               )}
             </div>
           ) : (
-            <div className="overflow-x-auto rounded-2xl border border-border bg-card shadow-xs">
-              <table className="w-full min-w-[720px] text-left text-xs">
-                <thead className="border-b border-border bg-pale/50 font-bold text-muted-foreground">
-                  <tr>
-                    <th scope="col" className="px-4 py-3">
-                      Creator
-                    </th>
-                    <th scope="col" className="px-4 py-3">
-                      Method
-                    </th>
-                    <th scope="col" className="px-4 py-3">
-                      Account Holder
-                    </th>
-                    <th scope="col" className="px-4 py-3">
-                      Masked Details
-                    </th>
-                    <th scope="col" className="px-4 py-3">
-                      Status
-                    </th>
-                    <th scope="col" className="px-4 py-3">
-                      Submitted
-                    </th>
-                    <th scope="col" className="px-4 py-3 text-right">
-                      Actions
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {pagedSettings.pageItems.map((s) => (
-                    <tr key={s.id} className="hover:bg-pale/30 transition-colors">
-                      <td className="px-4 py-3.5">
-                        <span className="font-bold text-foreground">@{s.profileUsername}</span>
-                      </td>
-                      <td className="px-4 py-3.5 uppercase font-bold text-muted-foreground">
-                        {s.method === "upi" ? (
-                          <span className="inline-flex items-center gap-1 text-violet-primary">
-                            <Smartphone className="h-3.5 w-3.5" /> UPI
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-foreground">
-                            <Building2 className="h-3.5 w-3.5" /> Bank
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3.5 font-medium text-foreground">
-                        {s.account_holder_name}
-                      </td>
-                      <td className="px-4 py-3.5 font-mono text-muted-foreground">
-                        {s.method === "upi" ? s.maskedUpiId : `${s.maskedBankAccount} (${s.ifsc})`}
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <Badge
-                          variant="outline"
-                          className={
-                            s.status === "approved"
-                              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                              : s.status === "rejected"
-                                ? "bg-rose-50 text-rose-700 border-rose-200"
-                                : "bg-amber-50 text-amber-700 border-amber-200"
-                          }
-                        >
-                          {s.status}
-                        </Badge>
-                      </td>
-                      <td className="px-4 py-3.5 text-muted-foreground">
-                        {new Date(s.created_at).toLocaleDateString("en-IN", {
-                          day: "numeric",
-                          month: "short",
-                        })}
-                      </td>
-                      <td className="px-4 py-3.5 text-right space-x-2">
-                        {s.status !== "approved" && (
-                          <Button
-                            size="sm"
-                            disabled={isSubmitting}
-                            onClick={() =>
-                              setApproveTarget({ id: s.id, username: s.profileUsername })
-                            }
-                            className="min-h-11 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold"
-                          >
-                            <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
-                            Approve
-                          </Button>
-                        )}
-                        {s.status !== "rejected" && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={isSubmitting}
-                            onClick={() => openRejectModal(s.id, "settings")}
-                            className="min-h-11 rounded-lg text-rose-700 hover:bg-rose-50 border-rose-200 text-xs font-bold"
-                          >
-                            <XCircle className="h-3.5 w-3.5 mr-1" />
-                            Reject
-                          </Button>
-                        )}
-                      </td>
+            <>
+              <div className="space-y-3 md:hidden">
+                {pagedSettings.pageItems.map((s) => (
+                  <article
+                    key={s.id}
+                    className="qs-card space-y-2 rounded-2xl border-2 border-[#DDD3FF] bg-white p-4 shadow-[3px_3px_0_#E4DEFF]"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="text-sm font-extrabold text-[#17142B]">
+                        @{s.profileUsername}
+                      </span>
+                      <span className="rounded-full border border-[#DDD3FF] bg-[#F4F1FF] px-2.5 py-0.5 text-[11px] font-bold text-[#4328D9] uppercase">
+                        {s.method}
+                      </span>
+                    </div>
+                    <p className="text-xs text-[#4B4763]">{s.status}</p>
+                  </article>
+                ))}
+              </div>
+              <div className="hidden overflow-x-auto rounded-2xl border-2 border-[#DDD3FF] bg-white shadow-[3px_3px_0_#E4DEFF] md:block">
+                <table className="w-full min-w-[720px] text-left text-xs">
+                  <thead className="border-b border-border bg-pale/50 font-bold text-muted-foreground">
+                    <tr>
+                      <th scope="col" className="px-4 py-3">
+                        Creator
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        Method
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        Account Holder
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        Masked Details
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        Status
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        Submitted
+                      </th>
+                      <th scope="col" className="px-4 py-3 text-right">
+                        Actions
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {pagedSettings.pageItems.map((s) => (
+                      <tr key={s.id} className="hover:bg-pale/30 transition-colors">
+                        <td className="px-4 py-3.5">
+                          <span className="font-bold text-foreground">@{s.profileUsername}</span>
+                        </td>
+                        <td className="px-4 py-3.5 uppercase font-bold text-muted-foreground">
+                          {s.method === "upi" ? (
+                            <span className="inline-flex items-center gap-1 text-violet-primary">
+                              <Smartphone className="h-3.5 w-3.5" /> UPI
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-foreground">
+                              <Building2 className="h-3.5 w-3.5" /> Bank
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3.5 font-medium text-foreground">
+                          {s.account_holder_name}
+                        </td>
+                        <td className="px-4 py-3.5 font-mono text-muted-foreground">
+                          {s.method === "upi"
+                            ? s.maskedUpiId
+                            : `${s.maskedBankAccount} (${s.ifsc})`}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <Badge
+                            variant="outline"
+                            className={
+                              s.status === "approved"
+                                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                : s.status === "rejected"
+                                  ? "bg-rose-50 text-rose-700 border-rose-200"
+                                  : "bg-amber-50 text-amber-700 border-amber-200"
+                            }
+                          >
+                            {s.status}
+                          </Badge>
+                        </td>
+                        <td className="px-4 py-3.5 text-muted-foreground">
+                          {new Date(s.created_at).toLocaleDateString("en-IN", {
+                            day: "numeric",
+                            month: "short",
+                          })}
+                        </td>
+                        <td className="px-4 py-3.5 text-right space-x-2">
+                          {s.status !== "approved" && (
+                            <Button
+                              size="sm"
+                              disabled={isSubmitting}
+                              onClick={() =>
+                                setApproveTarget({ id: s.id, username: s.profileUsername })
+                              }
+                              className="min-h-11 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold"
+                            >
+                              <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
+                              Approve
+                            </Button>
+                          )}
+                          {s.status !== "rejected" && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={isSubmitting}
+                              onClick={() => openRejectModal(s.id, "settings")}
+                              className="min-h-11 rounded-lg text-rose-700 hover:bg-rose-50 border-rose-200 text-xs font-bold"
+                            >
+                              <XCircle className="h-3.5 w-3.5 mr-1" />
+                              Reject
+                            </Button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
           {!isPending && !showError && filteredSettings.length > 0 && (
             <PaginationControls
@@ -853,58 +898,78 @@ export function StoreAdminView() {
               )}
             </div>
           ) : (
-            <div className="overflow-x-auto rounded-2xl border border-border bg-card shadow-xs">
-              <table className="w-full min-w-[680px] text-left text-xs">
-                <thead className="border-b border-border bg-pale/50 font-bold text-muted-foreground">
-                  <tr>
-                    <th scope="col" className="px-4 py-3">
-                      Order ID
-                    </th>
-                    <th scope="col" className="px-4 py-3">
-                      Product
-                    </th>
-                    <th scope="col" className="px-4 py-3">
-                      Creator
-                    </th>
-                    <th scope="col" className="px-4 py-3">
-                      Buyer
-                    </th>
-                    <th scope="col" className="px-4 py-3">
-                      Amount
-                    </th>
-                    <th scope="col" className="px-4 py-3">
-                      Date
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {pagedRefunds.pageItems.map((r) => (
-                    <tr key={r.id} className="hover:bg-pale/30 transition-colors">
-                      <td className="px-4 py-3.5 font-mono text-muted-foreground">
+            <>
+              <div className="space-y-3 md:hidden">
+                {pagedRefunds.pageItems.map((r) => (
+                  <article
+                    key={r.id}
+                    className="qs-card space-y-2 rounded-2xl border-2 border-[#DDD3FF] bg-white p-4 shadow-[3px_3px_0_#E4DEFF]"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="font-mono text-xs font-bold text-[#4B4763]">
                         {r.id.slice(0, 8)}...
-                      </td>
-                      <td className="px-4 py-3.5 font-bold text-foreground">{r.productTitle}</td>
-                      <td className="px-4 py-3.5 font-medium text-foreground">
+                      </span>
+                      <span className="text-sm font-extrabold text-[#17142B]">
                         @{r.profileUsername}
-                      </td>
-                      <td className="px-4 py-3.5 font-mono text-muted-foreground">
-                        {r.maskedBuyerEmail}
-                      </td>
-                      <td className="px-4 py-3.5 font-extrabold tabular-nums text-foreground">
-                        ₹{r.amount_inr.toLocaleString("en-IN")}
-                      </td>
-                      <td className="px-4 py-3.5 text-muted-foreground">
-                        {new Date(r.created_at).toLocaleDateString("en-IN", {
-                          day: "numeric",
-                          month: "short",
-                          year: "numeric",
-                        })}
-                      </td>
+                      </span>
+                    </div>
+                    <p className="text-sm font-bold text-[#17142B]">{r.productTitle}</p>
+                  </article>
+                ))}
+              </div>
+              <div className="hidden overflow-x-auto rounded-2xl border-2 border-[#DDD3FF] bg-white shadow-[3px_3px_0_#E4DEFF] md:block">
+                <table className="w-full min-w-[680px] text-left text-xs">
+                  <thead className="border-b border-border bg-pale/50 font-bold text-muted-foreground">
+                    <tr>
+                      <th scope="col" className="px-4 py-3">
+                        Order ID
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        Product
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        Creator
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        Buyer
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        Amount
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        Date
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {pagedRefunds.pageItems.map((r) => (
+                      <tr key={r.id} className="hover:bg-pale/30 transition-colors">
+                        <td className="px-4 py-3.5 font-mono text-muted-foreground">
+                          {r.id.slice(0, 8)}...
+                        </td>
+                        <td className="px-4 py-3.5 font-bold text-foreground">{r.productTitle}</td>
+                        <td className="px-4 py-3.5 font-medium text-foreground">
+                          @{r.profileUsername}
+                        </td>
+                        <td className="px-4 py-3.5 font-mono text-muted-foreground">
+                          {r.maskedBuyerEmail}
+                        </td>
+                        <td className="px-4 py-3.5 font-extrabold tabular-nums text-foreground">
+                          ₹{r.amount_inr.toLocaleString("en-IN")}
+                        </td>
+                        <td className="px-4 py-3.5 text-muted-foreground">
+                          {new Date(r.created_at).toLocaleDateString("en-IN", {
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
+                          })}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
           {!isPending && !showError && filteredRefunds.length > 0 && (
             <PaginationControls
@@ -964,79 +1029,101 @@ export function StoreAdminView() {
               )}
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[780px] text-left text-xs">
-                <thead>
-                  <tr className="border-b border-border bg-pale/50 font-bold text-muted-foreground">
-                    <th scope="col" className="px-4 py-3">
-                      Order / Gateway ID
-                    </th>
-                    <th scope="col" className="px-4 py-3">
-                      Payment ID
-                    </th>
-                    <th scope="col" className="px-4 py-3">
-                      Product
-                    </th>
-                    <th scope="col" className="px-4 py-3">
-                      Creator
-                    </th>
-                    <th scope="col" className="px-4 py-3">
-                      Buyer Email
-                    </th>
-                    <th scope="col" className="px-4 py-3">
-                      Amount
-                    </th>
-                    <th scope="col" className="px-4 py-3">
-                      Status
-                    </th>
-                    <th scope="col" className="px-4 py-3">
-                      Created
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {pagedFailed.pageItems.map((f: any) => (
-                    <tr key={f.id} className="transition-colors hover:bg-pale/30">
-                      <td className="px-4 py-3.5">
-                        <div className="font-mono text-ink font-semibold">
-                          {f.id.slice(0, 8)}...
-                        </div>
-                        <div className="text-[11px] text-muted-foreground font-mono">
-                          {f.razorpay_order_id || "No gateway ID"}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3.5 font-mono text-muted-foreground">
-                        {f.razorpay_payment_id || "Not captured"}
-                      </td>
-                      <td className="px-4 py-3.5 font-semibold text-foreground">
-                        {f.productTitle}
-                      </td>
-                      <td className="px-4 py-3.5 text-muted-foreground">@{f.profileUsername}</td>
-                      <td className="px-4 py-3.5 font-mono text-muted-foreground">
-                        {f.maskedBuyerEmail}
-                      </td>
-                      <td className="px-4 py-3.5 font-bold text-ink">
-                        ₹{f.amount_inr.toLocaleString("en-IN")}
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-bold capitalize text-amber-800">
-                          <Clock className="h-3 w-3" />
-                          Pending &gt;1h
-                        </span>
-                      </td>
-                      <td className="px-4 py-3.5 text-muted-foreground">
-                        {new Date(f.created_at).toLocaleString("en-IN", {
-                          day: "numeric",
-                          month: "short",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </td>
+            <>
+              <div className="space-y-3 md:hidden">
+                {pagedFailed.pageItems.map((f: any) => (
+                  <article
+                    key={f.id}
+                    className="qs-card space-y-2 rounded-2xl border-2 border-[#DDD3FF] bg-white p-4 shadow-[3px_3px_0_#E4DEFF]"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="font-mono text-xs font-bold text-[#17142B]">
+                        {f.id.slice(0, 8)}...
+                      </span>
+                      <span className="rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-rose-700 capitalize">
+                        {f.status || "failed"}
+                      </span>
+                    </div>
+                    <p className="truncate font-mono text-[11px] text-[#4B4763]">
+                      {f.razorpay_order_id || "No gateway ID"}
+                    </p>
+                  </article>
+                ))}
+              </div>
+              <div className="hidden overflow-x-auto md:block">
+                <table className="w-full min-w-[780px] text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-border bg-pale/50 font-bold text-muted-foreground">
+                      <th scope="col" className="px-4 py-3">
+                        Order / Gateway ID
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        Payment ID
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        Product
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        Creator
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        Buyer Email
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        Amount
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        Status
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        Created
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {pagedFailed.pageItems.map((f: any) => (
+                      <tr key={f.id} className="transition-colors hover:bg-pale/30">
+                        <td className="px-4 py-3.5">
+                          <div className="font-mono text-ink font-semibold">
+                            {f.id.slice(0, 8)}...
+                          </div>
+                          <div className="text-[11px] text-muted-foreground font-mono">
+                            {f.razorpay_order_id || "No gateway ID"}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5 font-mono text-muted-foreground">
+                          {f.razorpay_payment_id || "Not captured"}
+                        </td>
+                        <td className="px-4 py-3.5 font-semibold text-foreground">
+                          {f.productTitle}
+                        </td>
+                        <td className="px-4 py-3.5 text-muted-foreground">@{f.profileUsername}</td>
+                        <td className="px-4 py-3.5 font-mono text-muted-foreground">
+                          {f.maskedBuyerEmail}
+                        </td>
+                        <td className="px-4 py-3.5 font-bold text-ink">
+                          ₹{f.amount_inr.toLocaleString("en-IN")}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-bold capitalize text-amber-800">
+                            <Clock className="h-3 w-3" />
+                            Pending &gt;1h
+                          </span>
+                        </td>
+                        <td className="px-4 py-3.5 text-muted-foreground">
+                          {new Date(f.created_at).toLocaleString("en-IN", {
+                            day: "numeric",
+                            month: "short",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
           {!isPending && !showError && filteredFailed.length > 0 && (
             <PaginationControls
