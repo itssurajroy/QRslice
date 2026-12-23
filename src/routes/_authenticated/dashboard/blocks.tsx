@@ -854,30 +854,37 @@ function Blocks() {
   );
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="min-w-0 space-y-5">
+      <header className="flex flex-col gap-4 border-b-2 border-[#DDD3FF] pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <span className="text-xs font-semibold text-[#4328D9]">
+          <span className="text-xs font-bold tracking-wide text-[#4328D9] uppercase">
             {blocks ? `${blocks.length} ${blocks.length === 1 ? "block" : "blocks"} · ` : ""}
             {blocks ? `${blocks.filter((b) => b.active).length} live` : "Your page"}
           </span>
-          <h1 className="mt-3 text-3xl font-black tracking-[-0.03em] text-[#17142B] sm:text-4xl">
+          <h1 className="mt-2 text-3xl font-black tracking-[-0.03em] text-[#17142B] sm:text-4xl">
             Blocks
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">Changes are published immediately.</p>
+          <p className="mt-1 text-sm font-medium text-[#4B4763]">
+            Add, reorder, and edit blocks. Changes publish immediately.
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {savingInline && (
-            <span className="text-xs text-primary font-semibold animate-pulse mr-1">
-              Saving changes...
-            </span>
-          )}
+          <span
+            aria-live="polite"
+            className={`inline-flex min-h-11 items-center rounded-xl border-2 px-3 text-xs font-bold ${
+              savingInline
+                ? "animate-pulse border-[#5738F5] bg-[#EEEAFE] text-[#4328D9]"
+                : "border-[#DDD3FF] bg-white text-[#4B4763]"
+            }`}
+          >
+            {savingInline ? "Saving…" : "Saved"}
+          </span>
           {blocks && blocks.length > 0 && (
             <Button
               variant="outline"
               size="sm"
               onClick={allCollapsed ? expandAll : collapseAll}
-              className="h-9 gap-1.5 rounded-full px-4 text-xs font-bold"
+              className="h-11 gap-1.5 rounded-xl border-2 border-[#DDD3FF] px-4 text-xs font-bold hover:border-[#5738F5]/60 hover:bg-[#F4F1FF]"
               title={allCollapsed ? "Expand all blocks" : "Collapse all blocks into compact list"}
             >
               <ChevronsUpDown className="h-3.5 w-3.5 text-muted-foreground" />
@@ -888,14 +895,14 @@ function Blocks() {
             variant="outline"
             size="sm"
             onClick={runHealthCheck}
-            className="h-9 gap-1.5 rounded-full px-4 text-xs font-bold"
+            className="h-11 gap-1.5 rounded-xl border-2 border-[#DDD3FF] px-4 text-xs font-bold hover:border-[#5738F5]/60 hover:bg-[#F4F1FF]"
           >
             <Activity className="h-3.5 w-3.5 text-primary" />
             <span>Link Health</span>
           </Button>
           {addBlockButton}
         </div>
-      </div>
+      </header>
 
       <Card>
         {/* Search, Filter Bar & Batch Actions (Power-User Feature) */}
