@@ -42,6 +42,7 @@ export const adminQuery = queryOptions({
   queryKey: ["admin-data"],
   queryFn: () => fetchAdminData(),
   staleTime: 0,
+  retry: 1,
 });
 export type AdminData = Awaited<ReturnType<typeof fetchAdminData>>;
 export const userPlan = (data: AdminData, userId: string) =>
