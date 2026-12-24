@@ -193,7 +193,7 @@ export const DEFAULT_SETTINGS: AllSiteSettings = {
     features: {
       toolsEnabled: true,
       hostedPagesEnabled: true,
-      adsEnabled: true,
+      adsEnabled: false,
       signupsEnabled: true,
     },
   },
