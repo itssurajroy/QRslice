@@ -1,3 +1,5 @@
+import { BLOG_POSTS } from "@/lib/blog-posts";
+import { QR_FRAMED_PRESETS } from "@/lib/qr-framed-presets";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import {
@@ -1124,26 +1126,48 @@ function Landing() {
                 ))}
               </div>
             ) : (
-              <div className="mx-auto max-w-3xl rounded-xl border border-[#E4DEFF] bg-[#F4F1FF] p-8 text-center">
-                <BookOpen className="mx-auto h-8 w-8 text-[#5738F5]" aria-hidden="true" />
-                <p className="mt-3 font-bold text-[#17142B]">Guides are on the way</p>
-                <p className="mx-auto mt-1 max-w-md text-sm leading-relaxed text-[#4B4763]">
-                  New guides will appear here as soon as they are published. Until then, the free
-                  tools explain each step as you go.
-                </p>
+              <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+                {BLOG_POSTS.slice(0, 3).map((post) => (
+                  <Link
+                    key={post.slug}
+                    to="/blog/$slug"
+                    params={{ slug: post.slug }}
+                    className="qs-card group flex min-w-0 flex-col p-6 transition hover:-translate-y-1 hover:border-[#17142B] hover:shadow-[4px_4px_0_#5738F5]"
+                  >
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="rounded-full border border-[#DDD3FF] bg-[#F4F1FF] px-3 py-1 font-bold text-[#4328D9]">
+                        {post.category}
+                      </span>
+                      <span className="font-medium text-[#4B4763]">{post.readTime}</span>
+                    </div>
+                    <h3 className="mt-4 text-lg font-black tracking-tight text-[#17142B] group-hover:text-[#4328D9]">
+                      {post.title}
+                    </h3>
+                    <p className="mt-2 flex-1 text-sm leading-relaxed text-[#4B4763]">
+                      {post.description}
+                    </p>
+                    <span className="mt-4 inline-flex items-center gap-1.5 text-xs font-bold text-[#4328D9]">
+                      Read guide
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </span>
+                  </Link>
+                ))}
               </div>
             )}
             <div className="mt-8 text-center">
-              <a
-                href="/guides"
+              <Link
+                to="/blog"
                 className="inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-[#4328D9] hover:underline"
               >
-                Browse all guides
+                Browse all {BLOG_POSTS.length} guides
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </a>
+              </Link>
             </div>
           </div>
         </section>
+
+        {/* Interactive 18 Framed QR Design Showcase */}
+        <FramedQrShowcase />
 
         {/* FAQ Accordion */}
         <section className="bg-white section-y">
@@ -1209,5 +1233,108 @@ function Landing() {
 
       <MarketingFooter hideCta />
     </div>
+  );
+}
+
+function FramedQrShowcase() {
+  const firstPreset = QR_FRAMED_PRESETS[0]!;
+  const [selectedId, setSelectedId] = useState(firstPreset.id);
+  const active = QR_FRAMED_PRESETS.find((p) => p.id === selectedId) ?? firstPreset;
+  const qrDataUrl =
+    buildSyncQrSvgDataUrl("https://www.qrslice.com/aaravcreates", active.fg) ?? undefined;
+
+  return (
+    <section className="border-y-2 border-[#DDD3FF] bg-[#FBFAFF] section-y">
+      <div className="container-app grid items-center gap-10 lg:grid-cols-12">
+        <div className="min-w-0 lg:col-span-7">
+          <span className="inline-flex items-center gap-2 text-[11px] font-bold tracking-[0.16em] text-[#4328D9] uppercase">
+            <span aria-hidden="true" className="h-px w-6 bg-[#5738F5]" />
+            {QR_FRAMED_PRESETS.length} original QR designs
+          </span>
+          <h2 className="qs-h2 mt-3">Pick a frame. Print it once.</h2>
+          <p className="mt-3 max-w-xl text-base leading-relaxed text-[#4B4763]">
+            High-contrast dark modules on white keep every code scannable with the quiet zone
+            intact. Free downloads 512px PNG; Pro (₹149/mo) and Business (₹299/mo) unlock 1024px
+            without watermark.
+          </p>
+
+          <div className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {QR_FRAMED_PRESETS.map((preset) => {
+              const isSelected = preset.id === active.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => setSelectedId(preset.id)}
+                  className={`flex min-h-11 items-center gap-2 rounded-xl border-2 px-3 py-2 text-left text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5738F5] ${
+                    isSelected
+                      ? "border-[#17142B] bg-[#5738F5] text-white shadow-[2px_2px_0_#17142B]"
+                      : "border-[#DDD3FF] bg-white text-[#17142B] hover:border-[#5738F5]/60 hover:bg-[#F4F1FF]"
+                  }`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="h-3.5 w-3.5 shrink-0 rounded-full border border-white/60"
+                    style={{
+                      background: preset.secondaryAccent
+                        ? `linear-gradient(135deg, ${preset.accent} 50%, ${preset.secondaryAccent} 50%)`
+                        : preset.accent,
+                    }}
+                  />
+                  <span className="truncate">{preset.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="mt-6">
+            <Button
+              asChild
+              className="h-11 rounded-xl border-2 border-[#17142B] bg-[#5738F5] px-5 text-sm font-bold text-white shadow-[3px_3px_0_#17142B] hover:bg-[#4328D9]"
+            >
+              <Link to="/tools">
+                Open QR generator
+                <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
+              </Link>
+            </Button>
+          </div>
+        </div>
+
+        <div className="flex justify-center lg:col-span-5">
+          <div
+            className="qs-card flex w-full max-w-[290px] flex-col items-center rounded-3xl border-2 border-[#17142B] bg-white p-5 shadow-[6px_6px_0_#5738F5]"
+            style={{ borderColor: active.accent }}
+          >
+            {active.frameStyle === "banner-top" && (
+              <span
+                className="mb-3 rounded-full px-4 py-1 text-xs font-black tracking-wider text-white uppercase"
+                style={{ backgroundColor: active.accent }}
+              >
+                {active.frameLabel}
+              </span>
+            )}
+            <img
+              src={qrDataUrl}
+              alt={`${active.label} QR code preview`}
+              width={210}
+              height={210}
+              className="h-[210px] w-[210px] rounded-xl bg-white p-2"
+            />
+            {active.frameStyle !== "banner-top" && (
+              <span
+                className="mt-3 rounded-full px-4 py-1 text-xs font-black tracking-wider text-white uppercase"
+                style={{ backgroundColor: active.accent }}
+              >
+                {active.frameLabel}
+              </span>
+            )}
+            <p className="mt-3 text-center text-xs font-semibold text-[#4B4763]">
+              {active.description}
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }
