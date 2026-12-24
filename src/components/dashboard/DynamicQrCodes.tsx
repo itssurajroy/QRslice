@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { PauseCircle, PlayCircle, QrCode } from "lucide-react";
+import { Download, PauseCircle, PlayCircle, QrCode, Search } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -18,6 +18,7 @@ import {
   type QrAssignmentRow,
   type QrDestinationInput,
 } from "@/lib/qr-assignments";
+import { buildQrCsv } from "@/lib/qr-bulk-csv";
 import {
   claimQrAssignment,
   listMyQrAssignments,
@@ -32,6 +33,8 @@ import {
 export function DynamicQrCodes() {
   const profile = useProfile();
   const qc = useQueryClient();
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "paused">("all");
   const query = useQuery({
     queryKey: ["my-qr-assignments", profile.id],
     queryFn: () => listMyQrAssignments({ data: { profileId: profile.id } }),
@@ -69,6 +72,38 @@ export function DynamicQrCodes() {
   }
 
   const { rows, limit, plan } = query.data;
+  const filteredRows = rows.filter((r) => {
+    const matchesStatus = statusFilter === "all" || r.status === statusFilter;
+    const q = search.trim().toLowerCase();
+    const matchesQuery =
+      !q ||
+      r.code.toLowerCase().includes(q) ||
+      (r.label ?? "").toLowerCase().includes(q) ||
+      (r.destination_url ?? "").toLowerCase().includes(q);
+    return matchesStatus && matchesQuery;
+  });
+
+  function handleExportCsv() {
+    const csv = buildQrCsv(
+      filteredRows.map((r) => ({
+        code: r.code,
+        label: r.label,
+        destinationUrl: r.destination_url,
+        status: r.status,
+        scanCount: r.scans_count,
+      })),
+    );
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `qrslice-dynamic-qr-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success(
+      `Exported ${filteredRows.length} QR code${filteredRows.length === 1 ? "" : "s"} to CSV.`,
+    );
+  }
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-6">
@@ -95,6 +130,45 @@ export function DynamicQrCodes() {
 
       <ClaimBox profileId={profile.id} username={profile.username} onClaimed={refresh} />
 
+      {rows.length > 0 && (
+        <section className="flex flex-col gap-3 rounded-2xl border border-[#E4DEFF] bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative flex-1">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#6B6584]"
+              aria-hidden
+            />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search by code, label, or URL..."
+              className={`${qrInputCls} pl-9`}
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Filter by status"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as "all" | "active" | "paused")}
+              className="min-h-11 rounded-xl border border-[#DDD3FF] bg-white px-3 text-sm font-semibold text-[#17142B]"
+            >
+              <option value="all">All statuses</option>
+              <option value="active">Active</option>
+              <option value="paused">Paused</option>
+            </select>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleExportCsv}
+              className="min-h-11 rounded-xl border-2 border-[#17142B] font-bold"
+            >
+              <Download className="mr-1.5 h-4 w-4" aria-hidden />
+              Export CSV
+            </Button>
+          </div>
+        </section>
+      )}
+
       {rows.length === 0 ? (
         <section className="rounded-2xl border border-dashed border-[#C9BFFB] bg-[#FBFAFF] p-8 text-center">
           <p className="font-extrabold text-[#17142B]">No printed codes yet</p>
@@ -103,8 +177,15 @@ export function DynamicQrCodes() {
             above, to claim it here.
           </p>
         </section>
+      ) : filteredRows.length === 0 ? (
+        <section className="rounded-2xl border border-dashed border-[#C9BFFB] bg-[#FBFAFF] p-8 text-center">
+          <p className="font-extrabold text-[#17142B]">No matching QR codes</p>
+          <p className="mx-auto mt-1 max-w-md text-sm font-medium text-[#6B6584]">
+            Try clearing your search or changing the status filter.
+          </p>
+        </section>
       ) : (
-        rows.map((row) => (
+        filteredRows.map((row) => (
           <OwnedCodeCard
             key={row.id}
             row={row}
