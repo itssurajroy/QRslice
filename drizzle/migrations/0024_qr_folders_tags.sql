@@ -7,7 +7,7 @@ ALTER TABLE public.qr_assignments
   ADD COLUMN IF NOT EXISTS tags text[] NOT NULL DEFAULT '{}'::text[];
 
 CREATE INDEX IF NOT EXISTS idx_qr_assignments_folder
-  ON public.qr_assignments (profile_id, folder)
+  ON public.qr_assignments (owner_profile_id, folder)
   WHERE folder IS NOT NULL;
 
 CREATE INDEX IF NOT EXISTS idx_qr_assignments_tags_gin
