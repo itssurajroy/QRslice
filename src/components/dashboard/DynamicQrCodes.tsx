@@ -165,6 +165,12 @@ export function DynamicQrCodes() {
               <Download className="mr-1.5 h-4 w-4" aria-hidden />
               Export CSV
             </Button>
+            <a
+              href="/dashboard/workspace"
+              className="inline-flex min-h-11 items-center rounded-xl border-2 border-[#DDD3FF] bg-[#FBFAFF] px-3 text-sm font-bold text-[#4328D9] hover:border-[#5738F5]"
+            >
+              Workspace tools
+            </a>
           </div>
         </section>
       )}

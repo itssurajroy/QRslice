@@ -162,6 +162,7 @@ import { Route as AuthenticatedDashboardQrRouteImport } from './routes/_authenti
 import { Route as AuthenticatedDashboardSettingsRouteImport } from './routes/_authenticated/dashboard/settings'
 import { Route as AuthenticatedDashboardStoreRouteImport } from './routes/_authenticated/dashboard/store'
 import { Route as AuthenticatedDashboardTemplatesRouteImport } from './routes/_authenticated/dashboard/templates'
+import { Route as AuthenticatedDashboardWorkspaceRouteImport } from './routes/_authenticated/dashboard/workspace'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -983,6 +984,12 @@ const AuthenticatedDashboardTemplatesRoute =
     path: '/templates',
     getParentRoute: () => AuthenticatedDashboardRouteRoute,
   } as any)
+const AuthenticatedDashboardWorkspaceRoute =
+  AuthenticatedDashboardWorkspaceRouteImport.update({
+    id: '/workspace',
+    path: '/workspace',
+    getParentRoute: () => AuthenticatedDashboardRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -1135,6 +1142,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/settings': typeof AuthenticatedDashboardSettingsRoute
   '/dashboard/store': typeof AuthenticatedDashboardStoreRoute
   '/dashboard/templates': typeof AuthenticatedDashboardTemplatesRoute
+  '/dashboard/workspace': typeof AuthenticatedDashboardWorkspaceRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
   '/dashboard/': typeof AuthenticatedDashboardIndexRoute
 }
@@ -1287,6 +1295,7 @@ export interface FileRoutesByTo {
   '/dashboard/settings': typeof AuthenticatedDashboardSettingsRoute
   '/dashboard/store': typeof AuthenticatedDashboardStoreRoute
   '/dashboard/templates': typeof AuthenticatedDashboardTemplatesRoute
+  '/dashboard/workspace': typeof AuthenticatedDashboardWorkspaceRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
   '/dashboard': typeof AuthenticatedDashboardIndexRoute
 }
@@ -1443,6 +1452,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard/settings': typeof AuthenticatedDashboardSettingsRoute
   '/_authenticated/dashboard/store': typeof AuthenticatedDashboardStoreRoute
   '/_authenticated/dashboard/templates': typeof AuthenticatedDashboardTemplatesRoute
+  '/_authenticated/dashboard/workspace': typeof AuthenticatedDashboardWorkspaceRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/_authenticated/dashboard/': typeof AuthenticatedDashboardIndexRoute
 }
@@ -1599,6 +1609,7 @@ export interface FileRouteTypes {
     | '/dashboard/settings'
     | '/dashboard/store'
     | '/dashboard/templates'
+    | '/dashboard/workspace'
     | '/admin/'
     | '/dashboard/'
   fileRoutesByTo: FileRoutesByTo
@@ -1751,6 +1762,7 @@ export interface FileRouteTypes {
     | '/dashboard/settings'
     | '/dashboard/store'
     | '/dashboard/templates'
+    | '/dashboard/workspace'
     | '/admin'
     | '/dashboard'
   id:
@@ -1906,6 +1918,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard/settings'
     | '/_authenticated/dashboard/store'
     | '/_authenticated/dashboard/templates'
+    | '/_authenticated/dashboard/workspace'
     | '/_authenticated/admin/'
     | '/_authenticated/dashboard/'
   fileRoutesById: FileRoutesById
@@ -3110,6 +3123,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDashboardTemplatesRouteImport
       parentRoute: typeof AuthenticatedDashboardRouteRoute
     }
+    '/_authenticated/dashboard/workspace': {
+      id: '/_authenticated/dashboard/workspace'
+      path: '/workspace'
+      fullPath: '/dashboard/workspace'
+      preLoaderRoute: typeof AuthenticatedDashboardWorkspaceRouteImport
+      parentRoute: typeof AuthenticatedDashboardRouteRoute
+    }
   }
 }
 
@@ -3159,6 +3179,7 @@ interface AuthenticatedDashboardRouteRouteChildren {
   AuthenticatedDashboardSettingsRoute: typeof AuthenticatedDashboardSettingsRoute
   AuthenticatedDashboardStoreRoute: typeof AuthenticatedDashboardStoreRoute
   AuthenticatedDashboardTemplatesRoute: typeof AuthenticatedDashboardTemplatesRoute
+  AuthenticatedDashboardWorkspaceRoute: typeof AuthenticatedDashboardWorkspaceRoute
   AuthenticatedDashboardIndexRoute: typeof AuthenticatedDashboardIndexRoute
 }
 
@@ -3175,6 +3196,7 @@ const AuthenticatedDashboardRouteRouteChildren: AuthenticatedDashboardRouteRoute
     AuthenticatedDashboardSettingsRoute: AuthenticatedDashboardSettingsRoute,
     AuthenticatedDashboardStoreRoute: AuthenticatedDashboardStoreRoute,
     AuthenticatedDashboardTemplatesRoute: AuthenticatedDashboardTemplatesRoute,
+    AuthenticatedDashboardWorkspaceRoute: AuthenticatedDashboardWorkspaceRoute,
     AuthenticatedDashboardIndexRoute: AuthenticatedDashboardIndexRoute,
   }
 
