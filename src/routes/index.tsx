@@ -1194,20 +1194,20 @@ function Landing() {
           </div>
         </section>
         {/* Final CTA */}
-        <section className="bg-[#4328D9] section-y">
+        <section className="border-t-2 border-[#17142B] bg-[#17142B] section-y">
           <div className="container-app text-center">
-            <h2 className="mx-auto max-w-3xl text-3xl font-extrabold tracking-tight text-white md:text-4xl">
+            <h2 className="mx-auto max-w-3xl text-3xl font-black tracking-[-0.035em] text-white sm:text-5xl">
               Your next customer is already holding a phone.
             </h2>
-            <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-white/85">
+            <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-white/80">
               Give that scan somewhere good to land — your menu, your reviews, your UPI, your links.
               Start free, print the QR, and update the page whenever life changes.
             </p>
-            <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <div className="mt-8 flex flex-col items-center justify-center gap-3.5 sm:flex-row">
               <Button
                 asChild
                 size="lg"
-                className="h-11 rounded-lg bg-white px-5 text-sm font-semibold text-[#4328D9] transition-colors hover:bg-[#EEEAFE]"
+                className="h-12 rounded-xl border-2 border-white bg-[#5738F5] px-6 text-sm font-extrabold text-white shadow-[4px_4px_0_#FFFFFF] transition hover:-translate-y-0.5 hover:bg-[#4328D9]"
               >
                 <Link to="/tools/qr-generator">
                   Create free QR
@@ -1218,13 +1218,13 @@ function Landing() {
                 asChild
                 size="lg"
                 variant="outline"
-                className="h-11 rounded-lg border-white/40 bg-transparent px-5 text-sm font-semibold text-white transition-colors hover:bg-white/10 hover:text-white"
+                className="h-12 rounded-xl border-2 border-white/40 bg-transparent px-6 text-sm font-extrabold text-white transition hover:border-white hover:bg-white/10 hover:text-white"
               >
-                <Link to="/tools">Explore tools</Link>
+                <Link to="/tools">Explore 84 tools</Link>
               </Button>
             </div>
-            <p className="mt-5 text-sm font-medium text-white/80">
-              Free ₹0 · Pro ₹149/mo · Business ₹299/mo · 0% platform fee on UPI tips
+            <p className="mt-6 text-sm font-semibold text-[#C4B5FD]">
+              Free ₹0 · Pro ₹149/mo (₹1,430/yr) · Business ₹299/mo (₹2,870/yr) · 0% UPI fee
             </p>
           </div>
         </section>
