@@ -1169,6 +1169,9 @@ function Landing() {
         {/* Interactive 18 Framed QR Design Showcase */}
         <FramedQrShowcase />
 
+        {/* Real Code-Built Product Phone Mockups */}
+        <ProductPhoneMockups />
+
         {/* FAQ Accordion */}
         <section className="bg-white section-y">
           <div className="container-app grid gap-8 lg:grid-cols-[1fr_2fr] lg:gap-14">
@@ -1333,6 +1336,147 @@ function FramedQrShowcase() {
               {active.description}
             </p>
           </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function PhoneShell({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <figure className="flex min-w-0 flex-col items-center">
+      <div className="w-full max-w-[260px] rounded-[2rem] border-2 border-[#17142B] bg-white p-2.5 shadow-[5px_5px_0_#5738F5]">
+        <div aria-hidden="true" className="mx-auto mb-2 h-1.5 w-12 rounded-full bg-[#17142B]/15" />
+        <div className="min-h-[340px] overflow-hidden rounded-[1.4rem] border border-[#EEEAFE] bg-[#FBFAFF] p-3.5 text-left">
+          {children}
+        </div>
+      </div>
+      <figcaption className="mt-3 text-center text-xs font-extrabold tracking-wide text-[#17142B] uppercase">
+        {label}
+      </figcaption>
+    </figure>
+  );
+}
+
+function ProductPhoneMockups() {
+  const miniQr =
+    buildSyncQrSvgDataUrl("https://www.qrslice.com/aaravcreates", "#17142B") ?? undefined;
+  return (
+    <section className="bg-white section-y">
+      <div className="container-app">
+        <div className="mx-auto max-w-2xl text-center">
+          <span className="inline-flex items-center gap-2 text-[11px] font-bold tracking-[0.16em] text-[#4328D9] uppercase">
+            <span aria-hidden="true" className="h-px w-6 bg-[#5738F5]" />
+            Real product screens
+          </span>
+          <h2 className="qs-h2 mt-3">What your visitors and dashboard look like.</h2>
+          <p className="mt-3 text-base leading-relaxed text-[#4B4763]">
+            Built for phones first. Fast to scan, simple to edit, zero ads on your public page.
+          </p>
+        </div>
+
+        <div className="mt-12 grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
+          <PhoneShell label="Link-in-bio page">
+            <div className="flex flex-col items-center text-center">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-[#17142B] bg-[#5738F5] text-sm font-black text-white">
+                AC
+              </div>
+              <p className="mt-2 text-sm font-black text-[#17142B]">@yourname</p>
+              <p className="text-[11px] text-[#4B4763]">Creator · Links &amp; UPI</p>
+            </div>
+            <div className="mt-4 space-y-2">
+              {["Latest video", "Brand media kit", "WhatsApp inquiry"].map((item) => (
+                <div
+                  key={item}
+                  className="rounded-xl border border-[#DDD3FF] bg-white px-3 py-2.5 text-xs font-bold text-[#17142B]"
+                >
+                  {item}
+                </div>
+              ))}
+              <div className="rounded-xl border-2 border-[#17142B] bg-[#5738F5] px-3 py-2.5 text-center text-xs font-extrabold text-white">
+                Support via UPI · 0% fee
+              </div>
+            </div>
+          </PhoneShell>
+
+          <PhoneShell label="QR designer (18 frames)">
+            <div className="flex flex-col items-center text-center">
+              <span className="rounded-full bg-[#1D4ED8] px-3 py-0.5 text-[10px] font-black tracking-wider text-white uppercase">
+                SCAN ME
+              </span>
+              {miniQr && (
+                <img
+                  src={miniQr}
+                  alt="Sample QR code preview"
+                  width={136}
+                  height={136}
+                  className="mt-2.5 h-[136px] w-[136px] rounded-xl border border-[#DDD3FF] bg-white p-1.5"
+                />
+              )}
+              <div className="mt-4 flex items-center gap-1.5">
+                {["#1D4ED8", "#5738F5", "#047857", "#C2410C", "#17142B"].map((c) => (
+                  <span
+                    key={c}
+                    aria-hidden="true"
+                    className="h-5 w-5 rounded-full border-2 border-white shadow-sm"
+                    style={{ backgroundColor: c }}
+                  />
+                ))}
+              </div>
+              <div className="mt-4 w-full rounded-xl border-2 border-[#17142B] bg-[#17142B] py-2 text-[11px] font-extrabold text-white">
+                Download PNG
+              </div>
+            </div>
+          </PhoneShell>
+
+          <PhoneShell label="Hosted menu &amp; pay">
+            <div className="flex items-center justify-between border-b border-[#EEEAFE] pb-2">
+              <p className="text-xs font-black text-[#17142B]">Cafe Menu</p>
+              <span className="rounded-full bg-[#ECFDF5] px-2 py-0.5 text-[10px] font-bold text-[#065F46]">
+                Live
+              </span>
+            </div>
+            <div className="mt-3 space-y-2.5 text-xs">
+              {[
+                { name: "Cold Coffee", price: "₹120" },
+                { name: "Masala Chai", price: "₹40" },
+                { name: "Veg Sandwich", price: "₹150" },
+              ].map((row) => (
+                <div
+                  key={row.name}
+                  className="flex items-center justify-between rounded-lg border border-[#EEEAFE] bg-white px-2.5 py-2"
+                >
+                  <span className="font-semibold text-[#17142B]">{row.name}</span>
+                  <span className="font-black text-[#4328D9]">{row.price}</span>
+                </div>
+              ))}
+            </div>
+            <div className="mt-4 rounded-xl border-2 border-[#17142B] bg-[#047857] py-2.5 text-center text-[11px] font-extrabold text-white">
+              Pay with UPI
+            </div>
+          </PhoneShell>
+
+          <PhoneShell label="Dashboard overview">
+            <div className="rounded-xl bg-[#17142B] p-3 text-white">
+              <p className="text-[10px] font-bold tracking-wider text-[#C4B5FD] uppercase">
+                Free · ₹0
+              </p>
+              <p className="mt-1 text-sm font-black">@yourname</p>
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              {["Blocks", "QR codes", "Hosted", "Analytics", "Leads", "Settings"].map((tile) => (
+                <div
+                  key={tile}
+                  className="rounded-lg border border-[#DDD3FF] bg-white px-2.5 py-2.5 text-center text-[11px] font-bold text-[#17142B]"
+                >
+                  {tile}
+                </div>
+              ))}
+            </div>
+            <div className="mt-3 rounded-xl border border-[#DDD3FF] bg-[#EEEAFE] px-3 py-2 text-center text-[11px] font-bold text-[#4328D9]">
+              Share page link
+            </div>
+          </PhoneShell>
         </div>
       </div>
     </section>
