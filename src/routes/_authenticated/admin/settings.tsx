@@ -10,7 +10,7 @@ export const Route = createFileRoute("/_authenticated/admin/settings")({
       "System Diagnostics",
       "Platform operational controls, audit logs, and administrative security posture.",
     ),
-  loader: ({ context }) => context.queryClient.ensureQueryData(adminQuery),
+  loader: ({ context }) => context.queryClient.ensureQueryData(adminQuery).catch(() => null),
   component: AdminSettings,
   errorComponent: FriendlyError,
   notFoundComponent: () => <p>Page not found.</p>,

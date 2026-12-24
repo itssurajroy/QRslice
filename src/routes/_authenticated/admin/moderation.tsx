@@ -7,7 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export const Route = createFileRoute("/_authenticated/admin/moderation")({
   head: () => panelHead("Admin Moderation", "Review flagged accounts, handles and content."),
-  loader: ({ context }) => context.queryClient.ensureQueryData(adminQuery),
+  loader: ({ context }) => context.queryClient.ensureQueryData(adminQuery).catch(() => null),
   component: ModerationView,
   errorComponent: FriendlyError,
   notFoundComponent: () => <p>Page not found.</p>,

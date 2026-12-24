@@ -6,7 +6,7 @@ import { FriendlyError } from "@/components/NotFoundPage";
 import { Skeleton } from "@/components/ui/skeleton";
 export const Route = createFileRoute("/_authenticated/admin/profiles")({
   head: () => panelHead("Admin profiles", "Manage QRslice accounts, profiles and plans."),
-  loader: ({ context }) => context.queryClient.ensureQueryData(adminQuery),
+  loader: ({ context }) => context.queryClient.ensureQueryData(adminQuery).catch(() => null),
   component: ProfilesView,
   errorComponent: FriendlyError,
   notFoundComponent: () => <p>Page not found.</p>,

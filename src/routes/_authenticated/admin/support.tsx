@@ -7,7 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export const Route = createFileRoute("/_authenticated/admin/support")({
   head: () => panelHead("Admin Support Inbox", "Manage and reply to creator support tickets."),
-  loader: ({ context }) => context.queryClient.ensureQueryData(adminQuery),
+  loader: ({ context }) => context.queryClient.ensureQueryData(adminQuery).catch(() => null),
   component: SupportView,
   errorComponent: FriendlyError,
   notFoundComponent: () => <p>Page not found.</p>,
