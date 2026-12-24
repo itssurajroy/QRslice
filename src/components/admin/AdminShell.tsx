@@ -1,6 +1,14 @@
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
-import { Component, Suspense, useEffect, useRef, type ErrorInfo, type ReactNode } from "react";
+import {
+  Component,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type ErrorInfo,
+  type ReactNode,
+} from "react";
 import {
   LayoutDashboard,
   Users,
@@ -64,6 +72,183 @@ const items = [
 /* Retry action instead of an infinite skeleton or a blank section.   */
 /* ------------------------------------------------------------------ */
 
+export function isTwoFactorError(error: Error | null | undefined): boolean {
+  if (!error?.message) return false;
+  return /two[- ]?factor|aal2|mfa|authenticator/i.test(error.message);
+}
+
+function AdminTwoFactorCard({
+  onVerified,
+  onRetry,
+  retrying = false,
+}: {
+  onVerified: () => void;
+  onRetry: () => void;
+  retrying?: boolean;
+}) {
+  const [code, setCode] = useState("");
+  const [status, setStatus] = useState<"checking" | "ready" | "no-factor" | "error">("checking");
+  const [factorId, setFactorId] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const { data, error } = await supabase.auth.mfa.listFactors();
+        if (!active) return;
+        if (error) {
+          setStatus("error");
+          setMessage(error.message || "Could not check your 2FA factors.");
+          return;
+        }
+        const verified = data?.totp?.find((f) => f.status === "verified");
+        if (verified?.id) {
+          setFactorId(verified.id);
+          setStatus("ready");
+        } else {
+          setStatus("no-factor");
+          setMessage("No verified authenticator app found on this account.");
+        }
+      } catch (err) {
+        if (!active) return;
+        setStatus("error");
+        setMessage(err instanceof Error ? err.message : "Network error checking 2FA status.");
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function handleVerify(e: React.FormEvent) {
+    e.preventDefault();
+    const cleaned = code.replace(/\D/g, "").slice(0, 6);
+    if (cleaned.length !== 6) {
+      setMessage("Enter the 6-digit code from your authenticator app.");
+      return;
+    }
+    if (!factorId) {
+      setMessage("No verified authenticator factor found.");
+      return;
+    }
+    setSubmitting(true);
+    setMessage(null);
+    try {
+      const { error } = await supabase.auth.mfa.challengeAndVerify({
+        factorId,
+        code: cleaned,
+      });
+      if (error) {
+        setMessage(
+          /invalid|expired|mismatch/i.test(error.message)
+            ? "Invalid or expired code. Please try the current 6-digit code."
+            : error.message || "Verification failed. Please try again.",
+        );
+        return;
+      }
+      setCode("");
+      onVerified();
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "Network error during verification.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div
+      role="alert"
+      className="qs-card mx-auto flex max-w-xl flex-col items-center rounded-2xl border-2 border-[#17142B] bg-white px-6 py-10 text-center shadow-[4px_4px_0_#5738F5]"
+    >
+      <span className="flex h-14 w-14 items-center justify-center rounded-xl border-2 border-[#17142B] bg-[#5738F5] text-white shadow-[2px_2px_0_#17142B]">
+        <ShieldCheck className="h-7 w-7" aria-hidden />
+      </span>
+      <h2 className="mt-5 text-2xl font-black tracking-tight text-[#17142B]">
+        Two-factor verification required
+      </h2>
+      <p className="mt-2 max-w-md text-sm leading-relaxed text-[#4B4763]">
+        Admin actions require a verified 2FA (AAL2) session. Enter your 6-digit authenticator code
+        to continue without signing out.
+      </p>
+
+      {status === "checking" && (
+        <p className="mt-5 text-sm font-semibold text-[#4B4763]">Checking authenticator status…</p>
+      )}
+
+      {status === "ready" && (
+        <form onSubmit={handleVerify} className="mt-6 w-full max-w-xs space-y-3">
+          <input
+            type="text"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={6}
+            value={code}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+            placeholder="000000"
+            aria-label="6-digit authenticator code"
+            className="h-12 w-full rounded-xl border-2 border-[#17142B] bg-[#FBFAFF] text-center font-mono text-2xl font-black tracking-[0.35em] text-[#17142B] focus:outline-none focus:ring-2 focus:ring-[#5738F5]"
+          />
+          {message && (
+            <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
+              {message}
+            </p>
+          )}
+          <Button
+            type="submit"
+            disabled={submitting || retrying || code.length !== 6}
+            className="h-11 w-full rounded-xl border-2 border-[#17142B] bg-[#5738F5] text-sm font-bold text-white shadow-[3px_3px_0_#17142B] hover:bg-[#4328D9] disabled:opacity-60"
+          >
+            {submitting ? "Verifying…" : "Verify & unlock admin"}
+          </Button>
+        </form>
+      )}
+
+      {status === "no-factor" && (
+        <div className="mt-5 space-y-3">
+          <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
+            {message}
+          </p>
+          <Button
+            asChild
+            className="h-11 rounded-xl border-2 border-[#17142B] bg-[#5738F5] px-5 text-sm font-bold text-white shadow-[3px_3px_0_#17142B] hover:bg-[#4328D9]"
+          >
+            <Link to="/dashboard/settings">Set up 2FA in Security Settings</Link>
+          </Button>
+        </div>
+      )}
+
+      {status === "error" && (
+        <p className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
+          {message}
+        </p>
+      )}
+
+      <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={onRetry}
+          disabled={retrying}
+          className="h-11 rounded-xl border-2 border-[#17142B] bg-white px-4 text-sm font-bold text-[#17142B]"
+        >
+          <RefreshCw className={`h-4 w-4 ${retrying ? "animate-spin" : ""}`} aria-hidden />
+          Retry
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          asChild
+          className="h-11 rounded-xl border-2 border-[#DDD3FF] bg-white px-4 text-sm font-bold text-[#4B4763]"
+        >
+          <Link to="/dashboard">Back to Dashboard</Link>
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 function AdminErrorFallback({
   error,
   onRetry,
@@ -73,6 +258,10 @@ function AdminErrorFallback({
   onRetry: () => void;
   retrying?: boolean;
 }) {
+  if (isTwoFactorError(error)) {
+    return <AdminTwoFactorCard onVerified={onRetry} onRetry={onRetry} retrying={retrying} />;
+  }
+
   return (
     <div
       role="alert"
