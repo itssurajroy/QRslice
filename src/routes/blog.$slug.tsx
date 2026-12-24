@@ -27,6 +27,9 @@ export const Route = createFileRoute("/blog/$slug")({
       path: `/blog/${post.slug}`,
       type: "article",
       image: img.absoluteUrl,
+      imageAlt: img.alt,
+      imageWidth: img.width,
+      imageHeight: img.height,
       jsonLd: [
         {
           "@context": "https://schema.org",

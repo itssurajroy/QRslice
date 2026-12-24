@@ -9,8 +9,11 @@
  * without verified review data behind them.
  */
 
-export const SITE_URL = "https://qrslice.com";
+export const SITE_URL = "https://www.qrslice.com";
 export const OG_IMAGE_URL = `${SITE_URL}/og-image.png`;
+export const OG_IMAGE_WIDTH = 1200;
+export const OG_IMAGE_HEIGHT = 630;
+export const OG_IMAGE_ALT = "QRslice — Link-in-bio page and free QR code generator for India";
 
 export interface FaqEntry {
   q: string;
@@ -31,7 +34,8 @@ export function organizationJsonLd() {
     "@type": "Organization",
     name: "QRslice",
     url: SITE_URL,
-    logo: `${SITE_URL}/logo-512.png`,
+    logo: `${SITE_URL}/logo.png`,
+    sameAs: ["https://www.instagram.com/qrslice1", "https://www.linkedin.com/company/qrslice"],
   };
 }
 
@@ -96,6 +100,9 @@ interface PageHeadOptions {
   type?: "website" | "article";
   /** Optional absolute Open Graph / Twitter image URL override. */
   image?: string;
+  imageAlt?: string;
+  imageWidth?: number;
+  imageHeight?: number;
   /** Extra JSON-LD objects (FAQ, breadcrumb, offers...) for this page. */
   jsonLd?: Record<string, unknown>[];
 }
@@ -111,6 +118,9 @@ export function buildPageHead({
   path,
   type = "website",
   image = OG_IMAGE_URL,
+  imageAlt = OG_IMAGE_ALT,
+  imageWidth = OG_IMAGE_WIDTH,
+  imageHeight = OG_IMAGE_HEIGHT,
   jsonLd = [],
 }: PageHeadOptions) {
   const canonicalUrl = path === "/" ? `${SITE_URL}/` : `${SITE_URL}${path}`;
@@ -126,10 +136,14 @@ export function buildPageHead({
       { property: "og:site_name", content: "QRslice" },
       { property: "og:locale", content: "en_IN" },
       { property: "og:image", content: image },
+      { property: "og:image:alt", content: imageAlt },
+      { property: "og:image:width", content: String(imageWidth) },
+      { property: "og:image:height", content: String(imageHeight) },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: title },
       { name: "twitter:description", content: description },
       { name: "twitter:image", content: image },
+      { name: "twitter:image:alt", content: imageAlt },
     ],
     links: [{ rel: "canonical", href: canonicalUrl }],
     scripts: jsonLd.map(jsonLdScript),
