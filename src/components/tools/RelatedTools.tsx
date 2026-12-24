@@ -70,7 +70,7 @@ export function RelatedTools({
 
   return (
     <section
-      className={`mt-12 rounded-2xl border border-[#E4DEFF] bg-white p-5 shadow-sm sm:p-6 lg:p-8 [font-family:'Plus_Jakarta_Sans',ui-sans-serif,system-ui,sans-serif] ${className}`}
+      className={`qs-card mt-12 rounded-2xl border-2 border-[#DDD3FF] bg-white p-5 shadow-[3px_3px_0_#E4DEFF] sm:p-6 lg:p-8 [font-family:'Plus_Jakarta_Sans',ui-sans-serif,system-ui,sans-serif] ${className}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-balance text-2xl font-black tracking-tight text-[#17142B]">
@@ -78,7 +78,7 @@ export function RelatedTools({
         </h2>
         <Link
           to="/tools"
-          className="group inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[#DDD6FE] bg-white px-4 py-2 text-sm font-extrabold text-[#4328D9] outline-none transition-colors duration-200 hover:border-[#5738F5] hover:bg-[#EEEAFE] focus-visible:border-[#5738F5] focus-visible:bg-[#EEEAFE] focus-visible:ring-4 focus-visible:ring-[#5738F5]/35 motion-reduce:transition-none"
+          className="group inline-flex min-h-11 items-center gap-1.5 rounded-xl border-2 border-[#DDD3FF] bg-white px-4 py-2 text-sm font-extrabold text-[#4328D9] outline-none transition-colors duration-200 hover:border-[#17142B] hover:bg-[#EEEAFE] focus-visible:ring-4 focus-visible:ring-[#5738F5]/35 motion-reduce:transition-none"
         >
           View all tools
           <ArrowRight
@@ -92,6 +92,27 @@ export function RelatedTools({
       <div className="mt-5 grid auto-rows-fr gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {related.map((tool) => (
           <ToolCard key={tool.id} tool={tool} />
+        ))}
+      </div>
+
+      {/* Internal links to guides, templates, and pricing */}
+      <div className="mt-6 flex flex-wrap items-center gap-2.5 border-t-2 border-[#EEEAFE] pt-5">
+        <span className="mr-1 text-xs font-extrabold uppercase tracking-wider text-[#4B4763]">
+          More on QRslice:
+        </span>
+        {[
+          { label: "Read QR guides", to: "/blog" },
+          { label: "Browse templates", to: "/templates" },
+          { label: "Free vs Pro pricing", to: "/pricing" },
+        ].map((item) => (
+          <Link
+            key={item.to}
+            to={item.to}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border-2 border-[#DDD3FF] bg-[#FBFAFF] px-4 text-xs font-extrabold text-[#4328D9] transition hover:border-[#17142B] hover:bg-[#EEEAFE] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#5738F5]/35"
+          >
+            {item.label}
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
         ))}
       </div>
     </section>
