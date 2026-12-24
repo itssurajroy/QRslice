@@ -93,8 +93,11 @@ function BlogPostPage() {
                 height={img.height}
                 loading="eager"
                 decoding="async"
-                className="aspect-video w-full object-cover"
+                className="aspect-[16/9] w-full object-cover object-center"
               />
+              <figcaption className="border-t-2 border-[#17142B] bg-[#FBFAFF] px-4 py-2.5 text-xs font-semibold text-[#4B4763]">
+                {img.alt}
+              </figcaption>
             </figure>
           </header>
 
@@ -135,8 +138,11 @@ function BlogPostPage() {
                       height={img.height}
                       loading="lazy"
                       decoding="async"
-                      className="aspect-video w-full object-cover"
+                      className="aspect-[16/9] w-full object-cover object-center"
                     />
+                    <figcaption className="border-t border-[#DDD3FF] bg-white px-4 py-2 text-xs text-[#4B4763]">
+                      QRslice visual reference · {post.category}
+                    </figcaption>
                   </figure>
                 )}
               </section>
@@ -177,6 +183,29 @@ function BlogPostPage() {
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
               ))}
+            </div>
+
+            <div className="mt-8 rounded-2xl border-2 border-[#DDD3FF] bg-[#FBFAFF] p-5 text-xs leading-relaxed text-[#4B4763]">
+              <p className="font-bold text-[#17142B]">
+                Written by {post.author} · Published {post.publishedAt}
+              </p>
+              <p className="mt-1">
+                Learn more about QRslice or reach us for corrections and feedback:
+              </p>
+              <div className="mt-3 flex flex-wrap gap-4 font-bold text-[#4328D9]">
+                <Link to="/about" className="hover:underline">
+                  About
+                </Link>
+                <Link to="/contact" className="hover:underline">
+                  Contact
+                </Link>
+                <Link to="/privacy" className="hover:underline">
+                  Privacy Policy
+                </Link>
+                <Link to="/terms" className="hover:underline">
+                  Terms of Service
+                </Link>
+              </div>
             </div>
           </section>
         </article>
