@@ -445,6 +445,98 @@ export const BLOG_POSTS: BlogPost[] = [
   },
 ];
 
+export interface BlogPostImage {
+  /** Public path under /public/blog/ */
+  src: string;
+  /** Absolute URL for Open Graph, Twitter cards, and BlogPosting JSON-LD */
+  absoluteUrl: string;
+  alt: string;
+  width: number;
+  height: number;
+}
+
+const BLOG_IMAGE_BASE = "https://www.qrslice.com/blog";
+
+const IMAGE_CAFE = {
+  src: "/blog/qrslice-cafe.webp",
+  absoluteUrl: `${BLOG_IMAGE_BASE}/qrslice-cafe.webp`,
+  width: 1200,
+  height: 675,
+};
+
+const IMAGE_CREATOR = {
+  src: "/blog/qrslice-creator.webp",
+  absoluteUrl: `${BLOG_IMAGE_BASE}/qrslice-creator.webp`,
+  width: 1200,
+  height: 675,
+};
+
+const IMAGE_SALON = {
+  src: "/blog/qrslice-salon.webp",
+  absoluteUrl: `${BLOG_IMAGE_BASE}/qrslice-salon.webp`,
+  width: 1200,
+  height: 675,
+};
+
+const IMAGE_POST = {
+  src: "/blog/qrslice-post.webp",
+  absoluteUrl: `${BLOG_IMAGE_BASE}/qrslice-post.webp`,
+  width: 1200,
+  height: 675,
+};
+
+const BLOG_POST_IMAGES: Record<string, BlogPostImage> = {
+  "upi-payment-qr-code-safety-guide": {
+    ...IMAGE_POST,
+    alt: "QRslice guide illustration for creating safe UPI payment QR codes",
+  },
+  "link-in-bio-instagram-creators-india": {
+    ...IMAGE_CREATOR,
+    alt: "QRslice creator link-in-bio page preview for Instagram creators in India",
+  },
+  "qr-menu-for-cafes-and-restaurants": {
+    ...IMAGE_CAFE,
+    alt: "QRslice QR menu preview for cafes and restaurants",
+  },
+  "wifi-qr-code-for-guests": {
+    ...IMAGE_CAFE,
+    alt: "QRslice WiFi QR code setup for cafe and hospitality guests",
+  },
+  "whatsapp-qr-code-for-small-business": {
+    ...IMAGE_CAFE,
+    alt: "QRslice WhatsApp QR code preview for small businesses",
+  },
+  "qr-code-for-salon-bookings-and-reviews": {
+    ...IMAGE_SALON,
+    alt: "QRslice QR code preview for salon bookings and customer reviews",
+  },
+  "static-vs-dynamic-qr-code": {
+    ...IMAGE_POST,
+    alt: "QRslice visual comparing static and dynamic QR codes",
+  },
+  "how-to-print-qr-code-that-scans-first-time": {
+    ...IMAGE_POST,
+    alt: "QRslice guide illustration for printing scannable QR codes",
+  },
+  "qr-code-for-freelancers-and-portfolio": {
+    ...IMAGE_CREATOR,
+    alt: "QRslice portfolio link-in-bio and QR code preview for freelancers",
+  },
+  "upi-tips-zero-percent-fee-explained": {
+    ...IMAGE_POST,
+    alt: "QRslice guide illustration for direct UPI tips with 0% platform fee",
+  },
+};
+
+export function getBlogPostImage(slug: string): BlogPostImage {
+  return (
+    BLOG_POST_IMAGES[slug] ?? {
+      ...IMAGE_POST,
+      alt: "QRslice guide illustration",
+    }
+  );
+}
+
 export function getBlogPost(slug: string): BlogPost | undefined {
   return BLOG_POSTS.find((post) => post.slug === slug);
 }

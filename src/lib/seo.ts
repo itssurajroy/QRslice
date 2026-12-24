@@ -94,6 +94,8 @@ interface PageHeadOptions {
   /** Route path starting with "/", e.g. "/pricing". Use "/" for the homepage. */
   path: string;
   type?: "website" | "article";
+  /** Optional absolute Open Graph / Twitter image URL override. */
+  image?: string;
   /** Extra JSON-LD objects (FAQ, breadcrumb, offers...) for this page. */
   jsonLd?: Record<string, unknown>[];
 }
@@ -108,6 +110,7 @@ export function buildPageHead({
   description,
   path,
   type = "website",
+  image = OG_IMAGE_URL,
   jsonLd = [],
 }: PageHeadOptions) {
   const canonicalUrl = path === "/" ? `${SITE_URL}/` : `${SITE_URL}${path}`;
@@ -122,11 +125,11 @@ export function buildPageHead({
       { property: "og:url", content: canonicalUrl },
       { property: "og:site_name", content: "QRslice" },
       { property: "og:locale", content: "en_IN" },
-      { property: "og:image", content: OG_IMAGE_URL },
+      { property: "og:image", content: image },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: title },
       { name: "twitter:description", content: description },
-      { name: "twitter:image", content: OG_IMAGE_URL },
+      { name: "twitter:image", content: image },
     ],
     links: [{ rel: "canonical", href: canonicalUrl }],
     scripts: jsonLd.map(jsonLdScript),

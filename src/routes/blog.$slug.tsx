@@ -1,7 +1,7 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { MarketingNav, MarketingFooter } from "@/components/landing/MarketingNav";
-import { getBlogPost } from "@/lib/blog-posts";
+import { getBlogPost, getBlogPostImage } from "@/lib/blog-posts";
 import { buildPageHead, breadcrumbJsonLd, faqJsonLd, SITE_URL } from "@/lib/seo";
 
 export const Route = createFileRoute("/blog/$slug")({
@@ -20,17 +20,20 @@ export const Route = createFileRoute("/blog/$slug")({
       });
     }
     const url = `${SITE_URL}/blog/${post.slug}`;
+    const img = getBlogPostImage(post.slug);
     return buildPageHead({
       title: `${post.title} | QRslice`,
       description: post.description,
       path: `/blog/${post.slug}`,
       type: "article",
+      image: img.absoluteUrl,
       jsonLd: [
         {
           "@context": "https://schema.org",
           "@type": "BlogPosting",
           headline: post.title,
           description: post.description,
+          image: [img.absoluteUrl],
           datePublished: post.publishedAt,
           dateModified: post.publishedAt,
           author: { "@type": "Organization", name: post.author, url: SITE_URL },
@@ -51,6 +54,7 @@ export const Route = createFileRoute("/blog/$slug")({
 
 function BlogPostPage() {
   const { post } = Route.useLoaderData();
+  const img = getBlogPostImage(post.slug);
 
   return (
     <div className="min-h-screen overflow-x-clip bg-background text-foreground antialiased">
@@ -78,6 +82,17 @@ function BlogPostPage() {
             <h1 className="mt-4 text-3xl font-black tracking-[-0.03em] text-[#17142B] sm:text-5xl">
               {post.title}
             </h1>
+            <figure className="mt-6 overflow-hidden rounded-2xl border-2 border-[#17142B] bg-[#F4F1FF] shadow-[4px_4px_0_#5738F5]">
+              <img
+                src={img.src}
+                alt={img.alt}
+                width={img.width}
+                height={img.height}
+                loading="eager"
+                decoding="async"
+                className="aspect-video w-full object-cover"
+              />
+            </figure>
           </header>
 
           {/* Direct answer lead for readers and answer engines */}
@@ -91,7 +106,7 @@ function BlogPostPage() {
           </div>
 
           <div className="mt-10 space-y-10">
-            {post.sections.map((section) => (
+            {post.sections.map((section, idx) => (
               <section key={section.heading} className="space-y-4">
                 <h2 className="text-2xl font-black tracking-tight text-[#17142B]">
                   {section.heading}
@@ -107,6 +122,19 @@ function BlogPostPage() {
                       <li key={b}>{b}</li>
                     ))}
                   </ul>
+                )}
+                {idx === 0 && (
+                  <figure className="mt-6 overflow-hidden rounded-2xl border-2 border-[#DDD3FF] bg-[#F4F1FF] shadow-[3px_3px_0_#E4DEFF]">
+                    <img
+                      src={img.src}
+                      alt={`${img.alt} — visual summary`}
+                      width={img.width}
+                      height={img.height}
+                      loading="lazy"
+                      decoding="async"
+                      className="aspect-video w-full object-cover"
+                    />
+                  </figure>
                 )}
               </section>
             ))}

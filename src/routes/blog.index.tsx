@@ -2,7 +2,7 @@ import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, BookOpen } from "lucide-react";
 import { MarketingNav, MarketingFooter } from "@/components/landing/MarketingNav";
-import { BLOG_POSTS } from "@/lib/blog-posts";
+import { BLOG_POSTS, getBlogPostImage } from "@/lib/blog-posts";
 import { buildPageHead, breadcrumbJsonLd } from "@/lib/seo";
 
 const CATEGORIES = ["All", ...Array.from(new Set(BLOG_POSTS.map((p) => p.category)))];
@@ -74,34 +74,50 @@ function BlogIndexPage() {
 
         <section className="container-app py-12 sm:py-16">
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {visiblePosts.map((post) => (
-              <Link
-                key={post.slug}
-                to="/blog/$slug"
-                params={{ slug: post.slug }}
-                className="qs-card group flex min-w-0 flex-col p-6 transition hover:-translate-y-1 hover:border-[#17142B] hover:shadow-[4px_4px_0_#5738F5]"
-              >
-                <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="rounded-full border border-[#DDD3FF] bg-[#F4F1FF] px-3 py-1 font-bold text-[#4328D9]">
-                    {post.category}
-                  </span>
-                  <span className="font-medium text-[#4B4763]">{post.readTime}</span>
-                </div>
-                <h2 className="mt-4 text-xl font-black tracking-tight text-[#17142B] group-hover:text-[#4328D9]">
-                  {post.title}
-                </h2>
-                <p className="mt-2 flex-1 text-sm leading-relaxed text-[#4B4763]">
-                  {post.description}
-                </p>
-                <div className="mt-5 flex items-center justify-between border-t border-[#F0ECFF] pt-4 text-xs font-bold text-[#4328D9]">
-                  <span>{post.publishedAt}</span>
-                  <span className="inline-flex items-center gap-1">
-                    Read guide
-                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </span>
-                </div>
-              </Link>
-            ))}
+            {visiblePosts.map((post) => {
+              const img = getBlogPostImage(post.slug);
+              return (
+                <Link
+                  key={post.slug}
+                  to="/blog/$slug"
+                  params={{ slug: post.slug }}
+                  className="qs-card group flex min-w-0 flex-col overflow-hidden p-0 transition hover:-translate-y-1 hover:border-[#17142B] hover:shadow-[4px_4px_0_#5738F5]"
+                >
+                  <div className="aspect-video w-full overflow-hidden border-b-2 border-[#DDD3FF] bg-[#F4F1FF]">
+                    <img
+                      src={img.src}
+                      alt={img.alt}
+                      width={img.width}
+                      height={img.height}
+                      loading="lazy"
+                      decoding="async"
+                      className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
+                    />
+                  </div>
+                  <div className="flex flex-1 flex-col p-6">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="rounded-full border border-[#DDD3FF] bg-[#F4F1FF] px-3 py-1 font-bold text-[#4328D9]">
+                        {post.category}
+                      </span>
+                      <span className="font-medium text-[#4B4763]">{post.readTime}</span>
+                    </div>
+                    <h2 className="mt-4 text-xl font-black tracking-tight text-[#17142B] group-hover:text-[#4328D9]">
+                      {post.title}
+                    </h2>
+                    <p className="mt-2 flex-1 text-sm leading-relaxed text-[#4B4763]">
+                      {post.description}
+                    </p>
+                    <div className="mt-5 flex items-center justify-between border-t border-[#F0ECFF] pt-4 text-xs font-bold text-[#4328D9]">
+                      <span>{post.publishedAt}</span>
+                      <span className="inline-flex items-center gap-1">
+                        Read guide
+                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      </span>
+                    </div>
+                  </div>
+                </Link>
+              );
+            })}
           </div>
         </section>
       </main>
