@@ -109,7 +109,7 @@ export const DEFAULT_SETTINGS: AllSiteSettings = {
     ga4MeasurementId: "G-Z70SFP9V8H",
     gtmId: "",
     searchConsoleToken: "",
-    adsensePublisherId: "",
+    adsensePublisherId: "ca-pub-2551092406628412",
     adsTxtExtraLines: "",
     ezoicEnabled: false,
     ezoicId: "",
@@ -193,7 +193,7 @@ export const DEFAULT_SETTINGS: AllSiteSettings = {
     features: {
       toolsEnabled: true,
       hostedPagesEnabled: true,
-      adsEnabled: false,
+      adsEnabled: true,
       signupsEnabled: true,
     },
   },
