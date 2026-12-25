@@ -266,7 +266,7 @@ export function UpiPaymentModal({
                   <GooglePayLogo className="w-11 h-11" />
                   <div className="text-left min-w-0">
                     <p className="text-sm font-bold text-foreground truncate">Google Pay (GPay)</p>
-                    <p className="text-[11px] text-muted-foreground">Direct app launch</p>
+                    <p className="text-[11px] text-muted-foreground">UPI payment</p>
                   </div>
                 </div>
                 <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-primary transition group-hover:translate-x-0.5" />
@@ -282,7 +282,7 @@ export function UpiPaymentModal({
                   <PhonePeLogo className="w-11 h-11" />
                   <div className="text-left min-w-0">
                     <p className="text-sm font-bold text-foreground truncate">PhonePe</p>
-                    <p className="text-[11px] text-muted-foreground">Direct app launch</p>
+                    <p className="text-[11px] text-muted-foreground">UPI payment</p>
                   </div>
                 </div>
                 <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-primary transition group-hover:translate-x-0.5" />
