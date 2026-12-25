@@ -1,36 +1,30 @@
-import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Trophy, Users, QrCode, Store, Sparkles, ArrowRight } from "lucide-react";
+import { Trophy, Users, Sparkles, ArrowRight } from "lucide-react";
 import { MarketingNav } from "@/components/landing/MarketingNav";
 import { VerifiedBadge } from "@/components/profile/VerifiedBadge";
-
-export interface LeaderboardEntry {
-  username: string;
-  displayName: string;
-  category: "creator" | "cafe";
-  followers: number;
-  scans: number;
-  verificationTier: "none" | "blue" | "gold";
-}
-
-// Empty by default until live Supabase follower/scan aggregates are populated.
-// Never invent fake counts or placeholder users.
-const LEADERBOARD_ENTRIES: LeaderboardEntry[] = [];
+import { getLeaderboardFn, type LiveLeaderboardRow } from "@/lib/social.functions";
 
 export const Route = createFileRoute("/leaderboard")({
+  loader: async (): Promise<LiveLeaderboardRow[]> => {
+    try {
+      return await getLeaderboardFn();
+    } catch {
+      return [];
+    }
+  },
   head: () => ({
     meta: [
       { title: "Leaderboard — Top Creators & Cafes | QRslice" },
       {
         name: "description",
         content:
-          "Discover top Indian creators, cafes, and small businesses on QRslice ranked by real followers and QR scans. No fake counts.",
+          "Discover active creators, cafes, and small businesses on QRslice ranked by real followers. No fake counts.",
       },
       { name: "robots", content: "index, follow" },
       { property: "og:title", content: "Leaderboard — Top Creators & Cafes | QRslice" },
       {
         property: "og:description",
-        content: "Real rankings of Indian creators and cafes on QRslice by followers and QR scans.",
+        content: "Real rankings of Indian creators and cafes on QRslice by followers.",
       },
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://www.qrslice.com/leaderboard" },
@@ -52,12 +46,7 @@ export const Route = createFileRoute("/leaderboard")({
 });
 
 function LeaderboardPage() {
-  const [categoryTab, setCategoryTab] = useState<"creator" | "cafe">("creator");
-  const [sortBy, setSortBy] = useState<"followers" | "scans">("followers");
-
-  const filtered = LEADERBOARD_ENTRIES.filter((entry) => entry.category === categoryTab).sort(
-    (a, b) => (sortBy === "followers" ? b.followers - a.followers : b.scans - a.scans),
-  );
+  const entries = Route.useLoaderData();
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
@@ -69,89 +58,23 @@ function LeaderboardPage() {
             <Trophy className="h-3.5 w-3.5" /> QRslice Community
           </span>
           <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
-            Top Creators &amp; Cafes
+            Top Creators &amp; Businesses
           </h1>
           <p className="text-sm sm:text-base text-muted-foreground max-w-xl mx-auto">
-            Ranked strictly by real followers and QR scans across QRslice pages. No inflated numbers
-            or fake profiles.
+            Ranked strictly by real followers on QRslice pages. Verified creators and official
+            accounts display animated ticks.
           </p>
         </div>
 
-        {/* Controls */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 mb-8">
-          <div
-            role="tablist"
-            aria-label="Leaderboard category"
-            className="grid grid-cols-2 p-1 rounded-2xl bg-muted border border-border"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={categoryTab === "creator"}
-              onClick={() => setCategoryTab("creator")}
-              className={`min-h-[44px] px-4 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition ${
-                categoryTab === "creator"
-                  ? "bg-card text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <Sparkles className="h-4 w-4" /> Creators
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={categoryTab === "cafe"}
-              onClick={() => setCategoryTab("cafe")}
-              className={`min-h-[44px] px-4 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition ${
-                categoryTab === "cafe"
-                  ? "bg-card text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <Store className="h-4 w-4" /> Cafes
-            </button>
-          </div>
-
-          <div
-            role="group"
-            aria-label="Sort leaderboard"
-            className="grid grid-cols-2 p-1 rounded-2xl bg-muted border border-border"
-          >
-            <button
-              type="button"
-              onClick={() => setSortBy("followers")}
-              className={`min-h-[44px] px-4 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition ${
-                sortBy === "followers"
-                  ? "bg-card text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <Users className="h-4 w-4" /> Followers
-            </button>
-            <button
-              type="button"
-              onClick={() => setSortBy("scans")}
-              className={`min-h-[44px] px-4 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition ${
-                sortBy === "scans"
-                  ? "bg-card text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <QrCode className="h-4 w-4" /> Scans
-            </button>
-          </div>
-        </div>
-
-        {/* List or Honest Empty State */}
-        {filtered.length === 0 ? (
+        {entries.length === 0 ? (
           <div className="rounded-3xl border border-border bg-card p-10 sm:p-14 text-center space-y-4 shadow-xs">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-100 text-violet-700">
-              <Trophy className="h-7 w-7" />
+              <Sparkles className="h-7 w-7" />
             </div>
             <h2 className="text-xl font-extrabold">No rankings yet</h2>
             <p className="text-sm text-muted-foreground max-w-md mx-auto">
-              Real {categoryTab === "creator" ? "creator" : "cafe & business"} rankings appear here
-              once followers and QR scans accumulate. Create your free page to claim a spot.
+              Real rankings appear here as profiles go live and followers accumulate. Create your
+              free page to claim a spot.
             </p>
             <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
               <Link
@@ -170,15 +93,15 @@ function LeaderboardPage() {
           </div>
         ) : (
           <div className="space-y-3">
-            {filtered.map((entry, idx) => (
+            {entries.map((entry, idx) => (
               <Link
-                key={entry.username}
+                key={entry.id}
                 to="/$username"
                 params={{ username: entry.username }}
                 className="min-h-[64px] flex items-center justify-between gap-4 rounded-2xl border border-border bg-card p-4 hover:border-primary/40 transition shadow-xs"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <span className="w-8 text-center text-sm font-extrabold text-muted-foreground">
+                  <span className="w-8 text-center text-sm font-extrabold text-muted-foreground shrink-0">
                     #{idx + 1}
                   </span>
                   <div className="min-w-0">
@@ -187,19 +110,18 @@ function LeaderboardPage() {
                       <VerifiedBadge
                         badge={entry.verificationTier}
                         username={entry.username}
+                        category={entry.verifiedReason}
                         size="sm"
                       />
                     </div>
                     <p className="text-xs text-muted-foreground truncate">@{entry.username}</p>
                   </div>
                 </div>
-                <div className="text-right shrink-0">
-                  <p className="text-sm font-extrabold">
-                    {sortBy === "followers"
-                      ? entry.followers.toLocaleString("en-IN")
-                      : entry.scans.toLocaleString("en-IN")}
-                  </p>
-                  <p className="text-[11px] text-muted-foreground capitalize">{sortBy}</p>
+                <div className="text-right shrink-0 flex items-center gap-1.5">
+                  <Users className="h-3.5 w-3.5 text-muted-foreground" />
+                  <span className="text-sm font-extrabold">
+                    {entry.followers.toLocaleString("en-IN")}
+                  </span>
                 </div>
               </Link>
             ))}

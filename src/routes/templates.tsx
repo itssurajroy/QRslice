@@ -4,6 +4,7 @@ import { ArrowRight, QrCode, Smartphone, UtensilsCrossed, Briefcase, Sparkles } 
 import { MarketingNav, MarketingFooter } from "@/components/landing/MarketingNav";
 import { Button } from "@/components/ui/button";
 import { breadcrumbJsonLd, buildPageHead, faqJsonLd } from "@/lib/seo";
+import { getThemeAnimation } from "@/lib/theme-animations";
 
 const CATEGORIES = ["All", "Creators", "Food & Drink", "Business", "Events"] as const;
 type TemplateCategory = (typeof CATEGORIES)[number];
@@ -173,14 +174,20 @@ function PublicTemplatesPage() {
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {visibleTemplates.map((template) => {
                 const Icon = template.icon;
+                const anim = getThemeAnimation(template.id);
                 return (
                   <article
                     key={template.id}
                     className="qs-card flex min-w-0 flex-col overflow-hidden transition hover:-translate-y-1 hover:border-[#17142B] hover:shadow-[4px_4px_0_#5738F5]"
                   >
-                    {/* Structural wireframe preview header */}
-                    <div className="border-b-2 border-[#EEEAFE] bg-[#FBFAFF] p-5">
-                      <div className="flex items-center justify-between gap-3">
+                    {/* Structural wireframe preview header with animated theme layer */}
+                    <div className="relative overflow-hidden border-b-2 border-[#EEEAFE] bg-[#FBFAFF] p-5">
+                      <div
+                        aria-hidden="true"
+                        data-theme-animation={anim.id}
+                        className={`${anim.className} pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_15%_20%,rgba(87,56,245,0.12),transparent_48%),radial-gradient(circle_at_85%_80%,rgba(236,72,153,0.08),transparent_46%)]`}
+                      />
+                      <div className="relative flex items-center justify-between gap-3">
                         <div
                           className={`flex h-11 w-11 items-center justify-center rounded-xl border border-[#DDD3FF] ${template.accent}`}
                         >
@@ -190,7 +197,7 @@ function PublicTemplatesPage() {
                           {template.category}
                         </span>
                       </div>
-                      <ul className="mt-4 flex flex-wrap gap-1.5">
+                      <ul className="relative mt-4 flex flex-wrap gap-1.5">
                         {template.blocks.map((block) => (
                           <li
                             key={block}
