@@ -16,6 +16,11 @@ import {
   listTeamMembers,
   revokeApiKey,
 } from "@/lib/workspace.functions";
+import {
+  exportMyLeadsCsv,
+  revokeTeamMember,
+  verifyCustomDomainDns,
+} from "@/lib/workspace-actions.functions";
 
 export const Route = createFileRoute("/_authenticated/dashboard/workspace")({
   head: () =>
@@ -94,6 +99,43 @@ function WorkspaceHubPage() {
     onError: (e) => toast.error(e instanceof Error ? e.message : "Could not invite member."),
   });
 
+  const verifyDomainMut = useMutation({
+    mutationFn: (id: string) => verifyCustomDomainDns({ data: { id, profileId: profile.id } }),
+    onSuccess: (res) => {
+      if (res.verified) {
+        toast.success(`${res.domain} DNS TXT verified.`);
+      } else {
+        toast.info(`${res.domain} is still pending DNS TXT propagation.`);
+      }
+      void qc.invalidateQueries({ queryKey: ["workspace-domains", profile.id] });
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "DNS check failed."),
+  });
+
+  const revokeTeamMut = useMutation({
+    mutationFn: (id: string) => revokeTeamMember({ data: { id, profileId: profile.id } }),
+    onSuccess: () => {
+      toast.success("Team invite removed.");
+      void qc.invalidateQueries({ queryKey: ["workspace-team", profile.id] });
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not remove member."),
+  });
+
+  const exportLeadsMut = useMutation({
+    mutationFn: () => exportMyLeadsCsv({ data: { profileId: profile.id } }),
+    onSuccess: (res) => {
+      const blob = new Blob([res.csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `qrslice-leads-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.success(`Exported ${res.count} lead${res.count === 1 ? "" : "s"}.`);
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not export leads."),
+  });
+
   function handleValidateCsv() {
     setParseResult(parseBulkQrCsv(csvText));
   }
@@ -144,6 +186,15 @@ function WorkspaceHubPage() {
             className="min-h-11 rounded-xl border-2 border-[#17142B] bg-[#5738F5] font-bold text-white shadow-[2px_2px_0_#17142B]"
           >
             Validate CSV
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => exportLeadsMut.mutate()}
+            disabled={exportLeadsMut.isPending}
+            className="min-h-11 rounded-xl border-2 border-[#17142B] font-bold"
+          >
+            {exportLeadsMut.isPending ? "Exporting…" : "Export Leads CSV"}
           </Button>
           {parseResult && (
             <span className="text-sm font-semibold text-[#17142B]">
@@ -307,6 +358,18 @@ function WorkspaceHubPage() {
                   >
                     {d.verified_at ? "Verified" : "Pending DNS TXT"}
                   </span>
+                  {!d.verified_at && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => verifyDomainMut.mutate(d.id)}
+                      disabled={verifyDomainMut.isPending}
+                      className="h-8 text-xs"
+                    >
+                      Verify DNS
+                    </Button>
+                  )}
                 </div>
                 <p className="mt-1 break-all font-mono text-[11px] text-[#4B4566]">
                   TXT: {d.txt_token}
@@ -366,9 +429,21 @@ function WorkspaceHubPage() {
                 className="flex items-center justify-between gap-2 rounded-xl border border-[#DDD3FF] bg-[#FBFAFF] p-3 text-xs"
               >
                 <span className="font-bold text-[#17142B]">{m.invited_email}</span>
-                <span className="rounded-full bg-[#EEEAFE] px-2.5 py-0.5 font-bold text-[#4328D9] uppercase">
-                  {m.role}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="rounded-full bg-[#EEEAFE] px-2.5 py-0.5 font-bold text-[#4328D9] uppercase">
+                    {m.role}
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => revokeTeamMut.mutate(m.id)}
+                    disabled={revokeTeamMut.isPending}
+                    className="h-8 border-rose-300 text-xs text-rose-700"
+                  >
+                    Remove
+                  </Button>
+                </div>
               </div>
             ))
           )}
