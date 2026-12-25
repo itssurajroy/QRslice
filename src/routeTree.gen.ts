@@ -150,6 +150,7 @@ import { Route as AuthenticatedAdminSettingsRouteImport } from './routes/_authen
 import { Route as AuthenticatedAdminStoreRouteImport } from './routes/_authenticated/admin/store'
 import { Route as AuthenticatedAdminSupportRouteImport } from './routes/_authenticated/admin/support'
 import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authenticated/admin/users'
+import { Route as AuthenticatedAdminWorkspaceRouteImport } from './routes/_authenticated/admin/workspace'
 import { Route as AuthenticatedDashboardIndexRouteImport } from './routes/_authenticated/dashboard/index'
 import { Route as AuthenticatedDashboardAnalyticsRouteImport } from './routes/_authenticated/dashboard/analytics'
 import { Route as AuthenticatedDashboardBlocksRouteImport } from './routes/_authenticated/dashboard/blocks'
@@ -912,6 +913,12 @@ const AuthenticatedAdminUsersRoute = AuthenticatedAdminUsersRouteImport.update({
   path: '/users',
   getParentRoute: () => AuthenticatedAdminRouteRoute,
 } as any)
+const AuthenticatedAdminWorkspaceRoute =
+  AuthenticatedAdminWorkspaceRouteImport.update({
+    id: '/workspace',
+    path: '/workspace',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
 const AuthenticatedDashboardIndexRoute =
   AuthenticatedDashboardIndexRouteImport.update({
     id: '/',
@@ -1131,6 +1138,7 @@ export interface FileRoutesByFullPath {
   '/admin/store': typeof AuthenticatedAdminStoreRoute
   '/admin/support': typeof AuthenticatedAdminSupportRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
+  '/admin/workspace': typeof AuthenticatedAdminWorkspaceRoute
   '/dashboard/analytics': typeof AuthenticatedDashboardAnalyticsRoute
   '/dashboard/blocks': typeof AuthenticatedDashboardBlocksRoute
   '/dashboard/dynamic-qr': typeof AuthenticatedDashboardDynamicQrRoute
@@ -1284,6 +1292,7 @@ export interface FileRoutesByTo {
   '/admin/store': typeof AuthenticatedAdminStoreRoute
   '/admin/support': typeof AuthenticatedAdminSupportRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
+  '/admin/workspace': typeof AuthenticatedAdminWorkspaceRoute
   '/dashboard/analytics': typeof AuthenticatedDashboardAnalyticsRoute
   '/dashboard/blocks': typeof AuthenticatedDashboardBlocksRoute
   '/dashboard/dynamic-qr': typeof AuthenticatedDashboardDynamicQrRoute
@@ -1441,6 +1450,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/store': typeof AuthenticatedAdminStoreRoute
   '/_authenticated/admin/support': typeof AuthenticatedAdminSupportRoute
   '/_authenticated/admin/users': typeof AuthenticatedAdminUsersRoute
+  '/_authenticated/admin/workspace': typeof AuthenticatedAdminWorkspaceRoute
   '/_authenticated/dashboard/analytics': typeof AuthenticatedDashboardAnalyticsRoute
   '/_authenticated/dashboard/blocks': typeof AuthenticatedDashboardBlocksRoute
   '/_authenticated/dashboard/dynamic-qr': typeof AuthenticatedDashboardDynamicQrRoute
@@ -1598,6 +1608,7 @@ export interface FileRouteTypes {
     | '/admin/store'
     | '/admin/support'
     | '/admin/users'
+    | '/admin/workspace'
     | '/dashboard/analytics'
     | '/dashboard/blocks'
     | '/dashboard/dynamic-qr'
@@ -1751,6 +1762,7 @@ export interface FileRouteTypes {
     | '/admin/store'
     | '/admin/support'
     | '/admin/users'
+    | '/admin/workspace'
     | '/dashboard/analytics'
     | '/dashboard/blocks'
     | '/dashboard/dynamic-qr'
@@ -1907,6 +1919,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/store'
     | '/_authenticated/admin/support'
     | '/_authenticated/admin/users'
+    | '/_authenticated/admin/workspace'
     | '/_authenticated/dashboard/analytics'
     | '/_authenticated/dashboard/blocks'
     | '/_authenticated/dashboard/dynamic-qr'
@@ -3039,6 +3052,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminUsersRouteImport
       parentRoute: typeof AuthenticatedAdminRouteRoute
     }
+    '/_authenticated/admin/workspace': {
+      id: '/_authenticated/admin/workspace'
+      path: '/workspace'
+      fullPath: '/admin/workspace'
+      preLoaderRoute: typeof AuthenticatedAdminWorkspaceRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
     '/_authenticated/dashboard/': {
       id: '/_authenticated/dashboard/'
       path: '/'
@@ -3144,6 +3164,7 @@ interface AuthenticatedAdminRouteRouteChildren {
   AuthenticatedAdminStoreRoute: typeof AuthenticatedAdminStoreRoute
   AuthenticatedAdminSupportRoute: typeof AuthenticatedAdminSupportRoute
   AuthenticatedAdminUsersRoute: typeof AuthenticatedAdminUsersRoute
+  AuthenticatedAdminWorkspaceRoute: typeof AuthenticatedAdminWorkspaceRoute
   AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
 }
 
@@ -3159,6 +3180,7 @@ const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren
     AuthenticatedAdminStoreRoute: AuthenticatedAdminStoreRoute,
     AuthenticatedAdminSupportRoute: AuthenticatedAdminSupportRoute,
     AuthenticatedAdminUsersRoute: AuthenticatedAdminUsersRoute,
+    AuthenticatedAdminWorkspaceRoute: AuthenticatedAdminWorkspaceRoute,
     AuthenticatedAdminIndexRoute: AuthenticatedAdminIndexRoute,
   }
 

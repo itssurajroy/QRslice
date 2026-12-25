@@ -65,6 +65,12 @@ const items = [
     icon: Plug,
   },
   { to: "/admin/settings", label: "System", desc: "Platform settings and health", icon: Settings },
+  {
+    to: "/admin/workspace",
+    label: "Workspace & CMS",
+    desc: "API keys, domains, team, blog",
+    icon: ShieldCheck,
+  },
 ] as const;
 
 /* ------------------------------------------------------------------ */
