@@ -21,7 +21,7 @@
 
 ## Key Pages
 - Home: https://www.qrslice.com/
-- Tools Directory (84 tools): https://www.qrslice.com/tools
+- Tools Directory (90 tools): https://www.qrslice.com/tools
 - Pricing: https://www.qrslice.com/pricing
 - Templates: https://www.qrslice.com/templates
 - Blog: https://www.qrslice.com/blog
