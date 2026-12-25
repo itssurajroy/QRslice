@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { requireAal2, requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 async function getAdminClientIfConfigured() {
   const { hasSupabaseAdminConfig, supabaseAdmin } =
@@ -100,4 +101,93 @@ export const subscribeToProfileFn = createServerFn({ method: "POST" })
       throw new Error("Could not save subscription. Please try again.");
     }
     return { ok: true };
+  });
+
+function escapeCsvCell(value: string): string {
+  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+/**
+ * Owner-only CSV export of email subscribers for the caller's profiles.
+ */
+export const getMySubscribersCsvFn = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<{ count: number; csv: string }> => {
+    const admin = await getAdminClientIfConfigured();
+    if (!admin) return { count: 0, csv: "profile_username,email,consent,created_at\n" };
+
+    const { data: myProfiles } = await admin
+      .from("profiles")
+      .select("id, username")
+      .eq("user_id", context.userId);
+
+    if (!myProfiles || myProfiles.length === 0) {
+      return { count: 0, csv: "profile_username,email,consent,created_at\n" };
+    }
+
+    const idToUsername = new Map(myProfiles.map((p) => [p.id, p.username]));
+    const profileIds = myProfiles.map((p) => p.id);
+
+    const { data: subs } = await admin
+      .from("profile_subscriptions" as "profiles")
+      .select("profile_id, email, consent, created_at" as "*")
+      .in("profile_id" as "id", profileIds)
+      .order("created_at", { ascending: false });
+
+    const rows = (subs ?? []) as unknown as Array<Record<string, unknown>>;
+    const header = "profile_username,email,consent,created_at";
+    const lines = rows.map((r) => {
+      const pid = typeof r.profile_id === "string" ? r.profile_id : "";
+      const uname = idToUsername.get(pid) ?? "";
+      const email = typeof r.email === "string" ? r.email : "";
+      const consent = r.consent ? "true" : "false";
+      const createdAt = typeof r.created_at === "string" ? r.created_at : "";
+      return [uname, email, consent, createdAt].map(escapeCsvCell).join(",");
+    });
+
+    return { count: rows.length, csv: [header, ...lines].join("\n") + "\n" };
+  });
+
+const setVerificationTierSchema = z.object({
+  profileId: z.string().uuid(),
+  tier: z.enum(["none", "blue", "gold"]),
+  reason: z.string().trim().max(240).optional(),
+});
+
+/**
+ * Admin AAL2-only verification tick grant/revoke mutation.
+ * Enforces requireAal2 + admin role check in user_roles before updating profiles.
+ */
+export const setVerificationTierAdminFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => setVerificationTierSchema.parse(data))
+  .handler(async ({ context, data }): Promise<{ ok: boolean; tier: "none" | "blue" | "gold" }> => {
+    requireAal2(context);
+    const admin = await getAdminClientIfConfigured();
+    if (!admin) throw new Error("Service unavailable");
+
+    const { data: roleRow } = await admin
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", context.userId)
+      .eq("role", "admin")
+      .maybeSingle();
+
+    if (!roleRow) {
+      throw new Error("Forbidden: admin role required");
+    }
+
+    const { error } = await admin
+      .from("profiles")
+      .update({
+        verification_tier: data.tier,
+        verified_reason: data.tier === "none" ? null : data.reason || null,
+        verified_granted_by: data.tier === "none" ? null : context.userId,
+        verified_granted_at: data.tier === "none" ? null : new Date().toISOString(),
+      } as never)
+      .eq("id", data.profileId);
+
+    if (error) throw new Error(error.message);
+    return { ok: true, tier: data.tier };
   });
