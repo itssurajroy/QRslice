@@ -148,6 +148,8 @@ function AdminTwoFactorCard({
         );
         return;
       }
+      // Refresh session so subsequent server-function requests send the upgraded AAL2 JWT.
+      await supabase.auth.refreshSession();
       setCode("");
       onVerified();
     } catch (err) {
