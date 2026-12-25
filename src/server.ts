@@ -293,6 +293,28 @@ export default {
           isHttps,
         );
       }
+      if (url.pathname === "/api/v1/health") {
+        return finalizeResponse(
+          new Response(JSON.stringify({ ok: true }), {
+            status: 200,
+            headers: { "content-type": "application/json; charset=utf-8" },
+          }),
+          requestId,
+          true,
+          url.pathname,
+          isHttps,
+        );
+      }
+      if (url.pathname === "/api/v1/qrs") {
+        const { handleApiV1QrsRequest } = await import("./lib/api-v1.server");
+        return finalizeResponse(
+          await handleApiV1QrsRequest(request),
+          requestId,
+          true,
+          url.pathname,
+          isHttps,
+        );
+      }
       if (url.pathname === "/api/webhooks/razorpay") {
         const { handleRazorpayWebhookRequest } = await import("./lib/razorpay.server");
         return finalizeResponse(
