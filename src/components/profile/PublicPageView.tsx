@@ -21,6 +21,7 @@ import {
   Share2,
 } from "lucide-react";
 import { UpiPaymentModal } from "./UpiPaymentModal";
+import { ProfileSocialBar } from "./ProfileSocialBar";
 import { getThemeAnimation } from "@/lib/theme-animations";
 import type {
   Block,
@@ -1120,6 +1121,7 @@ export function PublicPageView({
           <p className="mt-1 max-w-full break-all px-2 text-[13px] font-semibold normal-case tracking-wide text-page-muted">
             @{profile.username}
           </p>
+          {!preview && <ProfileSocialBar profileId={profile.id} username={profile.username} />}
 
           {profile.bio && (
             <p className="mt-2.5 max-w-sm whitespace-pre-line break-words px-2 text-sm leading-relaxed text-page-fg/80">
