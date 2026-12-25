@@ -15,6 +15,7 @@ import type { Lead } from "@/lib/types";
 import { isPaid } from "@/lib/plans";
 import { checkAccess } from "@/lib/admin";
 import { CheckoutModal } from "@/components/dashboard/CheckoutModal";
+import { SubscribersCsvButton } from "@/components/dashboard/SubscribersCsvButton";
 
 export const Route = createFileRoute("/_authenticated/dashboard/leads")({
   head: () => panelHead("Leads", "Contacts collected from your page."),
@@ -111,14 +112,17 @@ function LeadsPage() {
             Pro.
           </p>
         </div>
-        <Button
-          type="button"
-          onClick={exportCsv}
-          className="h-11 shrink-0 rounded-xl border-2 border-[#17142B] bg-[#5738F5] px-5 text-sm font-bold text-white shadow-[2px_2px_0_#17142B] transition hover:bg-[#4328D9]"
-        >
-          {paid ? <Download className="mr-2 h-4 w-4" /> : <Lock className="mr-2 h-4 w-4" />}
-          <span>Export CSV</span>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <SubscribersCsvButton />
+          <Button
+            type="button"
+            onClick={exportCsv}
+            className="h-11 shrink-0 rounded-xl border-2 border-[#17142B] bg-[#5738F5] px-5 text-sm font-bold text-white shadow-[2px_2px_0_#17142B] transition hover:bg-[#4328D9]"
+          >
+            {paid ? <Download className="mr-2 h-4 w-4" /> : <Lock className="mr-2 h-4 w-4" />}
+            <span>Export CSV</span>
+          </Button>
+        </div>
       </header>
 
       {/* Summary */}

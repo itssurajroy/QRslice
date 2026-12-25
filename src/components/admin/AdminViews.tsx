@@ -1,6 +1,7 @@
 import { useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, useMemo, lazy, Suspense } from "react";
+import { VerificationTierButton } from "@/components/admin/VerificationTierButton";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
@@ -2699,6 +2700,16 @@ export function ProfilesView() {
                               <ExternalLink className="h-4 w-4" />
                             </a>
                           </Button>
+                          <VerificationTierButton
+                            profileId={p.id}
+                            username={p.username}
+                            currentTier={
+                              (p as { verification_tier?: string; verified_badge?: string })
+                                .verification_tier ??
+                              (p as { verified_badge?: string }).verified_badge ??
+                              "none"
+                            }
+                          />
                           {/* Deactivate confirmation dialog (A5) */}
                           <Button
                             size="sm"
