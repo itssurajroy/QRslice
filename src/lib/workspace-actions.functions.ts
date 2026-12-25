@@ -8,7 +8,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { escapeCsvCell } from "./qr-bulk-csv";
+import { escapeCsvCell, isSafeHttpUrl, type BulkQrRowInput } from "./qr-bulk-csv";
 import { fetchWithTimeout } from "./safe-fetch";
 
 const untyped = (c: unknown) => c as any;
@@ -104,4 +104,46 @@ export const exportMyLeadsCsv = createServerFn({ method: "GET" })
       ].join(","),
     );
     return { count: list.length, csv: [header, ...lines].join("\n") };
+  });
+
+export const saveBulkQrCodes = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((raw: { profileId: string; rows: BulkQrRowInput[] }) => {
+    const profileId = String(raw?.profileId ?? "").trim();
+    if (!profileId) throw new Error("Profile is required.");
+    const rows = Array.isArray(raw?.rows) ? raw.rows.slice(0, 100) : [];
+    if (rows.length === 0) throw new Error("No valid rows to save.");
+    return { profileId, rows };
+  })
+  .handler(async ({ context, data }) => {
+    const { supabase } = context;
+    let saved = 0;
+    const failed: { code: string; message: string }[] = [];
+
+    for (const row of data.rows) {
+      const code = String(row.code ?? "")
+        .trim()
+        .toUpperCase();
+      if (!code || !isSafeHttpUrl(row.destinationUrl)) {
+        failed.push({ code: code || "(empty)", message: "Invalid code or URL." });
+        continue;
+      }
+      const { error } = await untyped(supabase)
+        .from("qr_assignments")
+        .update({
+          destination_url: row.destinationUrl.trim(),
+          label: row.label?.trim() || null,
+          folder: row.folder?.trim() || null,
+          tags: row.tags ?? [],
+        })
+        .eq("code", code)
+        .eq("owner_profile_id", data.profileId);
+      if (error) {
+        failed.push({ code, message: error.message });
+      } else {
+        saved += 1;
+      }
+    }
+
+    return { saved, failed };
   });

@@ -19,6 +19,7 @@ import {
 import {
   exportMyLeadsCsv,
   revokeTeamMember,
+  saveBulkQrCodes,
   verifyCustomDomainDns,
 } from "@/lib/workspace-actions.functions";
 
@@ -136,6 +137,18 @@ function WorkspaceHubPage() {
     onError: (e) => toast.error(e instanceof Error ? e.message : "Could not export leads."),
   });
 
+  const saveBulkMut = useMutation({
+    mutationFn: () =>
+      saveBulkQrCodes({
+        data: { profileId: profile.id, rows: parseResult?.valid ?? [] },
+      }),
+    onSuccess: (res) => {
+      toast.success(`Saved ${res.saved} QR row${res.saved === 1 ? "" : "s"}.`);
+      void qc.invalidateQueries({ queryKey: ["my-qr-assignments", profile.id] });
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not save CSV rows."),
+  });
+
   function handleValidateCsv() {
     setParseResult(parseBulkQrCsv(csvText));
   }
@@ -187,6 +200,19 @@ function WorkspaceHubPage() {
           >
             Validate CSV
           </Button>
+          {parseResult && parseResult.valid.length > 0 && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => saveBulkMut.mutate()}
+              disabled={saveBulkMut.isPending}
+              className="min-h-11 rounded-xl border-2 border-emerald-600 font-bold text-emerald-700"
+            >
+              {saveBulkMut.isPending
+                ? "Saving…"
+                : `Apply ${parseResult.valid.length} Valid Row${parseResult.valid.length === 1 ? "" : "s"}`}
+            </Button>
+          )}
           <Button
             type="button"
             variant="outline"
