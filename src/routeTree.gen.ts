@@ -71,9 +71,11 @@ import { Route as ToolsEmailQrGeneratorRouteImport } from './routes/tools/email-
 import { Route as ToolsEmiCalculatorRouteImport } from './routes/tools/emi-calculator'
 import { Route as ToolsEtsyQrGeneratorRouteImport } from './routes/tools/etsy-qr-generator'
 import { Route as ToolsEventQrGeneratorRouteImport } from './routes/tools/event-qr-generator'
+import { Route as ToolsEventTicketQrGeneratorRouteImport } from './routes/tools/event-ticket-qr-generator'
 import { Route as ToolsFacebookQrGeneratorRouteImport } from './routes/tools/facebook-qr-generator'
 import { Route as ToolsFacetimeQrGeneratorRouteImport } from './routes/tools/facetime-qr-generator'
 import { Route as ToolsFeedbackQrGeneratorRouteImport } from './routes/tools/feedback-qr-generator'
+import { Route as ToolsFileQrGeneratorRouteImport } from './routes/tools/file-qr-generator'
 import { Route as ToolsGithubQrGeneratorRouteImport } from './routes/tools/github-qr-generator'
 import { Route as ToolsGmailQrGeneratorRouteImport } from './routes/tools/gmail-qr-generator'
 import { Route as ToolsGoogleDocsQrGeneratorRouteImport } from './routes/tools/google-docs-qr-generator'
@@ -95,6 +97,7 @@ import { Route as ToolsLinkInBioQrGeneratorRouteImport } from './routes/tools/li
 import { Route as ToolsLinkedinQrGeneratorRouteImport } from './routes/tools/linkedin-qr-generator'
 import { Route as ToolsLinktreeQrGeneratorRouteImport } from './routes/tools/linktree-qr-generator'
 import { Route as ToolsLocationQrGeneratorRouteImport } from './routes/tools/location-qr-generator'
+import { Route as ToolsLoyaltyQrGeneratorRouteImport } from './routes/tools/loyalty-qr-generator'
 import { Route as ToolsMecardQrGeneratorRouteImport } from './routes/tools/mecard-qr-generator'
 import { Route as ToolsMenuQrGeneratorRouteImport } from './routes/tools/menu-qr-generator'
 import { Route as ToolsMp3AudioQrGeneratorRouteImport } from './routes/tools/mp3-audio-qr-generator'
@@ -129,6 +132,7 @@ import { Route as ToolsUpiQrGeneratorRouteImport } from './routes/tools/upi-qr-g
 import { Route as ToolsUrlQrGeneratorRouteImport } from './routes/tools/url-qr-generator'
 import { Route as ToolsUtmBuilderRouteImport } from './routes/tools/utm-builder'
 import { Route as ToolsVcardQrGeneratorRouteImport } from './routes/tools/vcard-qr-generator'
+import { Route as ToolsVideoQrGeneratorRouteImport } from './routes/tools/video-qr-generator'
 import { Route as ToolsWhatsappQrGeneratorRouteImport } from './routes/tools/whatsapp-qr-generator'
 import { Route as ToolsWifiQrGeneratorRouteImport } from './routes/tools/wifi-qr-generator'
 import { Route as ToolsXQrGeneratorRouteImport } from './routes/tools/x-qr-generator'
@@ -485,6 +489,12 @@ const ToolsEventQrGeneratorRoute = ToolsEventQrGeneratorRouteImport.update({
   path: '/tools/event-qr-generator',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ToolsEventTicketQrGeneratorRoute =
+  ToolsEventTicketQrGeneratorRouteImport.update({
+    id: '/tools/event-ticket-qr-generator',
+    path: '/tools/event-ticket-qr-generator',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ToolsFacebookQrGeneratorRoute =
   ToolsFacebookQrGeneratorRouteImport.update({
     id: '/tools/facebook-qr-generator',
@@ -503,6 +513,11 @@ const ToolsFeedbackQrGeneratorRoute =
     path: '/tools/feedback-qr-generator',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ToolsFileQrGeneratorRoute = ToolsFileQrGeneratorRouteImport.update({
+  id: '/tools/file-qr-generator',
+  path: '/tools/file-qr-generator',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ToolsGithubQrGeneratorRoute = ToolsGithubQrGeneratorRouteImport.update({
   id: '/tools/github-qr-generator',
   path: '/tools/github-qr-generator',
@@ -621,6 +636,11 @@ const ToolsLocationQrGeneratorRoute =
     path: '/tools/location-qr-generator',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ToolsLoyaltyQrGeneratorRoute = ToolsLoyaltyQrGeneratorRouteImport.update({
+  id: '/tools/loyalty-qr-generator',
+  path: '/tools/loyalty-qr-generator',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ToolsMecardQrGeneratorRoute = ToolsMecardQrGeneratorRouteImport.update({
   id: '/tools/mecard-qr-generator',
   path: '/tools/mecard-qr-generator',
@@ -799,6 +819,11 @@ const ToolsUtmBuilderRoute = ToolsUtmBuilderRouteImport.update({
 const ToolsVcardQrGeneratorRoute = ToolsVcardQrGeneratorRouteImport.update({
   id: '/tools/vcard-qr-generator',
   path: '/tools/vcard-qr-generator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsVideoQrGeneratorRoute = ToolsVideoQrGeneratorRouteImport.update({
+  id: '/tools/video-qr-generator',
+  path: '/tools/video-qr-generator',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ToolsWhatsappQrGeneratorRoute =
@@ -1063,9 +1088,11 @@ export interface FileRoutesByFullPath {
   '/tools/emi-calculator': typeof ToolsEmiCalculatorRoute
   '/tools/etsy-qr-generator': typeof ToolsEtsyQrGeneratorRoute
   '/tools/event-qr-generator': typeof ToolsEventQrGeneratorRoute
+  '/tools/event-ticket-qr-generator': typeof ToolsEventTicketQrGeneratorRoute
   '/tools/facebook-qr-generator': typeof ToolsFacebookQrGeneratorRoute
   '/tools/facetime-qr-generator': typeof ToolsFacetimeQrGeneratorRoute
   '/tools/feedback-qr-generator': typeof ToolsFeedbackQrGeneratorRoute
+  '/tools/file-qr-generator': typeof ToolsFileQrGeneratorRoute
   '/tools/github-qr-generator': typeof ToolsGithubQrGeneratorRoute
   '/tools/gmail-qr-generator': typeof ToolsGmailQrGeneratorRoute
   '/tools/google-docs-qr-generator': typeof ToolsGoogleDocsQrGeneratorRoute
@@ -1087,6 +1114,7 @@ export interface FileRoutesByFullPath {
   '/tools/linkedin-qr-generator': typeof ToolsLinkedinQrGeneratorRoute
   '/tools/linktree-qr-generator': typeof ToolsLinktreeQrGeneratorRoute
   '/tools/location-qr-generator': typeof ToolsLocationQrGeneratorRoute
+  '/tools/loyalty-qr-generator': typeof ToolsLoyaltyQrGeneratorRoute
   '/tools/mecard-qr-generator': typeof ToolsMecardQrGeneratorRoute
   '/tools/menu-qr-generator': typeof ToolsMenuQrGeneratorRoute
   '/tools/mp3-audio-qr-generator': typeof ToolsMp3AudioQrGeneratorRoute
@@ -1121,6 +1149,7 @@ export interface FileRoutesByFullPath {
   '/tools/url-qr-generator': typeof ToolsUrlQrGeneratorRoute
   '/tools/utm-builder': typeof ToolsUtmBuilderRoute
   '/tools/vcard-qr-generator': typeof ToolsVcardQrGeneratorRoute
+  '/tools/video-qr-generator': typeof ToolsVideoQrGeneratorRoute
   '/tools/whatsapp-qr-generator': typeof ToolsWhatsappQrGeneratorRoute
   '/tools/wifi-qr-generator': typeof ToolsWifiQrGeneratorRoute
   '/tools/x-qr-generator': typeof ToolsXQrGeneratorRoute
@@ -1218,9 +1247,11 @@ export interface FileRoutesByTo {
   '/tools/emi-calculator': typeof ToolsEmiCalculatorRoute
   '/tools/etsy-qr-generator': typeof ToolsEtsyQrGeneratorRoute
   '/tools/event-qr-generator': typeof ToolsEventQrGeneratorRoute
+  '/tools/event-ticket-qr-generator': typeof ToolsEventTicketQrGeneratorRoute
   '/tools/facebook-qr-generator': typeof ToolsFacebookQrGeneratorRoute
   '/tools/facetime-qr-generator': typeof ToolsFacetimeQrGeneratorRoute
   '/tools/feedback-qr-generator': typeof ToolsFeedbackQrGeneratorRoute
+  '/tools/file-qr-generator': typeof ToolsFileQrGeneratorRoute
   '/tools/github-qr-generator': typeof ToolsGithubQrGeneratorRoute
   '/tools/gmail-qr-generator': typeof ToolsGmailQrGeneratorRoute
   '/tools/google-docs-qr-generator': typeof ToolsGoogleDocsQrGeneratorRoute
@@ -1242,6 +1273,7 @@ export interface FileRoutesByTo {
   '/tools/linkedin-qr-generator': typeof ToolsLinkedinQrGeneratorRoute
   '/tools/linktree-qr-generator': typeof ToolsLinktreeQrGeneratorRoute
   '/tools/location-qr-generator': typeof ToolsLocationQrGeneratorRoute
+  '/tools/loyalty-qr-generator': typeof ToolsLoyaltyQrGeneratorRoute
   '/tools/mecard-qr-generator': typeof ToolsMecardQrGeneratorRoute
   '/tools/menu-qr-generator': typeof ToolsMenuQrGeneratorRoute
   '/tools/mp3-audio-qr-generator': typeof ToolsMp3AudioQrGeneratorRoute
@@ -1276,6 +1308,7 @@ export interface FileRoutesByTo {
   '/tools/url-qr-generator': typeof ToolsUrlQrGeneratorRoute
   '/tools/utm-builder': typeof ToolsUtmBuilderRoute
   '/tools/vcard-qr-generator': typeof ToolsVcardQrGeneratorRoute
+  '/tools/video-qr-generator': typeof ToolsVideoQrGeneratorRoute
   '/tools/whatsapp-qr-generator': typeof ToolsWhatsappQrGeneratorRoute
   '/tools/wifi-qr-generator': typeof ToolsWifiQrGeneratorRoute
   '/tools/x-qr-generator': typeof ToolsXQrGeneratorRoute
@@ -1377,9 +1410,11 @@ export interface FileRoutesById {
   '/tools/emi-calculator': typeof ToolsEmiCalculatorRoute
   '/tools/etsy-qr-generator': typeof ToolsEtsyQrGeneratorRoute
   '/tools/event-qr-generator': typeof ToolsEventQrGeneratorRoute
+  '/tools/event-ticket-qr-generator': typeof ToolsEventTicketQrGeneratorRoute
   '/tools/facebook-qr-generator': typeof ToolsFacebookQrGeneratorRoute
   '/tools/facetime-qr-generator': typeof ToolsFacetimeQrGeneratorRoute
   '/tools/feedback-qr-generator': typeof ToolsFeedbackQrGeneratorRoute
+  '/tools/file-qr-generator': typeof ToolsFileQrGeneratorRoute
   '/tools/github-qr-generator': typeof ToolsGithubQrGeneratorRoute
   '/tools/gmail-qr-generator': typeof ToolsGmailQrGeneratorRoute
   '/tools/google-docs-qr-generator': typeof ToolsGoogleDocsQrGeneratorRoute
@@ -1401,6 +1436,7 @@ export interface FileRoutesById {
   '/tools/linkedin-qr-generator': typeof ToolsLinkedinQrGeneratorRoute
   '/tools/linktree-qr-generator': typeof ToolsLinktreeQrGeneratorRoute
   '/tools/location-qr-generator': typeof ToolsLocationQrGeneratorRoute
+  '/tools/loyalty-qr-generator': typeof ToolsLoyaltyQrGeneratorRoute
   '/tools/mecard-qr-generator': typeof ToolsMecardQrGeneratorRoute
   '/tools/menu-qr-generator': typeof ToolsMenuQrGeneratorRoute
   '/tools/mp3-audio-qr-generator': typeof ToolsMp3AudioQrGeneratorRoute
@@ -1435,6 +1471,7 @@ export interface FileRoutesById {
   '/tools/url-qr-generator': typeof ToolsUrlQrGeneratorRoute
   '/tools/utm-builder': typeof ToolsUtmBuilderRoute
   '/tools/vcard-qr-generator': typeof ToolsVcardQrGeneratorRoute
+  '/tools/video-qr-generator': typeof ToolsVideoQrGeneratorRoute
   '/tools/whatsapp-qr-generator': typeof ToolsWhatsappQrGeneratorRoute
   '/tools/wifi-qr-generator': typeof ToolsWifiQrGeneratorRoute
   '/tools/x-qr-generator': typeof ToolsXQrGeneratorRoute
@@ -1536,9 +1573,11 @@ export interface FileRouteTypes {
     | '/tools/emi-calculator'
     | '/tools/etsy-qr-generator'
     | '/tools/event-qr-generator'
+    | '/tools/event-ticket-qr-generator'
     | '/tools/facebook-qr-generator'
     | '/tools/facetime-qr-generator'
     | '/tools/feedback-qr-generator'
+    | '/tools/file-qr-generator'
     | '/tools/github-qr-generator'
     | '/tools/gmail-qr-generator'
     | '/tools/google-docs-qr-generator'
@@ -1560,6 +1599,7 @@ export interface FileRouteTypes {
     | '/tools/linkedin-qr-generator'
     | '/tools/linktree-qr-generator'
     | '/tools/location-qr-generator'
+    | '/tools/loyalty-qr-generator'
     | '/tools/mecard-qr-generator'
     | '/tools/menu-qr-generator'
     | '/tools/mp3-audio-qr-generator'
@@ -1594,6 +1634,7 @@ export interface FileRouteTypes {
     | '/tools/url-qr-generator'
     | '/tools/utm-builder'
     | '/tools/vcard-qr-generator'
+    | '/tools/video-qr-generator'
     | '/tools/whatsapp-qr-generator'
     | '/tools/wifi-qr-generator'
     | '/tools/x-qr-generator'
@@ -1691,9 +1732,11 @@ export interface FileRouteTypes {
     | '/tools/emi-calculator'
     | '/tools/etsy-qr-generator'
     | '/tools/event-qr-generator'
+    | '/tools/event-ticket-qr-generator'
     | '/tools/facebook-qr-generator'
     | '/tools/facetime-qr-generator'
     | '/tools/feedback-qr-generator'
+    | '/tools/file-qr-generator'
     | '/tools/github-qr-generator'
     | '/tools/gmail-qr-generator'
     | '/tools/google-docs-qr-generator'
@@ -1715,6 +1758,7 @@ export interface FileRouteTypes {
     | '/tools/linkedin-qr-generator'
     | '/tools/linktree-qr-generator'
     | '/tools/location-qr-generator'
+    | '/tools/loyalty-qr-generator'
     | '/tools/mecard-qr-generator'
     | '/tools/menu-qr-generator'
     | '/tools/mp3-audio-qr-generator'
@@ -1749,6 +1793,7 @@ export interface FileRouteTypes {
     | '/tools/url-qr-generator'
     | '/tools/utm-builder'
     | '/tools/vcard-qr-generator'
+    | '/tools/video-qr-generator'
     | '/tools/whatsapp-qr-generator'
     | '/tools/wifi-qr-generator'
     | '/tools/x-qr-generator'
@@ -1849,9 +1894,11 @@ export interface FileRouteTypes {
     | '/tools/emi-calculator'
     | '/tools/etsy-qr-generator'
     | '/tools/event-qr-generator'
+    | '/tools/event-ticket-qr-generator'
     | '/tools/facebook-qr-generator'
     | '/tools/facetime-qr-generator'
     | '/tools/feedback-qr-generator'
+    | '/tools/file-qr-generator'
     | '/tools/github-qr-generator'
     | '/tools/gmail-qr-generator'
     | '/tools/google-docs-qr-generator'
@@ -1873,6 +1920,7 @@ export interface FileRouteTypes {
     | '/tools/linkedin-qr-generator'
     | '/tools/linktree-qr-generator'
     | '/tools/location-qr-generator'
+    | '/tools/loyalty-qr-generator'
     | '/tools/mecard-qr-generator'
     | '/tools/menu-qr-generator'
     | '/tools/mp3-audio-qr-generator'
@@ -1907,6 +1955,7 @@ export interface FileRouteTypes {
     | '/tools/url-qr-generator'
     | '/tools/utm-builder'
     | '/tools/vcard-qr-generator'
+    | '/tools/video-qr-generator'
     | '/tools/whatsapp-qr-generator'
     | '/tools/wifi-qr-generator'
     | '/tools/x-qr-generator'
@@ -2005,9 +2054,11 @@ export interface RootRouteChildren {
   ToolsEmiCalculatorRoute: typeof ToolsEmiCalculatorRoute
   ToolsEtsyQrGeneratorRoute: typeof ToolsEtsyQrGeneratorRoute
   ToolsEventQrGeneratorRoute: typeof ToolsEventQrGeneratorRoute
+  ToolsEventTicketQrGeneratorRoute: typeof ToolsEventTicketQrGeneratorRoute
   ToolsFacebookQrGeneratorRoute: typeof ToolsFacebookQrGeneratorRoute
   ToolsFacetimeQrGeneratorRoute: typeof ToolsFacetimeQrGeneratorRoute
   ToolsFeedbackQrGeneratorRoute: typeof ToolsFeedbackQrGeneratorRoute
+  ToolsFileQrGeneratorRoute: typeof ToolsFileQrGeneratorRoute
   ToolsGithubQrGeneratorRoute: typeof ToolsGithubQrGeneratorRoute
   ToolsGmailQrGeneratorRoute: typeof ToolsGmailQrGeneratorRoute
   ToolsGoogleDocsQrGeneratorRoute: typeof ToolsGoogleDocsQrGeneratorRoute
@@ -2029,6 +2080,7 @@ export interface RootRouteChildren {
   ToolsLinkedinQrGeneratorRoute: typeof ToolsLinkedinQrGeneratorRoute
   ToolsLinktreeQrGeneratorRoute: typeof ToolsLinktreeQrGeneratorRoute
   ToolsLocationQrGeneratorRoute: typeof ToolsLocationQrGeneratorRoute
+  ToolsLoyaltyQrGeneratorRoute: typeof ToolsLoyaltyQrGeneratorRoute
   ToolsMecardQrGeneratorRoute: typeof ToolsMecardQrGeneratorRoute
   ToolsMenuQrGeneratorRoute: typeof ToolsMenuQrGeneratorRoute
   ToolsMp3AudioQrGeneratorRoute: typeof ToolsMp3AudioQrGeneratorRoute
@@ -2063,6 +2115,7 @@ export interface RootRouteChildren {
   ToolsUrlQrGeneratorRoute: typeof ToolsUrlQrGeneratorRoute
   ToolsUtmBuilderRoute: typeof ToolsUtmBuilderRoute
   ToolsVcardQrGeneratorRoute: typeof ToolsVcardQrGeneratorRoute
+  ToolsVideoQrGeneratorRoute: typeof ToolsVideoQrGeneratorRoute
   ToolsWhatsappQrGeneratorRoute: typeof ToolsWhatsappQrGeneratorRoute
   ToolsWifiQrGeneratorRoute: typeof ToolsWifiQrGeneratorRoute
   ToolsXQrGeneratorRoute: typeof ToolsXQrGeneratorRoute
@@ -2512,6 +2565,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ToolsEventQrGeneratorRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tools/event-ticket-qr-generator': {
+      id: '/tools/event-ticket-qr-generator'
+      path: '/tools/event-ticket-qr-generator'
+      fullPath: '/tools/event-ticket-qr-generator'
+      preLoaderRoute: typeof ToolsEventTicketQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tools/facebook-qr-generator': {
       id: '/tools/facebook-qr-generator'
       path: '/tools/facebook-qr-generator'
@@ -2531,6 +2591,13 @@ declare module '@tanstack/react-router' {
       path: '/tools/feedback-qr-generator'
       fullPath: '/tools/feedback-qr-generator'
       preLoaderRoute: typeof ToolsFeedbackQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/file-qr-generator': {
+      id: '/tools/file-qr-generator'
+      path: '/tools/file-qr-generator'
+      fullPath: '/tools/file-qr-generator'
+      preLoaderRoute: typeof ToolsFileQrGeneratorRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/tools/github-qr-generator': {
@@ -2678,6 +2745,13 @@ declare module '@tanstack/react-router' {
       path: '/tools/location-qr-generator'
       fullPath: '/tools/location-qr-generator'
       preLoaderRoute: typeof ToolsLocationQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/loyalty-qr-generator': {
+      id: '/tools/loyalty-qr-generator'
+      path: '/tools/loyalty-qr-generator'
+      fullPath: '/tools/loyalty-qr-generator'
+      preLoaderRoute: typeof ToolsLoyaltyQrGeneratorRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/tools/mecard-qr-generator': {
@@ -2916,6 +2990,13 @@ declare module '@tanstack/react-router' {
       path: '/tools/vcard-qr-generator'
       fullPath: '/tools/vcard-qr-generator'
       preLoaderRoute: typeof ToolsVcardQrGeneratorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/video-qr-generator': {
+      id: '/tools/video-qr-generator'
+      path: '/tools/video-qr-generator'
+      fullPath: '/tools/video-qr-generator'
+      preLoaderRoute: typeof ToolsVideoQrGeneratorRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/tools/whatsapp-qr-generator': {
@@ -3357,9 +3438,11 @@ const rootRouteChildren: RootRouteChildren = {
   ToolsEmiCalculatorRoute: ToolsEmiCalculatorRoute,
   ToolsEtsyQrGeneratorRoute: ToolsEtsyQrGeneratorRoute,
   ToolsEventQrGeneratorRoute: ToolsEventQrGeneratorRoute,
+  ToolsEventTicketQrGeneratorRoute: ToolsEventTicketQrGeneratorRoute,
   ToolsFacebookQrGeneratorRoute: ToolsFacebookQrGeneratorRoute,
   ToolsFacetimeQrGeneratorRoute: ToolsFacetimeQrGeneratorRoute,
   ToolsFeedbackQrGeneratorRoute: ToolsFeedbackQrGeneratorRoute,
+  ToolsFileQrGeneratorRoute: ToolsFileQrGeneratorRoute,
   ToolsGithubQrGeneratorRoute: ToolsGithubQrGeneratorRoute,
   ToolsGmailQrGeneratorRoute: ToolsGmailQrGeneratorRoute,
   ToolsGoogleDocsQrGeneratorRoute: ToolsGoogleDocsQrGeneratorRoute,
@@ -3381,6 +3464,7 @@ const rootRouteChildren: RootRouteChildren = {
   ToolsLinkedinQrGeneratorRoute: ToolsLinkedinQrGeneratorRoute,
   ToolsLinktreeQrGeneratorRoute: ToolsLinktreeQrGeneratorRoute,
   ToolsLocationQrGeneratorRoute: ToolsLocationQrGeneratorRoute,
+  ToolsLoyaltyQrGeneratorRoute: ToolsLoyaltyQrGeneratorRoute,
   ToolsMecardQrGeneratorRoute: ToolsMecardQrGeneratorRoute,
   ToolsMenuQrGeneratorRoute: ToolsMenuQrGeneratorRoute,
   ToolsMp3AudioQrGeneratorRoute: ToolsMp3AudioQrGeneratorRoute,
@@ -3415,6 +3499,7 @@ const rootRouteChildren: RootRouteChildren = {
   ToolsUrlQrGeneratorRoute: ToolsUrlQrGeneratorRoute,
   ToolsUtmBuilderRoute: ToolsUtmBuilderRoute,
   ToolsVcardQrGeneratorRoute: ToolsVcardQrGeneratorRoute,
+  ToolsVideoQrGeneratorRoute: ToolsVideoQrGeneratorRoute,
   ToolsWhatsappQrGeneratorRoute: ToolsWhatsappQrGeneratorRoute,
   ToolsWifiQrGeneratorRoute: ToolsWifiQrGeneratorRoute,
   ToolsXQrGeneratorRoute: ToolsXQrGeneratorRoute,
