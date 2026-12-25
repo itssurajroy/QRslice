@@ -1111,6 +1111,54 @@ const GUIDE: Record<ToolSlug, ToolGuideContent> = {
       "Gift tags that never give you up.",
     ],
   },
+  "video-qr-generator": {
+    steps: [
+      "Paste a public HTTPS video link (YouTube, Vimeo, or hosted MP4).",
+      "Pick a framed QR preset and check the preview.",
+      "Download PNG and test-scan on a phone before printing.",
+    ],
+    useCases: [
+      "Product unboxing and setup tutorials.",
+      "Event recap videos on printed flyers.",
+      "Restaurant dish preparation reels.",
+    ],
+  },
+  "event-ticket-qr-generator": {
+    steps: [
+      "Paste your event ticket, pass, or RSVP HTTPS URL.",
+      "Choose a high-contrast frame preset.",
+      "Download and test-scan before sending or printing.",
+    ],
+    useCases: [
+      "Workshop and meetup check-in passes.",
+      "Wedding and party RSVP invitations.",
+      "Community event entry flyers.",
+    ],
+  },
+  "loyalty-qr-generator": {
+    steps: [
+      "Paste your rewards program or digital stamp card HTTPS link.",
+      "Pick a bold framed preset for counter visibility.",
+      "Print and place beside your checkout standee.",
+    ],
+    useCases: [
+      "Cafe and bakery repeat-visit rewards.",
+      "Salon and spa membership signups.",
+      "Retail store loyalty opt-ins.",
+    ],
+  },
+  "file-qr-generator": {
+    steps: [
+      "Paste a public HTTPS download link for your file.",
+      "Customize colors and frame label.",
+      "Download PNG and verify it opens cleanly on mobile.",
+    ],
+    useCases: [
+      "Brochures, catalogs, and rate cards.",
+      "Instruction manuals on product packaging.",
+      "Event handouts and downloadable PDFs.",
+    ],
+  },
 };
 
 export function ToolGuide({ toolId }: { toolId: ToolSlug }) {
