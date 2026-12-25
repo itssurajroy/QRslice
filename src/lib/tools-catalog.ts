@@ -3806,7 +3806,6 @@ export function buildToolHead(toolId: string, host = "https://www.qrslice.com") 
     { name: "twitter:description", content: tool.seoDescription },
     { name: "twitter:image", content: ogImageUrl },
     { name: "twitter:image:alt", content: ogImageAlt },
-    { name: "robots", content: "index, follow" },
   ];
 
   const links = [{ rel: "canonical", href: canonicalUrl }];
@@ -3819,7 +3818,37 @@ export function buildToolHead(toolId: string, host = "https://www.qrslice.com") 
       { "@type": "ListItem", position: 3, name: tool.name, item: canonicalUrl },
     ],
   };
-  const scripts = [jsonLd, breadcrumb].map((data) => ({
+  const faqSchema = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: [
+      {
+        "@type": "Question",
+        name: `Is ${tool.name} free to use?`,
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: `Yes, ${tool.name} is free to use on QRslice (₹0). Paid plans (Pro ₹149/month or ₹1,430/year, Business ₹299/month or ₹2,870/year) remove watermarks, unlock all 30 framed QR presets, and are ad-free.`,
+        },
+      },
+      {
+        "@type": "Question",
+        name: `Does a QR code created with ${tool.name} expire?`,
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: "Static QR codes generated with free tools never expire because the data is encoded directly inside the image. Dynamic QR codes on paid plans can be edited anytime and include scan analytics.",
+        },
+      },
+      {
+        "@type": "Question",
+        name: "Can I customize the QR code design?",
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: "Yes. QRslice offers 30 framed QR presets with high error correction (EC-H) and clean quiet zones so codes scan reliably. Free-tier QRs include a small center logo and 512px PNG download.",
+        },
+      },
+    ],
+  };
+  const scripts = [jsonLd, breadcrumb, faqSchema].map((data) => ({
     type: "application/ld+json",
     children: JSON.stringify(data).replace(/</g, "\\u003c"),
   }));
