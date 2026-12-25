@@ -34,14 +34,14 @@ export function VerifiedBadge({ badge, username, category, size = "md" }: Verifi
         title={
           isGold ? `Official Gold Verified Badge • @${username}` : `Verified Creator • @${username}`
         }
-        className="inline-flex items-center justify-center transition-transform hover:scale-110 focus:outline-hidden cursor-pointer"
-        aria-label={isGold ? "Official Gold Verified Badge" : "Verified Badge"}
+        className="qs-verified-tick inline-flex items-center justify-center transition-transform hover:scale-110 focus:outline-hidden cursor-pointer"
+        aria-label={isGold ? "Official Gold Verified Badge — Founder / Official" : "Verified Badge"}
       >
         {isGold ? (
-          // Gold Starburst Verified Seal (Linktree / Twitter Gold Organization Style)
-          <span className="relative flex items-center justify-center">
+          // Gold Starburst Verified Seal (animated pop-in + gentle pulse + shine sweep)
+          <span className="qs-verified-wrap relative flex items-center justify-center overflow-hidden rounded-full">
             <svg
-              className={`${sizeClasses} drop-shadow-xs`}
+              className={`${sizeClasses} qs-verified-pulse drop-shadow-xs`}
               viewBox="0 0 24 24"
               fill="none"
               xmlns="http://www.w3.org/2000/svg"
@@ -60,10 +60,10 @@ export function VerifiedBadge({ badge, username, category, size = "md" }: Verifi
             </svg>
           </span>
         ) : (
-          // Blue Verified Badge (Linktree Blue Verified Style)
-          <span className="relative flex items-center justify-center">
+          // Blue Verified Badge (animated pop-in + gentle pulse + shine sweep)
+          <span className="qs-verified-wrap relative flex items-center justify-center overflow-hidden rounded-full">
             <svg
-              className={`${sizeClasses} drop-shadow-xs`}
+              className={`${sizeClasses} qs-verified-pulse drop-shadow-xs`}
               viewBox="0 0 24 24"
               fill="none"
               xmlns="http://www.w3.org/2000/svg"

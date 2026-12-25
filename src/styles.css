@@ -1057,3 +1057,88 @@ button:hover > .qs-arrow {
     transform: none;
   }
 }
+
+/* Verified tick micro-animations (GPU-cheap transform/opacity only) */
+@keyframes qs-tick-pop {
+  0% { transform: scale(0.75); opacity: 0.4; }
+  65% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes qs-tick-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+@keyframes qs-tick-shine {
+  0% { transform: translateX(-140%) skewX(-20deg); opacity: 0; }
+  20% { opacity: 0.55; }
+  50% { transform: translateX(140%) skewX(-20deg); opacity: 0; }
+  100% { transform: translateX(140%) skewX(-20deg); opacity: 0; }
+}
+.qs-verified-tick {
+  animation: qs-tick-pop 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.qs-verified-pulse {
+  animation: qs-tick-pulse 3.2s ease-in-out infinite;
+}
+.qs-verified-wrap::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.7), transparent);
+  transform: translateX(-140%) skewX(-20deg);
+  animation: qs-tick-shine 3.6s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* Phase 3: Animated template backgrounds (transform/opacity only, zero CLS) */
+@keyframes qs-bg-drift {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.85; }
+  50% { transform: translate3d(2%, -2%, 0) scale(1.04); opacity: 1; }
+}
+@keyframes qs-bg-sparkle {
+  0%, 100% { opacity: 0.45; transform: scale(1); }
+  50% { opacity: 0.9; transform: scale(1.03); }
+}
+@keyframes qs-bg-pan {
+  0% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(-2%, -2%, 0); }
+  100% { transform: translate3d(0, 0, 0); }
+}
+.qs-anim-neon-drift {
+  animation: qs-bg-drift 10s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+.qs-anim-cafe-flow {
+  animation: qs-bg-drift 14s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+.qs-anim-wedding-shimmer {
+  animation: qs-bg-sparkle 9s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+.qs-anim-minimal-mesh {
+  animation: qs-bg-drift 18s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+.qs-anim-festival-sparkle {
+  animation: qs-bg-sparkle 6s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+.qs-anim-corporate-grid {
+  animation: qs-bg-pan 16s linear infinite;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qs-verified-tick,
+  .qs-verified-pulse,
+  .qs-verified-wrap::after,
+  .qs-anim-neon-drift,
+  .qs-anim-cafe-flow,
+  .qs-anim-wedding-shimmer,
+  .qs-anim-minimal-mesh,
+  .qs-anim-festival-sparkle,
+  .qs-anim-corporate-grid {
+    animation: none !important;
+  }
+}
