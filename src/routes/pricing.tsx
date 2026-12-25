@@ -21,7 +21,7 @@ import {
 } from "@/lib/hosted";
 import { dynamicQrLimit } from "@/lib/qr-assignments";
 import { TOOL_COUNT } from "@/lib/tools-catalog";
-import { breadcrumbJsonLd, buildPageHead } from "@/lib/seo";
+import { breadcrumbJsonLd, buildPageHead, faqJsonLd } from "@/lib/seo";
 import { HostedArtShowcase } from "@/components/illustrations/HostedArt";
 
 export const Route = createFileRoute("/pricing")({
@@ -40,7 +40,7 @@ export const Route = createFileRoute("/pricing")({
           name: "QRslice",
           applicationCategory: "BusinessApplication",
           operatingSystem: "Web",
-          url: "https://qrslice.com/pricing",
+          url: "https://www.qrslice.com/pricing",
           offers: [
             { "@type": "Offer", name: "Free", price: "0", priceCurrency: "INR" },
             { "@type": "Offer", name: "Pro monthly", price: "149", priceCurrency: "INR" },
@@ -52,6 +52,20 @@ export const Route = createFileRoute("/pricing")({
         breadcrumbJsonLd([
           { name: "Home", path: "/" },
           { name: "Pricing", path: "/pricing" },
+        ]),
+        faqJsonLd([
+          {
+            q: "How much does QRslice cost?",
+            a: "QRslice has a Free plan (₹0 forever), Pro at ₹149/month (₹1,430/year), and Business at ₹299/month (₹2,870/year).",
+          },
+          {
+            q: "Does QRslice charge a fee on UPI payments?",
+            a: "No. QRslice charges 0% platform fee on direct UPI tips and payments. Money goes directly to your UPI ID.",
+          },
+          {
+            q: "Are paid plans ad-free?",
+            a: "Yes. Pro and Business plans are completely ad-free and remove watermarks on 1024px QR downloads.",
+          },
         ]),
       ],
     }),

@@ -5,6 +5,7 @@
 ## Key Facts
 - Website: https://www.qrslice.com
 - Free Tools: 90 free QR and creator tools at https://www.qrslice.com/tools
+- Framed QR Presets: 30 original framed QR design presets (EC-H, white quiet zone)
 - New QR Generators:
   - https://www.qrslice.com/tools/video-qr-generator
   - https://www.qrslice.com/tools/event-ticket-qr-generator

@@ -3,7 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, QrCode, Smartphone, UtensilsCrossed, Briefcase, Sparkles } from "lucide-react";
 import { MarketingNav, MarketingFooter } from "@/components/landing/MarketingNav";
 import { Button } from "@/components/ui/button";
-import { buildPageHead } from "@/lib/seo";
+import { breadcrumbJsonLd, buildPageHead, faqJsonLd } from "@/lib/seo";
 
 const CATEGORIES = ["All", "Creators", "Food & Drink", "Business", "Events"] as const;
 type TemplateCategory = (typeof CATEGORIES)[number];
@@ -68,6 +68,22 @@ export const Route = createFileRoute("/templates")({
       description:
         "Browse ready-to-use link-in-bio and QR code page templates for creators, cafes, freelancers, and events. Customize inside your dashboard.",
       path: "/templates",
+      jsonLd: [
+        breadcrumbJsonLd([
+          { name: "Home", path: "/" },
+          { name: "Templates", path: "/templates" },
+        ]),
+        faqJsonLd([
+          {
+            q: "Are QRslice templates free to start with?",
+            a: "Yes. You can start free on the ₹0 plan with 1 creator page, up to 100 links, and a direct UPI button.",
+          },
+          {
+            q: "Can I customize colors and QR frames after picking a template?",
+            a: "Yes. Every template can be customized with your links, brand colors, and 30 framed QR design presets.",
+          },
+        ]),
+      ],
     }),
   component: PublicTemplatesPage,
 });
