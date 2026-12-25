@@ -1,9 +1,21 @@
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Code2, FileSpreadsheet, Globe, KeyRound, Users } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Code2, Copy, FileSpreadsheet, Globe, KeyRound, Users } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { useProfile } from "@/lib/dashboard";
 import { parseBulkQrCsv, type BulkQrParseResult } from "@/lib/qr-bulk-csv";
 import { panelHead } from "@/lib/metadata";
+import {
+  addCustomDomain,
+  createApiKey,
+  inviteTeamMember,
+  listApiKeys,
+  listCustomDomains,
+  listTeamMembers,
+  revokeApiKey,
+} from "@/lib/workspace.functions";
 
 export const Route = createFileRoute("/_authenticated/dashboard/workspace")({
   head: () =>
@@ -15,11 +27,80 @@ export const Route = createFileRoute("/_authenticated/dashboard/workspace")({
 });
 
 function WorkspaceHubPage() {
+  const profile = useProfile();
+  const qc = useQueryClient();
+
+  // Phase 2: Bulk CSV validator state
   const [csvText, setCsvText] = useState("code,label,destination_url,folder,tags\n");
   const [parseResult, setParseResult] = useState<BulkQrParseResult | null>(null);
 
+  // Phase 6: API Keys
+  const [keyName, setKeyName] = useState("");
+  const [newPlaintextKey, setNewPlaintextKey] = useState<string | null>(null);
+  const apiKeysQuery = useQuery({
+    queryKey: ["workspace-api-keys"],
+    queryFn: () => listApiKeys(),
+  });
+  const createKeyMut = useMutation({
+    mutationFn: () => createApiKey({ data: { name: keyName, scopes: ["qr:read", "qr:write"] } }),
+    onSuccess: (res) => {
+      setNewPlaintextKey(res.plaintextKey);
+      setKeyName("");
+      toast.success("API key created. Copy it now — it will not be shown again.");
+      void qc.invalidateQueries({ queryKey: ["workspace-api-keys"] });
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not create API key."),
+  });
+  const revokeKeyMut = useMutation({
+    mutationFn: (id: string) => revokeApiKey({ data: { id } }),
+    onSuccess: () => {
+      toast.success("API key revoked.");
+      void qc.invalidateQueries({ queryKey: ["workspace-api-keys"] });
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not revoke API key."),
+  });
+
+  // Phase 7: Custom Domain DNS
+  const [domainInput, setDomainInput] = useState("");
+  const domainsQuery = useQuery({
+    queryKey: ["workspace-domains", profile.id],
+    queryFn: () => listCustomDomains({ data: { profileId: profile.id } }),
+  });
+  const addDomainMut = useMutation({
+    mutationFn: () => addCustomDomain({ data: { profileId: profile.id, domain: domainInput } }),
+    onSuccess: () => {
+      setDomainInput("");
+      toast.success("Domain added. Create the TXT record below to verify ownership.");
+      void qc.invalidateQueries({ queryKey: ["workspace-domains", profile.id] });
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not add domain."),
+  });
+
+  // Phase 8: Team Seats
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteRole, setInviteRole] = useState<"admin" | "editor" | "viewer">("editor");
+  const teamQuery = useQuery({
+    queryKey: ["workspace-team", profile.id],
+    queryFn: () => listTeamMembers({ data: { profileId: profile.id } }),
+  });
+  const inviteMut = useMutation({
+    mutationFn: () =>
+      inviteTeamMember({ data: { profileId: profile.id, email: inviteEmail, role: inviteRole } }),
+    onSuccess: () => {
+      setInviteEmail("");
+      toast.success("Team invite recorded.");
+      void qc.invalidateQueries({ queryKey: ["workspace-team", profile.id] });
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not invite member."),
+  });
+
   function handleValidateCsv() {
     setParseResult(parseBulkQrCsv(csvText));
+  }
+
+  function copyText(value: string, label: string) {
+    void navigator.clipboard.writeText(value);
+    toast.success(`${label} copied.`);
   }
 
   return (
@@ -28,7 +109,7 @@ function WorkspaceHubPage() {
         <div>
           <h1 className="text-2xl font-black tracking-tight text-[#17142B]">Workspace tools</h1>
           <p className="mt-1 text-sm font-medium text-[#4B4566]">
-            Bulk CSV import, API key docs, custom domain DNS verification, and team roles.
+            Bulk CSV import, API keys, custom domain DNS verification, and team roles.
           </p>
         </div>
         <Link
@@ -47,12 +128,12 @@ function WorkspaceHubPage() {
         </div>
         <p className="mt-1 text-sm text-[#4B4566]">
           Paste rows with headers <code>code,label,destination_url,folder,tags</code> to validate
-          URL safety (http/https only) before applying.
+          URL safety (http/https only).
         </p>
         <textarea
           value={csvText}
           onChange={(e) => setCsvText(e.target.value)}
-          rows={5}
+          rows={4}
           className="mt-3 w-full rounded-xl border-2 border-[#DDD3FF] bg-[#FBFAFF] p-3 font-mono text-xs text-[#17142B]"
           aria-label="Bulk QR CSV input"
         />
@@ -82,44 +163,217 @@ function WorkspaceHubPage() {
         )}
       </section>
 
-      <div className="grid gap-5 md:grid-cols-3">
-        {/* Phase 6: API Keys */}
-        <section className="rounded-2xl border-2 border-[#E4DEFF] bg-white p-5 shadow-sm">
-          <KeyRound className="h-5 w-5 text-[#5738F5]" aria-hidden />
-          <h2 className="mt-3 text-base font-black text-[#17142B]">API Keys</h2>
-          <p className="mt-1 text-xs leading-relaxed text-[#4B4566]">
-            Database table <code>api_keys</code> is live with owner-scoped RLS. Keys are stored
-            hashed, scoped, and rate-limited.
-          </p>
+      {/* Phase 6: API Keys CRUD */}
+      <section className="rounded-2xl border-2 border-[#E4DEFF] bg-white p-5 shadow-sm sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <KeyRound className="h-5 w-5 text-[#5738F5]" aria-hidden />
+            <h2 className="text-lg font-black text-[#17142B]">API Keys</h2>
+          </div>
           <Link
             to="/docs"
-            className="mt-4 inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-[#4328D9] hover:underline"
+            className="inline-flex min-h-10 items-center gap-1.5 text-sm font-bold text-[#4328D9] hover:underline"
           >
             <Code2 className="h-4 w-4" aria-hidden />
-            Read API Docs
+            API Docs
           </Link>
-        </section>
+        </div>
 
-        {/* Phase 7: Custom Domain DNS */}
-        <section className="rounded-2xl border-2 border-[#E4DEFF] bg-white p-5 shadow-sm">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            createKeyMut.mutate();
+          }}
+          className="mt-4 flex flex-col gap-2 sm:flex-row"
+        >
+          <input
+            type="text"
+            value={keyName}
+            onChange={(e) => setKeyName(e.target.value)}
+            placeholder="Key name (e.g. Production script)"
+            className="min-h-11 flex-1 rounded-xl border-2 border-[#DDD3FF] bg-[#FBFAFF] px-3 text-sm"
+            required
+          />
+          <Button
+            type="submit"
+            disabled={createKeyMut.isPending || !keyName.trim()}
+            className="min-h-11 rounded-xl border-2 border-[#17142B] bg-[#5738F5] font-bold text-white"
+          >
+            {createKeyMut.isPending ? "Creating…" : "Create Key"}
+          </Button>
+        </form>
+
+        {newPlaintextKey && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-emerald-300 bg-emerald-50 p-3">
+            <code className="break-all font-mono text-xs font-bold text-emerald-900">
+              {newPlaintextKey}
+            </code>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => copyText(newPlaintextKey, "API key")}
+            >
+              <Copy className="mr-1 h-3.5 w-3.5" aria-hidden />
+              Copy once
+            </Button>
+          </div>
+        )}
+
+        <div className="mt-4 space-y-2">
+          {(apiKeysQuery.data ?? []).length === 0 ? (
+            <p className="text-xs text-[#6B6584]">No API keys yet.</p>
+          ) : (
+            (apiKeysQuery.data ?? []).map((k) => (
+              <div
+                key={k.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#DDD3FF] bg-[#FBFAFF] p-3 text-xs"
+              >
+                <div>
+                  <span className="font-bold text-[#17142B]">{k.name}</span>{" "}
+                  <code className="text-[#4328D9]">{k.key_prefix}…</code> ·{" "}
+                  <span className="text-[#4B4566]">
+                    {k.scopes.join(", ")} · {k.rate_limit_per_min}/min
+                  </span>
+                </div>
+                {k.revoked_at ? (
+                  <span className="rounded-full bg-rose-100 px-2.5 py-0.5 font-bold text-rose-700">
+                    Revoked
+                  </span>
+                ) : (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => revokeKeyMut.mutate(k.id)}
+                    disabled={revokeKeyMut.isPending}
+                    className="h-9 border-rose-300 text-rose-700"
+                  >
+                    Revoke
+                  </Button>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+      </section>
+
+      {/* Phase 7: Custom Domain DNS */}
+      <section className="rounded-2xl border-2 border-[#E4DEFF] bg-white p-5 shadow-sm sm:p-6">
+        <div className="flex items-center gap-2">
           <Globe className="h-5 w-5 text-[#5738F5]" aria-hidden />
-          <h2 className="mt-3 text-base font-black text-[#17142B]">Custom Domain DNS</h2>
-          <p className="mt-1 text-xs leading-relaxed text-[#4B4566]">
-            Database table <code>custom_domain_verifications</code> is live with owner-scoped RLS.
-            SSL is only enabled after DNS TXT ownership verification succeeds.
-          </p>
-        </section>
+          <h2 className="text-lg font-black text-[#17142B]">Custom Domain DNS</h2>
+        </div>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            addDomainMut.mutate();
+          }}
+          className="mt-4 flex flex-col gap-2 sm:flex-row"
+        >
+          <input
+            type="text"
+            value={domainInput}
+            onChange={(e) => setDomainInput(e.target.value)}
+            placeholder="links.yourdomain.com"
+            className="min-h-11 flex-1 rounded-xl border-2 border-[#DDD3FF] bg-[#FBFAFF] px-3 text-sm"
+            required
+          />
+          <Button
+            type="submit"
+            disabled={addDomainMut.isPending || !domainInput.trim()}
+            className="min-h-11 rounded-xl border-2 border-[#17142B] bg-[#5738F5] font-bold text-white"
+          >
+            {addDomainMut.isPending ? "Adding…" : "Add Domain"}
+          </Button>
+        </form>
+        <div className="mt-4 space-y-2">
+          {(domainsQuery.data ?? []).length === 0 ? (
+            <p className="text-xs text-[#6B6584]">No custom domains added yet.</p>
+          ) : (
+            (domainsQuery.data ?? []).map((d) => (
+              <div
+                key={d.id}
+                className="rounded-xl border border-[#DDD3FF] bg-[#FBFAFF] p-3 text-xs"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-[#17142B]">{d.domain}</span>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 font-bold ${
+                      d.verified_at
+                        ? "bg-emerald-100 text-emerald-700"
+                        : "bg-amber-100 text-amber-800"
+                    }`}
+                  >
+                    {d.verified_at ? "Verified" : "Pending DNS TXT"}
+                  </span>
+                </div>
+                <p className="mt-1 break-all font-mono text-[11px] text-[#4B4566]">
+                  TXT: {d.txt_token}
+                </p>
+              </div>
+            ))
+          )}
+        </div>
+      </section>
 
-        {/* Phase 8: Team Seats */}
-        <section className="rounded-2xl border-2 border-[#E4DEFF] bg-white p-5 shadow-sm">
+      {/* Phase 8: Team Seats */}
+      <section className="rounded-2xl border-2 border-[#E4DEFF] bg-white p-5 shadow-sm sm:p-6">
+        <div className="flex items-center gap-2">
           <Users className="h-5 w-5 text-[#5738F5]" aria-hidden />
-          <h2 className="mt-3 text-base font-black text-[#17142B]">Team Seats</h2>
-          <p className="mt-1 text-xs leading-relaxed text-[#4B4566]">
-            Database table <code>team_members</code> is live with RLS supporting <code>owner</code>,{" "}
-            <code>admin</code>, <code>editor</code>, and <code>viewer</code> roles.
-          </p>
-        </section>
-      </div>
+          <h2 className="text-lg font-black text-[#17142B]">Team Seats</h2>
+        </div>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            inviteMut.mutate();
+          }}
+          className="mt-4 flex flex-col gap-2 sm:flex-row"
+        >
+          <input
+            type="email"
+            value={inviteEmail}
+            onChange={(e) => setInviteEmail(e.target.value)}
+            placeholder="teammate@example.com"
+            className="min-h-11 flex-1 rounded-xl border-2 border-[#DDD3FF] bg-[#FBFAFF] px-3 text-sm"
+            required
+          />
+          <select
+            aria-label="Team member role"
+            value={inviteRole}
+            onChange={(e) => setInviteRole(e.target.value as "admin" | "editor" | "viewer")}
+            className="min-h-11 rounded-xl border-2 border-[#DDD3FF] bg-white px-3 text-sm font-semibold"
+          >
+            <option value="admin">Admin</option>
+            <option value="editor">Editor</option>
+            <option value="viewer">Viewer</option>
+          </select>
+          <Button
+            type="submit"
+            disabled={inviteMut.isPending || !inviteEmail.trim()}
+            className="min-h-11 rounded-xl border-2 border-[#17142B] bg-[#5738F5] font-bold text-white"
+          >
+            {inviteMut.isPending ? "Inviting…" : "Invite"}
+          </Button>
+        </form>
+        <div className="mt-4 space-y-2">
+          {(teamQuery.data ?? []).length === 0 ? (
+            <p className="text-xs text-[#6B6584]">No team members invited yet.</p>
+          ) : (
+            (teamQuery.data ?? []).map((m) => (
+              <div
+                key={m.id}
+                className="flex items-center justify-between gap-2 rounded-xl border border-[#DDD3FF] bg-[#FBFAFF] p-3 text-xs"
+              >
+                <span className="font-bold text-[#17142B]">{m.invited_email}</span>
+                <span className="rounded-full bg-[#EEEAFE] px-2.5 py-0.5 font-bold text-[#4328D9] uppercase">
+                  {m.role}
+                </span>
+              </div>
+            ))
+          )}
+        </div>
+      </section>
     </div>
   );
 }
