@@ -25,7 +25,8 @@ BEGIN
       OR NEW.verified_granted_by IS DISTINCT FROM OLD.verified_granted_by
       OR NEW.verified_granted_at IS DISTINCT FROM OLD.verified_granted_at
       OR NEW.verified_reason IS DISTINCT FROM OLD.verified_reason) THEN
-    IF current_setting('role', true) IS DISTINCT FROM 'service_role'
+    IF current_user NOT IN ('postgres', 'supabase_admin')
+       AND current_setting('role', true) IS DISTINCT FROM 'service_role'
        AND NOT EXISTS (
          SELECT 1 FROM public.user_roles r
          WHERE r.user_id = auth.uid() AND r.role = 'admin'
