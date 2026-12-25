@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Trophy, Users, Sparkles, ArrowRight } from "lucide-react";
+import { Trophy, Users, QrCode, Sparkles, ArrowRight } from "lucide-react";
 import { MarketingNav } from "@/components/landing/MarketingNav";
 import { VerifiedBadge } from "@/components/profile/VerifiedBadge";
 import { getLeaderboardFn, type LiveLeaderboardRow } from "@/lib/social.functions";
@@ -18,13 +19,13 @@ export const Route = createFileRoute("/leaderboard")({
       {
         name: "description",
         content:
-          "Discover active creators, cafes, and small businesses on QRslice ranked by real followers. No fake counts.",
+          "Discover active creators, cafes, and small businesses on QRslice ranked by real followers and QR scans. No fake counts.",
       },
       { name: "robots", content: "index, follow" },
       { property: "og:title", content: "Leaderboard — Top Creators & Cafes | QRslice" },
       {
         property: "og:description",
-        content: "Real rankings of Indian creators and cafes on QRslice by followers.",
+        content: "Real rankings of Indian creators and cafes on QRslice by followers and QR scans.",
       },
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://www.qrslice.com/leaderboard" },
@@ -46,14 +47,21 @@ export const Route = createFileRoute("/leaderboard")({
 });
 
 function LeaderboardPage() {
-  const entries = Route.useLoaderData();
+  const rawEntries = Route.useLoaderData();
+  const [sortBy, setSortBy] = useState<"followers" | "scans">("followers");
+
+  const entries = [...rawEntries].sort((a, b) =>
+    sortBy === "followers"
+      ? b.followers - a.followers || b.scans - a.scans || a.username.localeCompare(b.username)
+      : b.scans - a.scans || b.followers - a.followers || a.username.localeCompare(b.username),
+  );
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       <MarketingNav />
 
       <main className="flex-1 mx-auto w-full max-w-4xl px-4 sm:px-6 pt-28 pb-20">
-        <div className="text-center space-y-3 mb-10">
+        <div className="text-center space-y-3 mb-8">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-100 text-violet-800 px-3 py-1 text-xs font-bold border border-violet-200">
             <Trophy className="h-3.5 w-3.5" /> QRslice Community
           </span>
@@ -61,9 +69,44 @@ function LeaderboardPage() {
             Top Creators &amp; Businesses
           </h1>
           <p className="text-sm sm:text-base text-muted-foreground max-w-xl mx-auto">
-            Ranked strictly by real followers on QRslice pages. Verified creators and official
-            accounts display animated ticks.
+            Ranked strictly by real followers and QR scans on QRslice pages. Verified creators and
+            official accounts display animated ticks.
           </p>
+        </div>
+
+        <div className="flex justify-center mb-8">
+          <div
+            role="tablist"
+            aria-label="Sort leaderboard"
+            className="grid grid-cols-2 p-1 rounded-2xl bg-muted border border-border w-full max-w-xs"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={sortBy === "followers"}
+              onClick={() => setSortBy("followers")}
+              className={`min-h-[44px] px-4 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition ${
+                sortBy === "followers"
+                  ? "bg-card text-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <Users className="h-4 w-4" /> Followers
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={sortBy === "scans"}
+              onClick={() => setSortBy("scans")}
+              className={`min-h-[44px] px-4 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition ${
+                sortBy === "scans"
+                  ? "bg-card text-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <QrCode className="h-4 w-4" /> Scans
+            </button>
+          </div>
         </div>
 
         {entries.length === 0 ? (
@@ -73,8 +116,8 @@ function LeaderboardPage() {
             </div>
             <h2 className="text-xl font-extrabold">No rankings yet</h2>
             <p className="text-sm text-muted-foreground max-w-md mx-auto">
-              Real rankings appear here as profiles go live and followers accumulate. Create your
-              free page to claim a spot.
+              Real rankings appear here as profiles go live and followers or QR scans accumulate.
+              Create your free page to claim a spot.
             </p>
             <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
               <Link
@@ -118,9 +161,15 @@ function LeaderboardPage() {
                   </div>
                 </div>
                 <div className="text-right shrink-0 flex items-center gap-1.5">
-                  <Users className="h-3.5 w-3.5 text-muted-foreground" />
+                  {sortBy === "followers" ? (
+                    <Users className="h-3.5 w-3.5 text-muted-foreground" />
+                  ) : (
+                    <QrCode className="h-3.5 w-3.5 text-muted-foreground" />
+                  )}
                   <span className="text-sm font-extrabold">
-                    {entry.followers.toLocaleString("en-IN")}
+                    {(sortBy === "followers" ? entry.followers : entry.scans).toLocaleString(
+                      "en-IN",
+                    )}
                   </span>
                 </div>
               </Link>
