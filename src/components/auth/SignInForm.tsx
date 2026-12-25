@@ -9,6 +9,7 @@ import { checkAccess } from "@/lib/admin";
 import { isValidEmail } from "@/lib/validation";
 import { AlertCircle, Loader2, Mail } from "lucide-react";
 import { MfaChallengeDialog } from "@/components/auth/MfaManager";
+import { checkMfaChallengeRequired } from "@/lib/mfa-gate";
 
 function getSafeRedirectPath(raw: unknown): string {
   if (typeof raw !== "string") return "/dashboard";
@@ -154,22 +155,18 @@ export function SignInForm({
 
     let mfaOpened = false;
     try {
-      // Check if user has MFA/AAL2 requirements
-      const aalRes = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-      if (aalRes.data && aalRes.data.currentLevel === "aal1" && aalRes.data.nextLevel === "aal2") {
-        // Fetch verified TOTP factors
-        const factorsRes = await supabase.auth.mfa.listFactors();
-        const totpFactor = factorsRes.data?.totp?.find((f) => f.status === "verified");
-        if (totpFactor) {
-          setMfaFactorId(totpFactor.id);
-          mfaOpened = true;
-          setMfaModalOpen(true);
-          return;
-        }
-        // AAL2 is required but no verified factor could be loaded: never
-        // fall through to the dashboard on an AAL1 session.
+      // Check both AAL claims and verified TOTP factors in parallel so a stale
+      // nextLevel on fresh email/password sign-in can never skip the 2FA popup.
+      const mfaCheck = await checkMfaChallengeRequired(supabase.auth.mfa);
+      if (mfaCheck.status === "required") {
+        setMfaFactorId(mfaCheck.factorId);
+        mfaOpened = true;
+        setMfaModalOpen(true);
+        return;
+      }
+      if (mfaCheck.status === "error") {
         await supabase.auth.signOut();
-        setError("Two-factor verification could not be started. Please sign in again.");
+        setError(mfaCheck.message);
         return;
       }
 

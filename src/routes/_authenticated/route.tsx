@@ -3,6 +3,7 @@ import { createFileRoute, Outlet, useLocation, useNavigate } from "@tanstack/rea
 import { supabase } from "@/integrations/supabase/client";
 import { DashboardPending } from "@/components/dashboard/DashboardPending";
 import { MfaChallengeDialog } from "@/components/auth/MfaManager";
+import { checkMfaChallengeRequired } from "@/lib/mfa-gate";
 
 // This gate renders before the child route, so its loading label must
 // match the destination: the moderator and admin consoles are not the
@@ -52,23 +53,20 @@ function AuthenticatedGate() {
   }, [hydrated, user, navigate, pathname]);
 
   // Enforce 2FA challenge on session restore, Google OAuth, and direct URL visits
-  // whenever a user has a verified TOTP factor (nextLevel === "aal2") but is still at aal1.
+  // using the same shared checkMfaChallengeRequired helper as SignInForm.
   useEffect(() => {
     if (!hydrated || !user) return;
     let active = true;
     void (async () => {
       try {
-        const aalRes = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+        const mfaCheck = await checkMfaChallengeRequired(supabase.auth.mfa);
         if (!active) return;
-        if (aalRes.data?.currentLevel === "aal1" && aalRes.data?.nextLevel === "aal2") {
-          const factorsRes = await supabase.auth.mfa.listFactors();
-          if (!active) return;
-          const verified = factorsRes.data?.totp?.find((f) => f.status === "verified");
-          if (verified?.id) {
-            setFactorId(verified.id);
-            setMfaState("required");
-            return;
-          }
+        if (mfaCheck.status === "required") {
+          setFactorId(mfaCheck.factorId);
+          setMfaState("required");
+          return;
+        }
+        if (mfaCheck.status === "error") {
           // Fail closed: sign out if AAL2 is required but no verified factor can be loaded.
           await supabase.auth.signOut();
           void navigate({ to: "/sign-in", replace: true });
