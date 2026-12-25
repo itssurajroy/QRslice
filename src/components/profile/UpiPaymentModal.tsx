@@ -1,15 +1,15 @@
 import { useState, useEffect } from "react";
 import QRCode from "qrcode";
+import { siGooglepay, siPhonepe, siPaytm } from "simple-icons";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   QrCode,
   Smartphone,
   Copy,
   Check,
-  ExternalLink,
   ShieldCheck,
-  ArrowRight,
-  Info,
+  ChevronRight,
+  ExternalLink,
 } from "lucide-react";
 import { toast } from "sonner";
 import { buildUpiPayload } from "@/lib/qr-engine";
@@ -25,91 +25,85 @@ export interface UpiPaymentModalProps {
   initialTab?: "apps" | "scan";
 }
 
-export function GooglePayLogo({ className = "w-6 h-6" }: { className?: string }) {
+function SimpleIconTile({
+  path,
+  hex,
+  title,
+  className = "w-11 h-11",
+}: {
+  path: string;
+  hex: string;
+  title: string;
+  className?: string;
+}) {
   return (
-    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
-      <rect width="24" height="24" rx="6" fill="#FFFFFF" stroke="#E5E7EB" strokeWidth="1" />
-      <path
-        fill="#4285F4"
-        d="M17.64 12.2c0-.63-.06-1.25-.16-1.84H12v3.49h3.17a2.71 2.71 0 0 1-1.18 1.78v1.48h1.91c1.12-1.03 1.74-2.55 1.74-4.91z"
-      />
-      <path
-        fill="#34A853"
-        d="M12 18c1.62 0 2.98-.54 3.98-1.45l-1.91-1.48c-.54.36-1.23.58-2.07.58-1.56 0-2.89-1.05-3.36-2.47H6.67v1.53C7.66 16.69 9.68 18 12 18z"
-      />
-      <path
-        fill="#FBBC05"
-        d="M8.64 13.18c-.12-.36-.19-.75-.19-1.18 0-.43.07-.82.19-1.18V9.29H6.67A5.99 5.99 0 0 0 6 12c0 .97.24 1.88.67 2.71l1.97-1.53z"
-      />
-      <path
-        fill="#EA4335"
-        d="M12 8.35c.88 0 1.67.3 2.3.9l1.72-1.72C14.98 6.56 13.62 6 12 6 9.68 6 7.66 7.31 6.67 9.29l1.97 1.53c.47-1.42 1.8-2.47 3.36-2.47z"
-      />
-    </svg>
+    <span
+      className={`${className} rounded-xl bg-white border border-border/80 flex items-center justify-center shrink-0 p-2 shadow-2xs`}
+    >
+      <svg
+        role="img"
+        aria-label={title}
+        viewBox="0 0 24 24"
+        className="w-full h-full object-contain"
+        fill={`#${hex}`}
+      >
+        <path d={path} />
+      </svg>
+    </span>
   );
 }
 
-export function PhonePeLogo({ className = "w-6 h-6" }: { className?: string }) {
+export function GooglePayLogo({ className = "w-11 h-11" }: { className?: string }) {
   return (
-    <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
-      <rect width="48" height="48" rx="12" fill="#5F259F" />
-      <path
-        fill="#FFFFFF"
-        d="M26.8 10.2c-1.5-3-4.1-4-7.2-3-3.1 1-4.6 3.8-3.8 7l.8 3.2H11c-1.2 0-2.1.9-2.1 2.1 0 1.2.9 2.1 2.1 2.1h4.7l-3.3 16.2c-.2 1.2.5 2.4 1.8 2.6 1.2.2 2.4-.5 2.6-1.8l3.6-17h6.4c7.9 0 13.9-6 13.9-13.7 0-6.2-4.1-11.7-10.5-13.2l-3.3-5.7c-.4-.7-1.3-.9-2-.5-.7.4-.9 1.3-.5 2l2.5 4.7zm-2.3 16.8h-6.8l2-10.1h4.8c3.5 0 6.3 2.8 6.3 6.3 0 3.5-2.8 3.8-6.3 3.8z"
-      />
-    </svg>
+    <SimpleIconTile
+      path={siGooglepay.path}
+      hex={siGooglepay.hex}
+      title="Google Pay"
+      className={className}
+    />
   );
 }
 
-export function PaytmLogo({ className = "w-6 h-6" }: { className?: string }) {
+export function PhonePeLogo({ className = "w-11 h-11" }: { className?: string }) {
   return (
-    <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
-      <rect width="48" height="48" rx="12" fill="#FFFFFF" stroke="#E5E7EB" strokeWidth="1.5" />
-      <g transform="translate(4, 14)">
-        <text
-          x="1"
-          y="18"
-          fill="#002E6E"
-          fontFamily="system-ui, -apple-system, sans-serif"
-          fontWeight="900"
-          fontSize="17"
-          letterSpacing="-0.5px"
-        >
-          Pay
-        </text>
-        <text
-          x="26"
-          y="15"
-          fill="#00BAF2"
-          fontFamily="system-ui, -apple-system, sans-serif"
-          fontWeight="900"
-          fontSize="14"
-          letterSpacing="-0.3px"
-        >
-          tm
-        </text>
-      </g>
-    </svg>
+    <SimpleIconTile
+      path={siPhonepe.path}
+      hex={siPhonepe.hex}
+      title="PhonePe"
+      className={className}
+    />
   );
 }
 
-export function BhimLogo({ className = "w-6 h-6" }: { className?: string }) {
+export function PaytmLogo({ className = "w-11 h-11" }: { className?: string }) {
   return (
-    <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
-      <rect width="48" height="48" rx="12" fill="#005B5C" />
-      <path fill="#00B276" d="M14 10h10l-4 14h-10z" />
-      <path fill="#FFFFFF" d="M24 24h10l-4 14h-10z" />
-    </svg>
+    <SimpleIconTile path={siPaytm.path} hex={siPaytm.hex} title="Paytm" className={className} />
+  );
+}
+
+export function BhimLogo({ className = "w-11 h-11" }: { className?: string }) {
+  // Clean text wordmark fallback: BHIM is not included in simple-icons
+  return (
+    <span
+      role="img"
+      aria-label="BHIM UPI"
+      className={`${className} rounded-xl bg-white border border-border/80 flex items-center justify-center shrink-0 shadow-2xs select-none`}
+    >
+      <span className="text-[11px] font-black tracking-tight text-[#005B5C]">BHIM</span>
+    </span>
   );
 }
 
 export function UpiGenericLogo({ className = "w-6 h-6" }: { className?: string }) {
+  // Clean text wordmark fallback: UPI is not included in simple-icons
   return (
-    <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
-      <rect width="48" height="48" rx="12" fill="#F8FAFC" stroke="#E2E8F0" strokeWidth="1.5" />
-      <path fill="#097939" d="M12 16h24l-6 16H6z" opacity="0.9" />
-      <path fill="#ED7523" d="M22 16h14l-6 16H16z" />
-    </svg>
+    <span
+      role="img"
+      aria-label="UPI"
+      className={`${className} rounded-md bg-white/95 text-[#2E1065] text-[9px] font-black tracking-tight flex items-center justify-center shrink-0 px-1 select-none`}
+    >
+      UPI
+    </span>
   );
 }
 
@@ -194,7 +188,7 @@ export function UpiPaymentModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md w-full p-6 sm:rounded-3xl border border-border bg-card shadow-[0_12px_32px_-16px_rgba(23,20,43,0.18)]">
+      <DialogContent className="max-w-[calc(100vw-2rem)] sm:max-w-md w-full p-5 sm:p-6 rounded-3xl border border-border bg-card shadow-[0_12px_32px_-16px_rgba(23,20,43,0.18)]">
         <DialogHeader className="text-left space-y-1">
           <div className="flex items-center justify-between">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
@@ -266,74 +260,75 @@ export function UpiPaymentModal({
               <button
                 type="button"
                 onClick={() => handleLaunchApp(`tez://upi/pay${queryParams}`)}
-                className="flex items-center justify-between p-3 rounded-2xl border border-border hover:border-primary/50 bg-card hover:bg-slate-50/70 shadow-xs transition group"
+                className="min-h-[44px] flex items-center justify-between p-3 rounded-2xl border border-border hover:border-primary/50 bg-card hover:bg-slate-50/70 shadow-xs transition group"
               >
-                <div className="flex items-center gap-3">
-                  <GooglePayLogo className="w-8 h-8 rounded-lg shadow-2xs" />
-                  <div className="text-left">
-                    <p className="text-xs font-bold text-foreground">Google Pay (GPay)</p>
-                    <p className="text-[10px] text-muted-foreground">Direct app launch</p>
+                <div className="flex items-center gap-3 min-w-0">
+                  <GooglePayLogo className="w-11 h-11" />
+                  <div className="text-left min-w-0">
+                    <p className="text-sm font-bold text-foreground truncate">Google Pay (GPay)</p>
+                    <p className="text-[11px] text-muted-foreground">Direct app launch</p>
                   </div>
                 </div>
-                <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-primary transition group-hover:translate-x-0.5" />
+                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-primary transition group-hover:translate-x-0.5" />
               </button>
 
               {/* PhonePe */}
               <button
                 type="button"
                 onClick={() => handleLaunchApp(`phonepe://pay${queryParams}`)}
-                className="flex items-center justify-between p-3 rounded-2xl border border-border hover:border-primary/50 bg-card hover:bg-slate-50/70 shadow-xs transition group"
+                className="min-h-[44px] flex items-center justify-between p-3 rounded-2xl border border-border hover:border-primary/50 bg-card hover:bg-slate-50/70 shadow-xs transition group"
               >
-                <div className="flex items-center gap-3">
-                  <PhonePeLogo className="w-8 h-8 rounded-lg shadow-2xs" />
-                  <div className="text-left">
-                    <p className="text-xs font-bold text-foreground">PhonePe</p>
-                    <p className="text-[10px] text-muted-foreground">Direct app launch</p>
+                <div className="flex items-center gap-3 min-w-0">
+                  <PhonePeLogo className="w-11 h-11" />
+                  <div className="text-left min-w-0">
+                    <p className="text-sm font-bold text-foreground truncate">PhonePe</p>
+                    <p className="text-[11px] text-muted-foreground">Direct app launch</p>
                   </div>
                 </div>
-                <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-primary transition group-hover:translate-x-0.5" />
+                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-primary transition group-hover:translate-x-0.5" />
               </button>
 
               {/* Paytm */}
               <button
                 type="button"
                 onClick={() => handleLaunchApp(`paytmmp://pay${queryParams}`)}
-                className="flex items-center justify-between p-3 rounded-2xl border border-border hover:border-primary/50 bg-card hover:bg-slate-50/70 shadow-xs transition group"
+                className="min-h-[44px] flex items-center justify-between p-3 rounded-2xl border border-border hover:border-primary/50 bg-card hover:bg-slate-50/70 shadow-xs transition group"
               >
-                <div className="flex items-center gap-3">
-                  <PaytmLogo className="w-8 h-8 rounded-lg shadow-2xs" />
-                  <div className="text-left">
-                    <p className="text-xs font-bold text-foreground">Paytm</p>
-                    <p className="text-[10px] text-muted-foreground">UPI & Wallet launch</p>
+                <div className="flex items-center gap-3 min-w-0">
+                  <PaytmLogo className="w-11 h-11" />
+                  <div className="text-left min-w-0">
+                    <p className="text-sm font-bold text-foreground truncate">Paytm</p>
+                    <p className="text-[11px] text-muted-foreground">UPI &amp; Wallet launch</p>
                   </div>
                 </div>
-                <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-primary transition group-hover:translate-x-0.5" />
+                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-primary transition group-hover:translate-x-0.5" />
               </button>
 
               {/* BHIM / Other App */}
               <button
                 type="button"
                 onClick={() => handleLaunchApp(rawPayload)}
-                className="flex items-center justify-between p-3 rounded-2xl border border-border hover:border-primary/50 bg-card hover:bg-slate-50/70 shadow-xs transition group"
+                className="min-h-[44px] flex items-center justify-between p-3 rounded-2xl border border-border hover:border-primary/50 bg-card hover:bg-slate-50/70 shadow-xs transition group"
               >
-                <div className="flex items-center gap-3">
-                  <BhimLogo className="w-8 h-8 rounded-lg shadow-2xs" />
-                  <div className="text-left">
-                    <p className="text-xs font-bold text-foreground">BHIM UPI</p>
-                    <p className="text-[10px] text-muted-foreground">NPCI official app</p>
+                <div className="flex items-center gap-3 min-w-0">
+                  <BhimLogo className="w-11 h-11" />
+                  <div className="text-left min-w-0">
+                    <p className="text-sm font-bold text-foreground truncate">BHIM UPI</p>
+                    <p className="text-[11px] text-muted-foreground">NPCI official app</p>
                   </div>
                 </div>
-                <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-primary transition group-hover:translate-x-0.5" />
+                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-primary transition group-hover:translate-x-0.5" />
               </button>
 
               {/* Generic / Native OS Resolver Button */}
               <button
                 type="button"
                 onClick={() => handleLaunchApp(rawPayload)}
-                className="w-full mt-1.5 flex items-center justify-center gap-2 p-3.5 rounded-2xl bg-primary text-primary-foreground font-bold text-xs shadow-md shadow-primary/20 hover:opacity-95 active:scale-[0.99] transition"
+                className="w-full min-h-[48px] mt-1.5 flex items-center justify-center gap-2 p-3.5 rounded-2xl bg-primary text-primary-foreground font-bold text-xs shadow-md shadow-primary/20 hover:opacity-95 active:scale-[0.99] transition"
               >
-                <UpiGenericLogo className="w-5 h-5 rounded-md" />
+                <UpiGenericLogo className="h-5 w-auto" />
                 <span>Open Any Installed UPI App</span>
+                <ExternalLink className="h-3.5 w-3.5 shrink-0" />
               </button>
             </div>
 
@@ -355,11 +350,7 @@ export function UpiPaymentModal({
                   />
                   <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
                     <div className="flex h-12 w-12 items-center justify-center rounded-full bg-white shadow-md p-1.5 border border-border/80">
-                      <img
-                        src="/logo-icon.png"
-                        alt="QRslice"
-                        className="h-full w-full object-contain"
-                      />
+                      <img src="/icon.png" alt="QRslice" className="h-full w-full object-contain" />
                     </div>
                   </div>
                 </>
