@@ -3768,7 +3768,7 @@ export function generateToolJsonLd(tool: ToolItem, host = PUBLIC_HOST) {
   };
 }
 
-export function buildToolHead(toolId: string, host = PUBLIC_HOST) {
+export function buildToolHead(toolId: string, host = "https://www.qrslice.com") {
   const tool = getToolById(toolId);
   if (!tool) {
     return {
@@ -3784,21 +3784,28 @@ export function buildToolHead(toolId: string, host = PUBLIC_HOST) {
       : `https://${host.replace(/\/$/, "")}`;
   const canonicalUrl = `${baseUrl}${tool.href}`;
   const jsonLd = generateToolJsonLd(tool, baseUrl);
+  const ogImageUrl = `${baseUrl}/og-image.png`;
+  const ogImageAlt = `${tool.name} — Free online tool by QRslice`;
 
   const meta: Array<Record<string, string>> = [
     { title: tool.seoTitle },
     { name: "description", content: tool.seoDescription },
+    { name: "robots", content: "index, follow" },
     { property: "og:title", content: tool.seoTitle },
     { property: "og:description", content: tool.seoDescription },
     { property: "og:type", content: "website" },
     { property: "og:url", content: canonicalUrl },
     { property: "og:site_name", content: "QRslice" },
     { property: "og:locale", content: "en_IN" },
-    { property: "og:image", content: `${baseUrl}/og-image.png` },
+    { property: "og:image", content: ogImageUrl },
+    { property: "og:image:alt", content: ogImageAlt },
+    { property: "og:image:width", content: "1200" },
+    { property: "og:image:height", content: "630" },
     { name: "twitter:card", content: "summary_large_image" },
     { name: "twitter:title", content: tool.seoTitle },
     { name: "twitter:description", content: tool.seoDescription },
-    { name: "twitter:image", content: `${baseUrl}/og-image.png` },
+    { name: "twitter:image", content: ogImageUrl },
+    { name: "twitter:image:alt", content: ogImageAlt },
     { name: "robots", content: "index, follow" },
   ];
 

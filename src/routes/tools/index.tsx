@@ -20,7 +20,9 @@ import { CategoryArt } from "@/components/illustrations/CategoryArt";
 import { QrDesignGallery } from "@/components/tools/QrToolKit";
 import { PUBLIC_HOST } from "@/lib/validation";
 
-const canonicalToolsUrl = `https://${PUBLIC_HOST}/tools`;
+const canonicalToolsUrl = "https://www.qrslice.com/tools";
+const toolsOgImage = "https://www.qrslice.com/og-image.png";
+const toolsOgAlt = "QRslice — Free QR & Creator Tools Directory";
 
 // Single source of truth for the tool count shown in titles and badges.
 const TOOL_COUNT = ALL_TOOLS.length;
@@ -42,9 +44,13 @@ export const Route = createFileRoute("/tools/")({
       { property: "og:url", content: canonicalToolsUrl },
       { property: "og:site_name", content: "QRslice" },
       { property: "og:locale", content: "en_IN" },
-      { property: "og:image", content: `https://${PUBLIC_HOST}/og-image.png` },
+      { property: "og:image", content: toolsOgImage },
+      { property: "og:image:alt", content: toolsOgAlt },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:image", content: `https://${PUBLIC_HOST}/og-image.png` },
+      { name: "twitter:image", content: toolsOgImage },
+      { name: "twitter:image:alt", content: toolsOgAlt },
       { name: "twitter:title", content: "Free QR & Creator Tools Suite | QRslice" },
       {
         name: "twitter:description",
