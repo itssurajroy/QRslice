@@ -305,7 +305,7 @@ export default {
           isHttps,
         );
       }
-      if (url.pathname === "/api/v1/qrs") {
+      if (url.pathname === "/api/v1/qrs" || url.pathname.startsWith("/api/v1/qrs/")) {
         const { handleApiV1QrsRequest } = await import("./lib/api-v1.server");
         return finalizeResponse(
           await handleApiV1QrsRequest(request),

@@ -3,7 +3,14 @@
  * Uses SHA-256 hash lookup in public.api_keys, rejects revoked keys,
  * enforces scopes (qr:read / qr:write), and validates destination URLs.
  */
-import { extractBearerKey, hasRequiredScope, sha256Hex, type ApiKeyRecord } from "./api-v1-auth";
+import {
+  apiKeyRateLimitResponse,
+  checkApiKeyRateLimit,
+  extractBearerKey,
+  hasRequiredScope,
+  sha256Hex,
+  type ApiKeyRecord,
+} from "./api-v1-auth";
 import { isSafeHttpUrl } from "./qr-bulk-csv";
 
 function jsonResponse(body: Record<string, unknown>, status = 200): Response {
@@ -37,6 +44,11 @@ export async function handleApiV1QrsRequest(request: Request): Promise<Response>
   }
 
   const key = keyRow as ApiKeyRecord;
+  const rl = checkApiKeyRateLimit(key.id, key.rate_limit_per_min);
+  if (!rl.allowed) {
+    return apiKeyRateLimitResponse(rl.retryAfterSeconds);
+  }
+
   const { data: profile } = await db
     .from("profiles")
     .select("id")
@@ -44,6 +56,29 @@ export async function handleApiV1QrsRequest(request: Request): Promise<Response>
     .maybeSingle();
   if (!profile?.id) {
     return jsonResponse({ error: "No profile found for API key owner." }, 404);
+  }
+
+  const url = new URL(request.url);
+  const statsMatch = /^\/api\/v1\/qrs\/([^/]+)\/stats\/?$/.exec(url.pathname);
+  if (statsMatch) {
+    if (request.method !== "GET") {
+      return jsonResponse({ error: "Method not allowed." }, 405);
+    }
+    if (!hasRequiredScope(key, "qr:read")) {
+      return jsonResponse({ error: "Forbidden: qr:read scope required." }, 403);
+    }
+    const code = decodeURIComponent(statsMatch[1] ?? "")
+      .trim()
+      .toUpperCase();
+    const { data: qrRow, error: qrErr } = await db
+      .from("qr_assignments")
+      .select("code, label, status, scans_count, updated_at")
+      .eq("code", code)
+      .eq("owner_profile_id", profile.id)
+      .maybeSingle();
+    if (qrErr) return jsonResponse({ error: qrErr.message }, 500);
+    if (!qrRow) return jsonResponse({ error: "QR code not found." }, 404);
+    return jsonResponse({ data: qrRow }, 200);
   }
 
   if (request.method === "GET") {
