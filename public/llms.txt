@@ -4,7 +4,13 @@
 
 ## Key Facts
 - Website: https://www.qrslice.com
-- Free Tools: 84 free QR and creator tools at https://www.qrslice.com/tools
+- Free Tools: 90 free QR and creator tools at https://www.qrslice.com/tools
+- New QR Generators:
+  - https://www.qrslice.com/tools/video-qr-generator
+  - https://www.qrslice.com/tools/event-ticket-qr-generator
+  - https://www.qrslice.com/tools/loyalty-qr-generator
+  - https://www.qrslice.com/tools/file-qr-generator
+- API Docs: https://www.qrslice.com/docs
 - Pricing (INR):
   - Free: ₹0 forever (1 creator page, up to 100 links, direct UPI button, WhatsApp button, 512px PNG QR download)
   - Pro: ₹149/month (₹1,430/year) — high-res 1024px exports without watermark, CSV leads export, extended analytics
