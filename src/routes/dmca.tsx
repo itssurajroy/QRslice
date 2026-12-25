@@ -8,7 +8,7 @@ export const Route = createFileRoute("/dmca")({
     buildPageHead({
       title: "DMCA & Copyright Notice | QRslice",
       description:
-        "How to report copyright infringement or request content removal for pages hosted on QRslice.",
+        "How to submit a copyright takedown notice, counter-notice, or repeat-infringer report for content hosted on QRslice.",
       path: "/dmca",
       jsonLd: [
         breadcrumbJsonLd([
@@ -44,19 +44,18 @@ function DmcaPage() {
           </h1>
           <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
             QRslice respects intellectual property rights. If you believe content hosted on a
-            QRslice page infringes your copyright, send a written takedown notice using the details
-            below.
+            QRslice page infringes your copyright, send a written notice using the details below.
           </p>
         </header>
 
         <section className="rounded-3xl border border-border bg-card p-6 sm:p-8 space-y-4 shadow-xs">
-          <h2 className="text-lg font-extrabold">What to include in your notice</h2>
+          <h2 className="text-lg font-extrabold">Takedown Notice Contents</h2>
           <ol className="list-decimal pl-5 space-y-2 text-sm text-muted-foreground leading-relaxed">
             <li>Your full name and contact email address.</li>
-            <li>Identification of the copyrighted work you claim has been infringed.</li>
+            <li>Identification of the copyrighted work claimed to be infringed.</li>
             <li>
-              The exact QRslice URL(s) where the allegedly infringing material is located (for
-              example, <code className="text-xs">https://www.qrslice.com/username</code>).
+              The exact QRslice URL(s) where the disputed material is located (for example,{" "}
+              <code className="text-xs">https://www.qrslice.com/username</code>).
             </li>
             <li>
               A good-faith statement that use of the material is not authorized by the copyright
@@ -70,19 +69,43 @@ function DmcaPage() {
         </section>
 
         <section className="rounded-3xl border border-border bg-card p-6 sm:p-8 space-y-4 shadow-xs">
-          <h2 className="text-lg font-extrabold">Where to send a notice</h2>
+          <h2 className="text-lg font-extrabold">Counter-Notice</h2>
           <p className="text-sm text-muted-foreground leading-relaxed">
-            Email your takedown notice or counter-notice to our support team. We review valid
-            requests promptly and may temporarily disable access to disputed content while
-            reviewing.
+            If content you posted was removed or disabled due to a mistake or misidentification, you
+            may submit a counter-notice containing your name and contact email, the exact URL of the
+            removed material, a statement explaining why you believe the removal was in error, and a
+            statement that the information provided is accurate.
+          </p>
+        </section>
+
+        <section className="rounded-3xl border border-border bg-card p-6 sm:p-8 space-y-4 shadow-xs">
+          <h2 className="text-lg font-extrabold">Repeat Infringers</h2>
+          <p className="text-sm text-muted-foreground leading-relaxed">
+            In appropriate circumstances, QRslice may restrict or terminate accounts that are the
+            subject of repeated, verified copyright complaints.
+          </p>
+        </section>
+
+        <section className="rounded-3xl border border-border bg-card p-6 sm:p-8 space-y-4 shadow-xs">
+          <h2 className="text-lg font-extrabold">How to Contact Us</h2>
+          <p className="text-sm text-muted-foreground leading-relaxed">
+            Send takedown notices and counter-notices to{" "}
+            <a href="mailto:support@qrslice.com" className="font-semibold text-primary underline">
+              support@qrslice.com
+            </a>{" "}
+            or via our{" "}
+            <Link to="/contact" className="font-semibold text-primary underline">
+              contact page
+            </Link>
+            .
           </p>
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <a
-              href="mailto:qrslice@gmail.com?subject=DMCA%20Takedown%20Notice"
+              href="mailto:support@qrslice.com?subject=DMCA%20Notice"
               className="min-h-[44px] inline-flex items-center gap-2 rounded-2xl bg-primary px-5 text-sm font-bold text-primary-foreground shadow-xs hover:opacity-95 transition"
             >
               <Mail className="h-4 w-4" aria-hidden="true" />
-              qrslice@gmail.com
+              support@qrslice.com
             </a>
             <Link
               to="/contact"

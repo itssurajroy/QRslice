@@ -683,6 +683,7 @@ const FOOTER_LEGAL_LINKS = [
   { name: "Terms of Service", href: "/terms" },
   { name: "Cookie Policy", href: "/cookie-policy" },
   { name: "Refund Policy", href: "/refund-policy" },
+  { name: "DMCA Policy", href: "/dmca" },
 ] as const;
 
 export function MarketingFooter({ hideCta = false }: { hideCta?: boolean }) {
