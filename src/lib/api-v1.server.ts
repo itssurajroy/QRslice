@@ -92,5 +92,59 @@ export async function handleApiV1QrsRequest(request: Request): Promise<Response>
     return jsonResponse({ ok: true, code }, 200);
   }
 
+  if (request.method === "POST") {
+    if (!hasRequiredScope(key, "qr:write")) {
+      return jsonResponse({ error: "Forbidden: qr:write scope required." }, 403);
+    }
+    let body: { code?: string; destination_url?: string; label?: string; folder?: string } = {};
+    try {
+      body = (await request.json()) as typeof body;
+    } catch {
+      return jsonResponse({ error: "Invalid JSON body." }, 400);
+    }
+    const code = String(body.code ?? "")
+      .trim()
+      .toUpperCase();
+    const dest = String(body.destination_url ?? "").trim();
+    if (!code || !isSafeHttpUrl(dest)) {
+      return jsonResponse(
+        { error: "Valid code and public http/https destination_url required." },
+        400,
+      );
+    }
+    const { data: created, error } = await db
+      .from("qr_assignments")
+      .insert({
+        code,
+        owner_profile_id: profile.id,
+        destination_url: dest,
+        label: body.label?.trim() || null,
+        folder: body.folder?.trim() || null,
+        status: "active",
+      })
+      .select("code, label, destination_url, status, scans_count, folder, tags, created_at")
+      .single();
+    if (error) return jsonResponse({ error: error.message }, 400);
+    return jsonResponse({ data: created }, 201);
+  }
+
+  if (request.method === "DELETE") {
+    if (!hasRequiredScope(key, "qr:write")) {
+      return jsonResponse({ error: "Forbidden: qr:write scope required." }, 403);
+    }
+    const url = new URL(request.url);
+    const code = (url.searchParams.get("code") ?? "").trim().toUpperCase();
+    if (!code) {
+      return jsonResponse({ error: "Query parameter ?code= is required." }, 400);
+    }
+    const { error } = await db
+      .from("qr_assignments")
+      .update({ status: "paused" })
+      .eq("code", code)
+      .eq("owner_profile_id", profile.id);
+    if (error) return jsonResponse({ error: error.message }, 500);
+    return jsonResponse({ ok: true, code, status: "paused" }, 200);
+  }
+
   return jsonResponse({ error: "Method not allowed." }, 405);
 }
