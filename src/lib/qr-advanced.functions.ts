@@ -5,6 +5,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { evaluateAndResolveQr, verifySaltedSha256Password } from "./qr-runtime-resolver";
 import { isSafeHttpUrl } from "./qr-bulk-csv";
 import { isValidGa4Id, isValidMetaPixelId } from "./qr-tracking";
 import type { QrRedirectRules } from "./qr-targeting";
@@ -151,4 +152,59 @@ export const updateQrAdvancedSettings = createServerFn({ method: "POST" })
       .eq("owner_profile_id", data.profileId);
     if (error) throw new Error(error.message);
     return { ok: true };
+  });
+
+/**
+ * Public password gate resolver for protected /r/$code dynamic QR links.
+ * Verifies salted SHA-256 password hash, evaluates expiry/one-time/scan-limit,
+ * applies redirect_rules + UTM params, and returns only a validated public URL.
+ */
+export const unlockProtectedQr = createServerFn({ method: "POST" })
+  .inputValidator(
+    (raw: { code: string; password: string; isMobile?: boolean; country?: string }) => ({
+      code: String(raw?.code ?? "")
+        .trim()
+        .toUpperCase()
+        .slice(0, 64),
+      password: String(raw?.password ?? ""),
+      isMobile: raw?.isMobile,
+      country: raw?.country,
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const db = untyped(supabaseAdmin);
+    const { data: row, error } = await db
+      .from("qr_assignments")
+      .select(
+        "id, destination_url, status, password_hash, one_time, expires_at, max_scans, scans_count, redirect_rules, utm_source, utm_medium, utm_campaign",
+      )
+      .eq("code", data.code)
+      .maybeSingle();
+    if (error || !row) return { allowed: false as const, reason: "inactive" as const };
+
+    const verified = await verifySaltedSha256Password(data.password, row.password_hash);
+    if (!verified) {
+      return { allowed: false as const, reason: "password_required" as const };
+    }
+
+    const result = evaluateAndResolveQr(
+      {
+        isActive: row.status === "active",
+        passwordHash: row.password_hash,
+        oneTime: Boolean(row.one_time),
+        expiresAt: row.expires_at,
+        maxScans: row.max_scans,
+        scanCount: Number(row.scans_count ?? 0),
+        defaultDestination: String(row.destination_url ?? ""),
+        redirectRules: row.redirect_rules,
+        utm: {
+          source: row.utm_source ?? undefined,
+          medium: row.utm_medium ?? undefined,
+          campaign: row.utm_campaign ?? undefined,
+        },
+      },
+      { passwordVerified: true, isMobile: data.isMobile, country: data.country },
+    );
+    return result;
   });
