@@ -166,7 +166,7 @@ export function CheckoutModal({
         currency: order.currency,
         name: "QRslice",
         description: `${selectedPlan === "business" ? "Business" : "Pro"} Plan (${billingCycle})`,
-        image: "/logo-icon.png",
+        image: "/icon.png",
         order_id: order.orderId,
         prefill: {
           name: order.customer.name,
