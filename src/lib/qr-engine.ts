@@ -12,7 +12,7 @@ export type QrEyeStyle = "rounded" | "square" | "dot";
  */
 export type QrBackgroundShape = "rounded-card" | "square" | "circle" | "heart";
 
-export const QRSLICE_LOGO_URL = "/logo-icon.png";
+export const QRSLICE_LOGO_URL = "/icon.png";
 export const QRSLICE_LOGO_SVG = "/logo-icon.svg";
 
 export interface QrEngineOptions {
@@ -1070,13 +1070,14 @@ function normalizeComposite(options: CompositeQrOptions) {
     lightColor,
     transparent,
     // A centre logo covers modules, so error correction is always High.
-    errorCorrectionLevel: (customLogoUrl
+    errorCorrectionLevel: (customLogoUrl || options.watermark
       ? "H"
       : (options.errorCorrectionLevel ?? "H")) as QrErrorCorrectionLevel,
     frameLabel: options.frameLabel?.trim() ? options.frameLabel.trim().slice(0, 40) : null,
     frameStyle: options.frameStyle ?? "banner-bottom",
     frameColor: options.frameColor ? safeQrColor(options.frameColor, darkColor) : darkColor,
-    customLogoUrl,
+    // Free-tier and guest (watermarked) QRs always show the QRslice center logo.
+    customLogoUrl: options.watermark && !customLogoUrl ? QRSLICE_LOGO_URL : customLogoUrl,
     logoHaloShape: options.logoHaloShape ?? "circle",
     moduleStyle: options.moduleStyle ?? "rounded",
     eyeStyle: options.eyeStyle ?? "rounded",
