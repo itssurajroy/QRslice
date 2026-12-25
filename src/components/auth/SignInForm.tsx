@@ -193,6 +193,8 @@ export function SignInForm({
   const handleMfaSuccess = async () => {
     setMfaModalOpen(false);
     try {
+      // Refresh session immediately so the upgraded AAL2 JWT is persisted before navigation.
+      await supabase.auth.refreshSession();
       const access = await checkAccess();
       if (access.suspended) {
         await supabase.auth.signOut();
