@@ -160,6 +160,7 @@ import { Route as AuthenticatedDashboardLeadsRouteImport } from './routes/_authe
 import { Route as AuthenticatedDashboardMediaKitRouteImport } from './routes/_authenticated/dashboard/media-kit'
 import { Route as AuthenticatedDashboardProfileRouteImport } from './routes/_authenticated/dashboard/profile'
 import { Route as AuthenticatedDashboardQrRouteImport } from './routes/_authenticated/dashboard/qr'
+import { Route as AuthenticatedDashboardQrSettingsRouteImport } from './routes/_authenticated/dashboard/qr-settings'
 import { Route as AuthenticatedDashboardSettingsRouteImport } from './routes/_authenticated/dashboard/settings'
 import { Route as AuthenticatedDashboardStoreRouteImport } from './routes/_authenticated/dashboard/store'
 import { Route as AuthenticatedDashboardTemplatesRouteImport } from './routes/_authenticated/dashboard/templates'
@@ -973,6 +974,12 @@ const AuthenticatedDashboardQrRoute =
     path: '/qr',
     getParentRoute: () => AuthenticatedDashboardRouteRoute,
   } as any)
+const AuthenticatedDashboardQrSettingsRoute =
+  AuthenticatedDashboardQrSettingsRouteImport.update({
+    id: '/qr-settings',
+    path: '/qr-settings',
+    getParentRoute: () => AuthenticatedDashboardRouteRoute,
+  } as any)
 const AuthenticatedDashboardSettingsRoute =
   AuthenticatedDashboardSettingsRouteImport.update({
     id: '/settings',
@@ -1147,6 +1154,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/media-kit': typeof AuthenticatedDashboardMediaKitRoute
   '/dashboard/profile': typeof AuthenticatedDashboardProfileRoute
   '/dashboard/qr': typeof AuthenticatedDashboardQrRoute
+  '/dashboard/qr-settings': typeof AuthenticatedDashboardQrSettingsRoute
   '/dashboard/settings': typeof AuthenticatedDashboardSettingsRoute
   '/dashboard/store': typeof AuthenticatedDashboardStoreRoute
   '/dashboard/templates': typeof AuthenticatedDashboardTemplatesRoute
@@ -1301,6 +1309,7 @@ export interface FileRoutesByTo {
   '/dashboard/media-kit': typeof AuthenticatedDashboardMediaKitRoute
   '/dashboard/profile': typeof AuthenticatedDashboardProfileRoute
   '/dashboard/qr': typeof AuthenticatedDashboardQrRoute
+  '/dashboard/qr-settings': typeof AuthenticatedDashboardQrSettingsRoute
   '/dashboard/settings': typeof AuthenticatedDashboardSettingsRoute
   '/dashboard/store': typeof AuthenticatedDashboardStoreRoute
   '/dashboard/templates': typeof AuthenticatedDashboardTemplatesRoute
@@ -1459,6 +1468,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard/media-kit': typeof AuthenticatedDashboardMediaKitRoute
   '/_authenticated/dashboard/profile': typeof AuthenticatedDashboardProfileRoute
   '/_authenticated/dashboard/qr': typeof AuthenticatedDashboardQrRoute
+  '/_authenticated/dashboard/qr-settings': typeof AuthenticatedDashboardQrSettingsRoute
   '/_authenticated/dashboard/settings': typeof AuthenticatedDashboardSettingsRoute
   '/_authenticated/dashboard/store': typeof AuthenticatedDashboardStoreRoute
   '/_authenticated/dashboard/templates': typeof AuthenticatedDashboardTemplatesRoute
@@ -1617,6 +1627,7 @@ export interface FileRouteTypes {
     | '/dashboard/media-kit'
     | '/dashboard/profile'
     | '/dashboard/qr'
+    | '/dashboard/qr-settings'
     | '/dashboard/settings'
     | '/dashboard/store'
     | '/dashboard/templates'
@@ -1771,6 +1782,7 @@ export interface FileRouteTypes {
     | '/dashboard/media-kit'
     | '/dashboard/profile'
     | '/dashboard/qr'
+    | '/dashboard/qr-settings'
     | '/dashboard/settings'
     | '/dashboard/store'
     | '/dashboard/templates'
@@ -1928,6 +1940,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard/media-kit'
     | '/_authenticated/dashboard/profile'
     | '/_authenticated/dashboard/qr'
+    | '/_authenticated/dashboard/qr-settings'
     | '/_authenticated/dashboard/settings'
     | '/_authenticated/dashboard/store'
     | '/_authenticated/dashboard/templates'
@@ -3122,6 +3135,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDashboardQrRouteImport
       parentRoute: typeof AuthenticatedDashboardRouteRoute
     }
+    '/_authenticated/dashboard/qr-settings': {
+      id: '/_authenticated/dashboard/qr-settings'
+      path: '/qr-settings'
+      fullPath: '/dashboard/qr-settings'
+      preLoaderRoute: typeof AuthenticatedDashboardQrSettingsRouteImport
+      parentRoute: typeof AuthenticatedDashboardRouteRoute
+    }
     '/_authenticated/dashboard/settings': {
       id: '/_authenticated/dashboard/settings'
       path: '/settings'
@@ -3198,6 +3218,7 @@ interface AuthenticatedDashboardRouteRouteChildren {
   AuthenticatedDashboardMediaKitRoute: typeof AuthenticatedDashboardMediaKitRoute
   AuthenticatedDashboardProfileRoute: typeof AuthenticatedDashboardProfileRoute
   AuthenticatedDashboardQrRoute: typeof AuthenticatedDashboardQrRoute
+  AuthenticatedDashboardQrSettingsRoute: typeof AuthenticatedDashboardQrSettingsRoute
   AuthenticatedDashboardSettingsRoute: typeof AuthenticatedDashboardSettingsRoute
   AuthenticatedDashboardStoreRoute: typeof AuthenticatedDashboardStoreRoute
   AuthenticatedDashboardTemplatesRoute: typeof AuthenticatedDashboardTemplatesRoute
@@ -3215,6 +3236,8 @@ const AuthenticatedDashboardRouteRouteChildren: AuthenticatedDashboardRouteRoute
     AuthenticatedDashboardMediaKitRoute: AuthenticatedDashboardMediaKitRoute,
     AuthenticatedDashboardProfileRoute: AuthenticatedDashboardProfileRoute,
     AuthenticatedDashboardQrRoute: AuthenticatedDashboardQrRoute,
+    AuthenticatedDashboardQrSettingsRoute:
+      AuthenticatedDashboardQrSettingsRoute,
     AuthenticatedDashboardSettingsRoute: AuthenticatedDashboardSettingsRoute,
     AuthenticatedDashboardStoreRoute: AuthenticatedDashboardStoreRoute,
     AuthenticatedDashboardTemplatesRoute: AuthenticatedDashboardTemplatesRoute,
