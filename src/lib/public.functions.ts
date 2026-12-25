@@ -193,17 +193,40 @@ async function fetchPublicProfile(sb: ReturnType<typeof publicClient>, username:
   const withUpi = async <T extends { id: string } | null>(profile: T) => {
     if (!profile) return null;
     let upiId: string | null = null;
+    let verificationTier: string | null = null;
+    let verifiedReason: string | null = null;
     const admin = await getAdminClientIfConfigured();
     if (admin) {
       const { data } = await admin
         .from("profiles")
-        .select("upi_id")
+        .select("upi_id, verification_tier, verified_reason" as "*")
         .eq("id", profile.id)
         .maybeSingle();
-      upiId = data?.upi_id ?? null;
+      const row = data as unknown as Record<string, unknown> | null;
+      upiId = typeof row?.upi_id === "string" ? row.upi_id : null;
+      const rawTier = row?.verification_tier;
+      if (typeof rawTier === "string" && (rawTier === "blue" || rawTier === "gold")) {
+        verificationTier = rawTier;
+      }
+      const rawReason = row?.verified_reason;
+      if (typeof rawReason === "string" && rawReason.trim()) {
+        verifiedReason = rawReason.trim();
+      }
     }
+    const existingBadge = (profile as Record<string, unknown>).verified_badge;
+    const effectiveBadge =
+      verificationTier ?? (typeof existingBadge === "string" ? existingBadge : "none");
     // View guarantees active = true; keep the field for existing callers/UI.
-    return { ...profile, upi_id: upiId, active: true };
+    return {
+      ...profile,
+      upi_id: upiId,
+      verified_badge: effectiveBadge,
+      verified_category:
+        verifiedReason ??
+        ((profile as Record<string, unknown>).verified_category as string | null | undefined) ??
+        null,
+      active: true,
+    };
   };
   try {
     const { data: profile, error } = await sb
