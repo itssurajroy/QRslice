@@ -21,6 +21,7 @@ import {
   Share2,
 } from "lucide-react";
 import { UpiPaymentModal } from "./UpiPaymentModal";
+import { getThemeAnimation } from "@/lib/theme-animations";
 import type {
   Block,
   BlockData,
@@ -897,6 +898,7 @@ export function PublicPageView({
     : themeDef && (!themeDef.pro || isPaid(profile.plan))
       ? themeDef.id
       : "violet";
+  const themeAnim = getThemeAnimation(theme);
   // A custom background colour (Pro) replaces the theme gradient entirely.
   const bgStyle =
     isPaid(profile.plan) && profile.background
@@ -1050,6 +1052,12 @@ export function PublicPageView({
       className={`theme-${theme} page-theme-surface relative min-h-dvh w-full overflow-x-clip text-page-fg antialiased [font-family:'Plus_Jakarta_Sans',system-ui,sans-serif] ${preview ? "" : "sm:py-10"}`}
       style={bgStyle}
     >
+      {/* Animated theme background layer (GPU-cheap transform/opacity, reduced-motion off) */}
+      <div
+        aria-hidden="true"
+        data-theme-animation={themeAnim.id}
+        className={`${themeAnim.className} pointer-events-none absolute inset-0 overflow-hidden bg-[radial-gradient(circle_at_15%_15%,rgba(124,58,237,0.12),transparent_42%),radial-gradient(circle_at_85%_80%,rgba(236,72,153,0.08),transparent_40%)]`}
+      />
       <div
         className={`relative mx-auto flex w-full max-w-[560px] flex-col gap-3.5 px-4 pb-[max(3rem,env(safe-area-inset-bottom))] pt-8 sm:max-w-[620px] ${
           preview
