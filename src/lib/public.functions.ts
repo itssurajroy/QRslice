@@ -6,6 +6,7 @@ import type { Database } from "@/integrations/supabase/types";
 import type { Block, BlockData, MediaKit, Profile, PublicProduct } from "./types";
 import { isPaid } from "./plans";
 import { isValidEmail } from "./validation";
+import { redisRateLimit } from "./redis";
 
 function publicClient() {
   const url = process.env["SUPABASE_URL"] || process.env["VITE_SUPABASE_URL"];
@@ -82,6 +83,11 @@ async function checkRateLimit(
   key: string,
   limit: number,
 ): Promise<boolean> {
+  // Prefer distributed Upstash Redis rate limiting when configured.
+  const redisResult = await redisRateLimit(key, limit, 60);
+  if (redisResult !== null) {
+    return redisResult.allowed;
+  }
   if (admin) {
     try {
       const { data: allowed, error } = await admin.rpc("hit_rate", { _key: key, _limit: limit });

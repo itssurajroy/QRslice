@@ -72,6 +72,10 @@ export async function redisRateLimit(
     }
     if (count > maxLimit) {
       const remainingTtl = await client.ttl(bucketKey);
+      // Recover if a previous expire call failed so the bucket never locks permanently.
+      if (remainingTtl === -1) {
+        await client.expire(bucketKey, ttl);
+      }
       return {
         allowed: false,
         remaining: 0,
