@@ -8,6 +8,7 @@ import {
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
+import { listenForAnalyticsConsent, loadGaIfConsented } from "@/lib/ga-consent-loader";
 import { Toaster } from "@/components/ui/sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { CookieConsentBanner } from "@/components/legal/CookieConsentBanner";
@@ -124,6 +125,11 @@ function RootComponent() {
     });
     return () => data.subscription.unsubscribe();
   }, [router, queryClient]);
+
+  useEffect(() => {
+    loadGaIfConsented("G-Z70SFP9V8H");
+    return listenForAnalyticsConsent("G-Z70SFP9V8H");
+  }, []);
 
   return (
     <QueryClientProvider client={queryClient}>

@@ -166,6 +166,10 @@ export function PrivacyPage() {
               QRslice scan telemetry does not track personal identity or use persistent cross-site
               cookies. Advertising cookies, where ads are shown, are separate - see section 7.
             </li>
+            <li>
+              We do not store raw IP addresses, precise location, or browser fingerprints. Hashed IP
+              keys are used only server-side for rate limiting and abuse protection.
+            </li>
             <li>We do NOT request precise GPS or mobile location permissions.</li>
             <li>
               IP addresses are immediately one-way cryptographic salted-hashed into an anonymous
