@@ -209,3 +209,30 @@ export const setVerificationTierAdminFn = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { ok: true, tier: data.tier };
   });
+
+/**
+ * Authenticated, fail-soft welcome email sender (invoked once after signup/onboarding).
+ * Graceful no-op when RESEND_API_KEY is not configured.
+ */
+export const sendWelcomeEmailFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<{ sent: boolean; skipped?: boolean }> => {
+    try {
+      const admin = await getAdminClientIfConfigured();
+      if (!admin) return { sent: false, skipped: true };
+      const { data: profile } = await admin
+        .from("profiles")
+        .select("username")
+        .eq("user_id", context.userId)
+        .maybeSingle();
+      const { data: userData } = await admin.auth.admin.getUserById(context.userId);
+      const email = userData?.user?.email;
+      const username = profile?.username;
+      if (!email || !username) return { sent: false, skipped: true };
+      const { sendWelcomeEmail } = await import("@/lib/email-senders.server");
+      const res = await sendWelcomeEmail(email, username);
+      return { sent: res.sent, skipped: res.skipped };
+    } catch {
+      return { sent: false, skipped: true };
+    }
+  });
