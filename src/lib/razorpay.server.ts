@@ -1067,6 +1067,44 @@ export async function handleRazorpayWebhookRequest(request: Request): Promise<Re
           status: outcome.status,
           ignored: outcome.ignored,
         });
+        // Send billing receipt email only on fresh (non-replayed) activation/charge events.
+        // Fail-soft: never breaks webhook acknowledgement.
+        if (
+          !outcome.ignored &&
+          (eventType === "subscription.activated" || eventType === "subscription.charged")
+        ) {
+          const subEntity = (
+            event as {
+              payload?: {
+                subscription?: { entity?: Record<string, unknown> };
+                payment?: { entity?: Record<string, unknown> };
+              };
+            }
+          ).payload;
+          const notes = (subEntity?.subscription?.entity?.notes ?? {}) as Record<string, unknown>;
+          const recipient =
+            typeof notes.email === "string"
+              ? notes.email
+              : typeof subEntity?.payment?.entity?.email === "string"
+                ? subEntity.payment.entity.email
+                : "";
+          if (recipient) {
+            const planLabel = typeof notes.plan === "string" && notes.plan ? notes.plan : "Pro";
+            const rawAmount = subEntity?.payment?.entity?.amount;
+            const amountInr =
+              typeof rawAmount === "number"
+                ? Math.round(rawAmount / 100)
+                : planLabel === "business"
+                  ? 299
+                  : 149;
+            try {
+              const { sendBillingReceiptEmail } = await import("./email-senders.server");
+              await sendBillingReceiptEmail(recipient, planLabel, amountInr);
+            } catch {
+              logGatewayEvent("warn", "razorpay_webhook_receipt_email_failed", { eventType });
+            }
+          }
+        }
       } catch (subErr: any) {
         processingFailed = true;
         logGatewayEvent("error", "razorpay_webhook_subscription_error", {
