@@ -59,6 +59,19 @@ export const BLOG_POSTS: BlogPost[] = [
           "Never print a tiny QR code or use low-contrast colors like yellow dots on white paper. For physical counters, laminate the standee or use a rigid acrylic holder and inspect it regularly to make sure no third-party sticker has been placed over your code.",
         ],
       },
+      {
+        heading: "Practical Safety Checklist Before Putting a UPI QR on Your Counter",
+        paragraphs: [
+          "Before laminating or sticking a payment standee near your cash counter, run through a quick three-minute verification routine with two different phones and UPI apps (for example, Google Pay and PhonePe).",
+          "QRslice charges 0% platform fee on UPI tips and payments, so funds go straight to your bank account via your UPI ID.",
+        ],
+        bullets: [
+          "Confirm the exact payee name matches your shop or personal bank account.",
+          "Do a Rs 1 test payment and check your bank SMS or UPI app history.",
+          "Use a laminated standee or framed QR preset with a clean white quiet zone.",
+          "Inspect printed counter stickers daily to catch overlaid fake stickers.",
+        ],
+      },
     ],
     faqs: [
       {
@@ -103,6 +116,19 @@ export const BLOG_POSTS: BlogPost[] = [
         heading: "How do you pair your bio link with a QR code?",
         paragraphs: [
           "Every QRslice page includes a permanent QR code pointing to your URL. Print it on event badges, stickers, or desk cards so offline viewers land on the same page without typing your handle.",
+        ],
+      },
+      {
+        heading: "Quick Setup Checklist for Indian Instagram Creators",
+        paragraphs: [
+          "Organize your QRslice link-in-bio page so followers coming from Reels or Stories reach your primary offer in a single tap without scrolling through clutter.",
+          "Start on the Free plan (Rs 0) and upgrade to Pro (Rs 149/month or Rs 1,430/year) when you want watermark-free QR downloads and ad-free pages.",
+        ],
+        bullets: [
+          "Keep your top button focused on one goal: latest video, newsletter, or UPI tip.",
+          "Use a short readable handle and add your QRslice URL directly in your Instagram bio.",
+          "Add your UPI ID so supporters can tip you directly with 0% QRslice commission.",
+          "Preview your page on a 390px mobile screen before sharing.",
         ],
       },
     ],
@@ -151,6 +177,19 @@ export const BLOG_POSTS: BlogPost[] = [
           "Test scanning from sitting height under typical cafe lighting.",
         ],
       },
+      {
+        heading: "How Should Cafes Place QR Menus for Faster Table Turnover?",
+        paragraphs: [
+          "Good placement matters as much as good design. Guests in busy Indian cafes scan fastest when the QR standee sits upright at eye level with strong contrast and glare-free matte lamination.",
+          "Update prices, seasonal specials, and sold-out dishes digitally without reprinting every table tent.",
+        ],
+        bullets: [
+          "Print table QRs at least 4 cm x 4 cm with a clean white quiet zone.",
+          "Choose matte lamination so overhead cafe lighting does not cause glare.",
+          "Group items into short mobile-friendly sections: Starters, Mains, Beverages, Combos.",
+          "Pair your menu QR with a Google Review link near the billing counter.",
+        ],
+      },
     ],
     faqs: [
       {
@@ -190,6 +229,19 @@ export const BLOG_POSTS: BlogPost[] = [
         heading: "Where should you place the WiFi QR code?",
         paragraphs: [
           "Display it at the counter, inside welcome tents on tables, or in waiting areas. Include the plain-text network name beside the QR code as a fallback for older laptops.",
+        ],
+      },
+      {
+        heading: "Best Practices for Guest WiFi QR Codes in India",
+        paragraphs: [
+          "A WiFi QR code saves your staff from repeating long passwords for every visitor. Always put guests on a separate guest SSID rather than your main billing or office network.",
+          "Static WiFi QR codes never expire, so print them once and replace only when you rotate the WiFi password.",
+        ],
+        bullets: [
+          "Verify the exact SSID spelling, uppercase/lowercase letters, and security type (WPA/WPA2).",
+          "Test scanning with both an Android phone and an iPhone before printing.",
+          "Display the network name below the QR as a fallback for older cameras.",
+          "Rotate guest WiFi passwords periodically and reprint the standee.",
         ],
       },
     ],
@@ -232,6 +284,19 @@ export const BLOG_POSTS: BlogPost[] = [
           "Add a clear call to action under the QR code such as 'Scan to message on WhatsApp'.",
         ],
       },
+      {
+        heading: "Tips to Get More Enquiries From Your WhatsApp QR",
+        paragraphs: [
+          "Pre-filling a short message removes friction for first-time customers who scan your flyer, packaging, or storefront poster.",
+          "Include your city or product name in the pre-filled text so you immediately know which poster or campaign generated the chat.",
+        ],
+        bullets: [
+          "Include the country code 91 before your 10-digit Indian mobile number.",
+          "Keep the pre-filled message under 10 words so it looks natural to send.",
+          "Test the QR from a separate phone to confirm it opens the right chat.",
+          "Add clear call-to-action text like Scan to Order on WhatsApp.",
+        ],
+      },
     ],
     faqs: [
       {
@@ -267,6 +332,19 @@ export const BLOG_POSTS: BlogPost[] = [
         heading: "Where do review QR codes work best?",
         paragraphs: [
           "Mirror corners and checkout desks work well because guests have their phone out while finishing payment. Use honest, friendly labels such as 'Enjoyed your visit? Leave a quick review'.",
+        ],
+      },
+      {
+        heading: "Where Salons Should Display Booking and Review QR Codes",
+        paragraphs: [
+          "Put each QR code where the client naturally has a moment to scan it—booking QRs on appointment cards and mirror corners, review QRs at the billing desk right after a service.",
+          "Consistent placement turns walk-in guests into repeat bookings without interrupting your stylists.",
+        ],
+        bullets: [
+          "Place a booking QR at reception and on Instagram story highlights.",
+          "Place a Google Review QR beside the checkout mirror or payment standee.",
+          "Use high-contrast framed QR presets so codes scan in warm salon lighting.",
+          "Ask for feedback politely right after the client sees the finished look.",
         ],
       },
     ],
@@ -308,6 +386,19 @@ export const BLOG_POSTS: BlogPost[] = [
         bullets: [
           "Static: free, permanent, no redirect, no edits after print.",
           "Dynamic: editable destination, scan tracking, ideal for print.",
+        ],
+      },
+      {
+        heading: "When Should You Choose Static vs Dynamic QR Codes?",
+        paragraphs: [
+          "Pick a static QR code when the destination will never change—such as a WiFi login, plain text, or a permanent vCard. Pick a dynamic QR code for printed menus, posters, or campaigns where you may need to update the link or track scans.",
+          "QRslice free static QR tools never expire, while paid plans unlock editable dynamic QRs and scan analytics.",
+        ],
+        bullets: [
+          "Static QR: zero ongoing dependency, ideal for WiFi and fixed UPI IDs.",
+          "Dynamic QR: editable destination URL via short redirect without reprinting.",
+          "Use dynamic QRs whenever you print large batches of flyers or packaging.",
+          "Always keep a backup record of every destination URL you print.",
         ],
       },
     ],
@@ -352,6 +443,19 @@ export const BLOG_POSTS: BlogPost[] = [
           "Most failures come from inverted colors (light code on dark background), missing white margins, glossy glare under bright lights, or placing the code across a fold or curved bottle seam.",
         ],
       },
+      {
+        heading: "Print-Ready QR Checklist for Flyers, Menus, and Packaging",
+        paragraphs: [
+          "Most scan failures happen because of low contrast, tiny print sizes, or cropping the white border (quiet zone) around the QR code.",
+          "Export a high-resolution PNG from QRslice and always print one test sheet on regular paper before ordering a full batch.",
+        ],
+        bullets: [
+          "Keep dark modules on a pure white background for maximum camera reliability.",
+          "Preserve at least 4 modules of blank quiet zone around the entire code.",
+          "Minimum recommended size is 2 cm x 2 cm for close-range flyers and 4 cm+ for tables.",
+          "Avoid printing on glossy curved surfaces that reflect flash or ceiling lights.",
+        ],
+      },
     ],
     faqs: [
       {
@@ -389,6 +493,19 @@ export const BLOG_POSTS: BlogPost[] = [
           "Top corner of a one-page resume, the final 'Thank You' slide of a client proposal, and the back of a matte business card are reliable placements.",
         ],
       },
+      {
+        heading: "How Freelancers Can Turn Business Cards Into Client Leads",
+        paragraphs: [
+          "Instead of squeezing five URLs onto a tiny visiting card, point a single QR code to your QRslice page with your portfolio, rate card, booking link, and UPI payment button.",
+          "Clients scanning at meetups or conferences can save your details in seconds and message you directly on WhatsApp or email.",
+        ],
+        bullets: [
+          "Link to your best 3 portfolio case studies instead of an outdated resume PDF.",
+          "Add a clear booking or WhatsApp enquiry button above the fold.",
+          "Include your UPI ID for quick deposits or consultation fees with 0% QRslice fee.",
+          "Update your links online anytime without reprinting your business cards.",
+        ],
+      },
     ],
     faqs: [
       {
@@ -424,6 +541,19 @@ export const BLOG_POSTS: BlogPost[] = [
         heading: "What about refunds for UPI tips?",
         paragraphs: [
           "Because QRslice never receives or holds supporter tip funds, QRslice cannot reverse or refund direct UPI tips. Supporters should contact the creator directly for any tip-related inquiry.",
+        ],
+      },
+      {
+        heading: "How Creators Can Receive More Support With 0% Platform Fee",
+        paragraphs: [
+          "Because QRslice does not sit in the middle of your UPI transaction, payments go directly from your supporter to your bank account with 0% platform commission.",
+          "Clear wording and honest expectations make it easy for fans, readers, and clients to support your work.",
+        ],
+        bullets: [
+          "Add a friendly one-line note explaining what tips help fund (hosting, gear, guides).",
+          "Offer 2 or 3 small preset amounts in INR (for example, Rs 50, Rs 100, Rs 250).",
+          "Keep the QR code scannable on desktop so visitors can pay from their phone camera.",
+          "Test your own UPI tip button after any change to your UPI ID.",
         ],
       },
     ],
