@@ -12,6 +12,8 @@ export function TestimonialsModerationCard() {
   const query = useQuery({
     queryKey: ["admin-testimonials"],
     queryFn: () => listTestimonialsAdminFn(),
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
   });
 
   const rows = query.data ?? [];

@@ -41,7 +41,11 @@ export async function fetchAdminData() {
 export const adminQuery = queryOptions({
   queryKey: ["admin-data"],
   queryFn: () => fetchAdminData(),
-  staleTime: 0,
+  // Cache admin overview data briefly so switching admin tabs does not block
+  // on a full refetch every click. Mutations explicitly invalidate ["admin-data"].
+  staleTime: 30_000,
+  gcTime: 5 * 60_000,
+  refetchOnWindowFocus: false,
   retry: 1,
 });
 export type AdminData = Awaited<ReturnType<typeof fetchAdminData>>;
