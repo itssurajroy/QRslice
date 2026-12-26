@@ -326,3 +326,37 @@ export const setTestimonialApprovalAdminFn = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { ok: true, approved: data.approved };
   });
+
+export interface AdminTestimonialRow {
+  id: string;
+  author_name: string;
+  role: string | null;
+  quote: string;
+  approved: boolean;
+  created_at: string;
+}
+
+/**
+ * Admin AAL2-only list of all testimonials (pending and approved).
+ */
+export const listTestimonialsAdminFn = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<AdminTestimonialRow[]> => {
+    requireAal2(context);
+    const admin = await getAdminClientIfConfigured();
+    if (!admin) throw new Error("Service unavailable");
+    const { data: roleRow } = await admin
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", context.userId)
+      .eq("role", "admin")
+      .maybeSingle();
+    if (!roleRow) throw new Error("Forbidden: admin role required");
+    const { data, error } = await admin
+      .from("testimonials" as "profiles")
+      .select("id, author_name, role, quote, approved, created_at")
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (error) throw new Error(error.message);
+    return (data ?? []) as unknown as AdminTestimonialRow[];
+  });
