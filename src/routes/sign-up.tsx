@@ -1,7 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AuthShell } from "@/components/AuthShell";
-import { SignUpForm } from "@/components/auth/SignUpForm";
-import { SignupWizardStepper } from "@/components/auth/SignupWizardStepper";
+import { SignupWizard } from "@/components/auth/SignupWizard";
 
 export const Route = createFileRoute("/sign-up")({
   head: () => ({
@@ -43,8 +42,7 @@ export function SignUp() {
         </div>
       }
     >
-      <SignupWizardStepper currentStep="account" />
-      <SignUpForm />
+      <SignupWizard />
     </AuthShell>
   );
 }
