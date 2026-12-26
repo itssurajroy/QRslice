@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { Star, MessageSquareQuote, Check } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { getApprovedTestimonialsFn, submitTestimonialFn } from "@/lib/social.functions";
 
 export interface RealTestimonial {
   id: string;
@@ -183,4 +185,41 @@ export function TestimonialsSection({ items, onSubmit }: TestimonialsSectionProp
       )}
     </section>
   );
+}
+
+/**
+ * Self-contained homepage wrapper that fetches ONLY approved real testimonials
+ * from Supabase via getApprovedTestimonialsFn and submits pending reviews via submitTestimonialFn.
+ */
+export function LiveTestimonialsSection() {
+  const [items, setItems] = useState<RealTestimonial[]>([]);
+  const fetchApproved = useServerFn(getApprovedTestimonialsFn);
+  const submitReview = useServerFn(submitTestimonialFn);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchApproved()
+      .then((rows) => {
+        if (!cancelled && Array.isArray(rows)) {
+          setItems(rows);
+        }
+      })
+      .catch(() => {
+        // Non-blocking: keeps honest empty state if fetch fails.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchApproved]);
+
+  const handleSubmit = async (payload: {
+    name: string;
+    role?: string;
+    quote: string;
+    rating: number;
+  }) => {
+    await submitReview({ data: payload });
+  };
+
+  return <TestimonialsSection items={items} onSubmit={handleSubmit} />;
 }

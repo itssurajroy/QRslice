@@ -20,7 +20,7 @@ import { listPublishedGuides } from "@/lib/site-settings.functions";
 import { toast } from "sonner";
 import { MarketingNav, MarketingFooter } from "@/components/landing/MarketingNav";
 import { LaunchOfferBanner } from "@/components/landing/LaunchOfferBanner";
-import { TestimonialsSection } from "@/components/landing/TestimonialsSection";
+import { LiveTestimonialsSection } from "@/components/landing/TestimonialsSection";
 import { AdSlot } from "@/components/ads/AdSlot";
 import { Button } from "@/components/ui/button";
 import {
@@ -1237,7 +1237,7 @@ function Landing() {
         <AdSlot placement="homepage" />
       </main>
 
-      <TestimonialsSection items={[]} />
+      <LiveTestimonialsSection />
       <MarketingFooter hideCta />
     </div>
   );
