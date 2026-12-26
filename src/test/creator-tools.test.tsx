@@ -114,9 +114,9 @@ describe("Free Creator Tools Suite", () => {
       render(<ToolsDirectoryPage />);
       expect(screen.getByText(/Free QR Code Tools/i)).toBeInTheDocument();
 
-      // 84 tools grouped by use; popular tools also appear in their
+      // 88 tools grouped by use; popular tools also appear in their
       // category section, so a heading can legitimately occur twice.
-      expect(screen.getByText(/84 tools grouped by use/i)).toBeInTheDocument();
+      expect(screen.getByText(/88 tools grouped by use/i)).toBeInTheDocument();
       const headingNames = screen.getAllByRole("heading").map((h) => h.textContent?.trim());
       for (const name of [
         "URL QR Code Generator",

@@ -105,13 +105,13 @@ const baseProfile: Omit<Profile, "user_id"> = {
 
 describe("Phase 6: Free QR Tools, SEO & Growth Engine Suite", () => {
   // ==========================================
-  // 1. Unified 84-Tool Directory Catalog
+  // 1. Unified 88-Tool Directory Catalog
   // ==========================================
-  describe("1. Unified 84-Tool Directory Catalog", () => {
-    it("indexes exactly 84 free tools across QR and creator growth suites", () => {
-      expect(ALL_TOOLS.length).toBe(84);
+  describe("1. Unified 88-Tool Directory Catalog", () => {
+    it("indexes exactly 88 free tools across QR and creator growth suites", () => {
+      expect(ALL_TOOLS.length).toBe(88);
       // Slugs are unique and every tool is fully described for SEO/cards.
-      expect(new Set(ALL_TOOLS.map((t) => t.id)).size).toBe(84);
+      expect(new Set(ALL_TOOLS.map((t) => t.id)).size).toBe(88);
       ALL_TOOLS.forEach((tool) => {
         expect(tool.href).toBe(`/tools/${tool.id}`);
         expect(tool.name.length).toBeGreaterThan(0);
@@ -143,9 +143,9 @@ describe("Phase 6: Free QR Tools, SEO & Growth Engine Suite", () => {
       });
     });
 
-    it("verifies accurate category memberships across all 84 tools", () => {
+    it("verifies accurate category memberships across all 88 tools", () => {
       // Current taxonomy: 9 by-use categories (+ "all"). Counts include
-      // secondary memberships, so they sum to more than 84.
+      // secondary memberships, so they sum to more than 88.
       expect(TOOL_CATEGORIES.map((c) => c.id)).toEqual([
         "all",
         "link-content",
@@ -165,15 +165,15 @@ describe("Phase 6: Free QR Tools, SEO & Growth Engine Suite", () => {
         ]),
       );
       expect(counts).toEqual({
-        "link-content": 12,
+        "link-content": 16,
         "social-messaging": 26,
         "music-streaming": 5,
         "google-suite": 9,
-        "business-productivity": 44,
+        "business-productivity": 47,
         "ecommerce-payments": 16,
         hospitality: 12,
         "apps-code": 6,
-        "fun-creator": 24,
+        "fun-creator": 25,
       });
 
       // Primary categories partition the catalog exactly.
@@ -181,7 +181,7 @@ describe("Phase 6: Free QR Tools, SEO & Growth Engine Suite", () => {
         (sum, c) => sum + ALL_TOOLS.filter((t) => t.categories[0] === c.id).length,
         0,
       );
-      expect(primaryTotal).toBe(84);
+      expect(primaryTotal).toBe(88);
 
       // Spot-check memberships that drive the directory grouping.
       expect(getToolById("qr-code-scanner")!.categories).toEqual(["apps-code"]);
@@ -201,23 +201,23 @@ describe("Phase 6: Free QR Tools, SEO & Growth Engine Suite", () => {
   // ==========================================
   describe("2. Search & Category Filter Engine", () => {
     it("filters tools correctly by active category", () => {
-      expect(searchTools(ALL_TOOLS, "all", "").length).toBe(84);
+      expect(searchTools(ALL_TOOLS, "all", "").length).toBe(88);
       // Current categories (secondary memberships included).
-      expect(searchTools(ALL_TOOLS, "link-content", "").length).toBe(12);
+      expect(searchTools(ALL_TOOLS, "link-content", "").length).toBe(16);
       expect(searchTools(ALL_TOOLS, "social-messaging", "").length).toBe(26);
       expect(searchTools(ALL_TOOLS, "music-streaming", "").length).toBe(5);
       expect(searchTools(ALL_TOOLS, "google-suite", "").length).toBe(9);
-      expect(searchTools(ALL_TOOLS, "business-productivity", "").length).toBe(44);
+      expect(searchTools(ALL_TOOLS, "business-productivity", "").length).toBe(47);
       expect(searchTools(ALL_TOOLS, "ecommerce-payments", "").length).toBe(16);
       expect(searchTools(ALL_TOOLS, "hospitality", "").length).toBe(12);
       expect(searchTools(ALL_TOOLS, "apps-code", "").length).toBe(6);
-      expect(searchTools(ALL_TOOLS, "fun-creator", "").length).toBe(24);
+      expect(searchTools(ALL_TOOLS, "fun-creator", "").length).toBe(25);
       // Legacy category ids still resolve onto the current taxonomy.
-      expect(searchTools(ALL_TOOLS, "qr-suite", "").length).toBe(12);
+      expect(searchTools(ALL_TOOLS, "qr-suite", "").length).toBe(16);
       expect(searchTools(ALL_TOOLS, "scanner", "").length).toBe(6);
-      expect(searchTools(ALL_TOOLS, "monetization", "").length).toBe(53);
-      expect(searchTools(ALL_TOOLS, "audience", "").length).toBe(37);
-      expect(searchTools(ALL_TOOLS, "marketing", "").length).toBe(44);
+      expect(searchTools(ALL_TOOLS, "monetization", "").length).toBe(56);
+      expect(searchTools(ALL_TOOLS, "audience", "").length).toBe(38);
+      expect(searchTools(ALL_TOOLS, "marketing", "").length).toBe(47);
     });
 
     it("matches query against tool name, tagline, description, and keywords", () => {
@@ -306,8 +306,8 @@ describe("Phase 6: Free QR Tools, SEO & Growth Engine Suite", () => {
           expect.arrayContaining([{ rel: "canonical", href: `https://qrslice.com${tool.href}` }]),
         );
 
-        // JSON-LD scripts: SoftwareApplication plus BreadcrumbList
-        expect(head.scripts.length).toBe(2);
+        // JSON-LD scripts: SoftwareApplication, BreadcrumbList, plus HowTo/FAQ
+        expect(head.scripts.length).toBe(3);
         expect(head.scripts[0]!.type).toBe("application/ld+json");
         const parsed = JSON.parse(head.scripts[0]!.children);
         expect(parsed["@type"]).toBe("SoftwareApplication");
