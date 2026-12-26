@@ -917,6 +917,12 @@ export const submitContactMessageFn = createServerFn({ method: "POST" })
         }
       } else {
         try {
+          const { sendSupportAckEmail } = await import("@/lib/email-senders.server");
+          await sendSupportAckEmail(data.email, data.subject);
+        } catch {
+          // Fail-soft: never break support submission if email provider fails.
+        }
+        try {
           await admin.from("admin_audit_logs").insert({
             id: `log_${Date.now()}_${crypto.randomUUID().slice(0, 6)}`,
             action: "support_ticket_created",
