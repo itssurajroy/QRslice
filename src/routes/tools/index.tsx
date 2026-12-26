@@ -27,6 +27,25 @@ const toolsOgAlt = "QRslice — Free QR & Creator Tools Directory";
 // Single source of truth for the tool count shown in titles and badges.
 const TOOL_COUNT = ALL_TOOLS.length;
 
+const TOOLS_FAQS = [
+  {
+    q: "Are the QR code tools on QRslice free to use?",
+    a: `Yes. All ${TOOL_COUNT} tools in the QRslice directory are free to use in your browser with no sign-up required for basic downloads. Four QR design presets are free in every generator; Pro includes extra designs, gradients, logo overlays, and high-res exports.`,
+  },
+  {
+    q: "Do QRslice QR codes expire or show ads on scan?",
+    a: "Static QR codes generated in the free tools do not expire. Your QRslice public page does not show ads when visitors scan your code.",
+  },
+  {
+    q: "Which QR tool should I use for UPI payments or a restaurant menu?",
+    a: "Use the UPI QR Code Generator for direct GPay, PhonePe, or Paytm payments with 0% platform fee on tips. Use the Menu QR Code Generator for restaurant tables so you can update prices without reprinting the code.",
+  },
+  {
+    q: "Can I edit a printed QR code later?",
+    a: "If your QR code points to your QRslice page or a dynamic QR link, you can change the destination or page content anytime from your dashboard and the same printed code keeps working.",
+  },
+] as const;
+
 export const Route = createFileRoute("/tools/")({
   head: () => ({
     meta: [
@@ -73,6 +92,21 @@ export const Route = createFileRoute("/tools/")({
             name: "QRslice",
             url: `https://${PUBLIC_HOST}`,
           },
+        }),
+      },
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "FAQPage",
+          mainEntity: TOOLS_FAQS.map((faq) => ({
+            "@type": "Question",
+            name: faq.q,
+            acceptedAnswer: {
+              "@type": "Answer",
+              text: faq.a,
+            },
+          })),
         }),
       },
     ],
@@ -422,6 +456,37 @@ export function ToolsDirectoryPage() {
                 Pro includes the full library, gradients, logo overlays, and transparent exports.
               </p>
               <QrDesignGallery compact />
+            </div>
+
+            <div className="mt-14 rounded-2xl border-2 border-[#DDD3FF] bg-white p-5 shadow-sm sm:p-6 md:mt-16 lg:p-8">
+              <h2 className="text-balance text-2xl font-black tracking-tight text-[#17142B] sm:text-3xl">
+                Frequently asked questions about free QR tools
+              </h2>
+              <div className="mt-6 grid gap-5 md:grid-cols-2">
+                {TOOLS_FAQS.map((faq) => (
+                  <div key={faq.q} className="rounded-xl border border-[#E4DEFF] bg-[#FBFAFF] p-4">
+                    <h3 className="text-sm font-extrabold text-[#17142B]">{faq.q}</h3>
+                    <p className="mt-1.5 text-sm leading-relaxed text-[#4B4566]">{faq.a}</p>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-6 flex flex-wrap gap-3 text-xs font-bold text-[#4328D9]">
+                <Link to="/tools/upi-qr-generator" className="hover:underline">
+                  UPI QR Generator
+                </Link>
+                <Link to="/tools/menu-qr-generator" className="hover:underline">
+                  Menu QR Generator
+                </Link>
+                <Link to="/tools/google-review-qr-generator" className="hover:underline">
+                  Google Review QR
+                </Link>
+                <Link to="/blog" className="hover:underline">
+                  Guides &amp; Blog
+                </Link>
+                <Link to="/pricing" className="hover:underline">
+                  Pricing
+                </Link>
+              </div>
             </div>
 
             <div className="mt-14 rounded-2xl border border-[#E4DEFF] bg-white p-5 text-center shadow-sm sm:p-6 md:mt-16 lg:p-8">
