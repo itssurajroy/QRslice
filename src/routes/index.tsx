@@ -19,6 +19,7 @@ import { useQuery } from "@tanstack/react-query";
 import { listPublishedGuides } from "@/lib/site-settings.functions";
 import { toast } from "sonner";
 import { MarketingNav, MarketingFooter } from "@/components/landing/MarketingNav";
+import { LaunchOfferBanner } from "@/components/landing/LaunchOfferBanner";
 import { AdSlot } from "@/components/ads/AdSlot";
 import { Button } from "@/components/ui/button";
 import {
@@ -203,6 +204,7 @@ function Landing() {
 
   return (
     <div className="min-h-screen overflow-x-clip bg-background text-foreground antialiased selection:bg-lavender selection:text-violet-ink">
+      <LaunchOfferBanner />
       <MarketingNav />
 
       <main id="main-content" tabIndex={-1}>
