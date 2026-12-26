@@ -2,6 +2,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { getPlatformPublicStatus } from "@/lib/admin.functions";
+import { sendWelcomeEmailFn } from "@/lib/social.functions";
 import {
   Field,
   PasswordInput,
@@ -204,6 +205,17 @@ export function SignUpForm({
           : "Account created! Please check your inbox to confirm your email, then sign in to your dashboard.",
       );
       return;
+    }
+
+    // Fire welcome email once, fail-soft (never blocks signup redirect).
+    try {
+      const sentKey = `qrslice_welcome_sent_${data.user?.id ?? "pending"}`;
+      if (!sessionStorage.getItem(sentKey)) {
+        sessionStorage.setItem(sentKey, "1");
+        void sendWelcomeEmailFn().catch(() => undefined);
+      }
+    } catch {
+      // Ignore storage or email errors during signup.
     }
 
     onSuccess?.();
