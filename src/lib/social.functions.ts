@@ -236,3 +236,93 @@ export const sendWelcomeEmailFn = createServerFn({ method: "POST" })
       return { sent: false, skipped: true };
     }
   });
+
+export interface ApprovedTestimonialRow {
+  id: string;
+  name: string;
+  role: string | null;
+  quote: string;
+  rating: number | null;
+}
+
+/**
+ * Public read of approved real testimonials only (never returns pending rows).
+ */
+export const getApprovedTestimonialsFn = createServerFn({ method: "GET" }).handler(
+  async (): Promise<ApprovedTestimonialRow[]> => {
+    const admin = await getAdminClientIfConfigured();
+    if (!admin) return [];
+    const { data, error } = await admin
+      .from("testimonials" as "profiles")
+      .select("id, name, role, quote, rating" as "*")
+      .eq("approved" as "active", true)
+      .order("created_at", { ascending: false })
+      .limit(12);
+    if (error || !data) return [];
+    return (data as unknown as Array<Record<string, unknown>>).map((r) => ({
+      id: String(r.id ?? ""),
+      name: String(r.name ?? ""),
+      role: typeof r.role === "string" ? r.role : null,
+      quote: String(r.quote ?? ""),
+      rating: typeof r.rating === "number" ? r.rating : null,
+    }));
+  },
+);
+
+const submitTestimonialSchema = z.object({
+  name: z.string().trim().min(2).max(80),
+  role: z.string().trim().max(80).optional(),
+  quote: z.string().trim().min(10).max(400),
+  rating: z.number().int().min(1).max(5).optional(),
+});
+
+/**
+ * Authenticated testimonial submission (always stored with approved = false).
+ */
+export const submitTestimonialFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => submitTestimonialSchema.parse(data))
+  .handler(async ({ context, data }): Promise<{ ok: boolean }> => {
+    const admin = await getAdminClientIfConfigured();
+    if (!admin) throw new Error("Service unavailable");
+    const { error } = await admin.from("testimonials" as "profiles").insert({
+      user_id: context.userId,
+      name: data.name,
+      role: data.role || null,
+      quote: data.quote,
+      rating: data.rating ?? null,
+      approved: false,
+    } as never);
+    if (error) throw new Error("Could not submit review.");
+    return { ok: true };
+  });
+
+const approveTestimonialSchema = z.object({
+  id: z.string().uuid(),
+  approved: z.boolean(),
+});
+
+/**
+ * Admin AAL2-only approve/reject testimonial mutation.
+ */
+export const setTestimonialApprovalAdminFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => approveTestimonialSchema.parse(data))
+  .handler(async ({ context, data }): Promise<{ ok: boolean; approved: boolean }> => {
+    requireAal2(context);
+    const admin = await getAdminClientIfConfigured();
+    if (!admin) throw new Error("Service unavailable");
+    const { data: roleRow } = await admin
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", context.userId)
+      .eq("role", "admin")
+      .maybeSingle();
+    if (!roleRow) throw new Error("Forbidden: admin role required");
+    const { error } = await admin
+      .from("testimonials" as "profiles")
+      .update({ approved: data.approved } as never)
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true, approved: data.approved };
+  });
