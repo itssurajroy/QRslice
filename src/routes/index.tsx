@@ -199,20 +199,53 @@ function Landing() {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     gsap.registerPlugin(ScrollTrigger);
     const ctx = gsap.context(() => {
+      // Bold Gen Z hero line reveal with punchy overshoot.
       gsap.from("[data-gsap='hero-stagger']", {
-        y: 18,
+        y: 28,
         opacity: 0,
-        duration: 0.55,
-        stagger: 0.08,
-        ease: "power2.out",
+        duration: 0.65,
+        stagger: 0.09,
+        ease: "back.out(1.4)",
         clearProps: "transform,opacity",
       });
+
+      // QR viewfinder corner-bracket draw-in on load.
+      gsap.from("[data-gsap='qr-bracket']", {
+        scale: 0.35,
+        opacity: 0,
+        duration: 0.5,
+        stagger: 0.06,
+        delay: 0.25,
+        ease: "back.out(1.8)",
+        clearProps: "transform,opacity",
+      });
+
+      // Subtle continuous float on the hero QR card if marked.
       gsap.to("[data-gsap='hero-float']", {
-        y: -6,
-        duration: 2.8,
+        y: -8,
+        duration: 2.6,
         repeat: -1,
         yoyo: true,
         ease: "sine.inOut",
+      });
+
+      // ScrollTrigger staggered reveals for sections below the hero.
+      const sections = gsap.utils.toArray<HTMLElement>(
+        "#main-content > section:not(:first-of-type)",
+      );
+      sections.forEach((section) => {
+        gsap.from(section, {
+          y: 28,
+          opacity: 0,
+          duration: 0.6,
+          ease: "power3.out",
+          clearProps: "transform,opacity",
+          scrollTrigger: {
+            trigger: section,
+            start: "top 86%",
+            once: true,
+          },
+        });
       });
     }, landingRef);
     return () => ctx.revert();
@@ -379,18 +412,22 @@ function Landing() {
                     <div className="relative flex aspect-square w-full max-w-[184px] items-center justify-center overflow-hidden rounded-xl border-2 border-[#17142B] bg-white p-3 shadow-[3px_3px_0_#17142B]">
                       {/* Viewfinder corner brackets */}
                       <span
+                        data-gsap="qr-bracket"
                         aria-hidden="true"
                         className="pointer-events-none absolute top-1.5 left-1.5 z-10 h-3.5 w-3.5 rounded-tl border-t-2 border-l-2 border-[#5738F5]"
                       />
                       <span
+                        data-gsap="qr-bracket"
                         aria-hidden="true"
                         className="pointer-events-none absolute top-1.5 right-1.5 z-10 h-3.5 w-3.5 rounded-tr border-t-2 border-r-2 border-[#5738F5]"
                       />
                       <span
+                        data-gsap="qr-bracket"
                         aria-hidden="true"
                         className="pointer-events-none absolute bottom-1.5 left-1.5 z-10 h-3.5 w-3.5 rounded-bl border-b-2 border-l-2 border-[#5738F5]"
                       />
                       <span
+                        data-gsap="qr-bracket"
                         aria-hidden="true"
                         className="pointer-events-none absolute right-1.5 bottom-1.5 z-10 h-3.5 w-3.5 rounded-br border-r-2 border-b-2 border-[#5738F5]"
                       />
