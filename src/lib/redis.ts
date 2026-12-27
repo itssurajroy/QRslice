@@ -54,9 +54,21 @@ export async function cacheSet<T>(key: string, value: T, ttlSeconds = 60): Promi
   }
 }
 
+const RATE_LIMIT_LUA = `
+local count = redis.call("INCR", KEYS[1])
+if count == 1 then
+  redis.call("EXPIRE", KEYS[1], tonumber(ARGV[1]))
+else
+  if redis.call("TTL", KEYS[1]) == -1 then
+    redis.call("EXPIRE", KEYS[1], tonumber(ARGV[1]))
+  end
+end
+return {count, redis.call("TTL", KEYS[1])}
+`;
+
 /**
  * Fixed-window distributed rate limiter backed by Upstash Redis.
- * Uses a pipelined INCR + EXPIRE (NX when supported) with -1 TTL recovery.
+ * Executes INCR + conditional EXPIRE atomically in a single Lua script.
  * Returns null when Redis is unavailable so callers can fall back cleanly.
  */
 export async function redisRateLimit(
@@ -70,16 +82,12 @@ export async function redisRateLimit(
   const ttl = Math.max(1, Math.floor(windowSeconds));
   const bucketKey = `rl:${key}`;
   try {
-    const count = await client.incr(bucketKey);
-    if (count === 1) {
-      await client.expire(bucketKey, ttl);
-    }
+    const res = (await client.eval(RATE_LIMIT_LUA, [bucketKey], [String(ttl)])) as
+      [number, number] | null;
+    if (!Array.isArray(res) || res.length < 2) return null;
+    const count = Number(res[0]);
+    const remainingTtl = Number(res[1]);
     if (count > maxLimit) {
-      const remainingTtl = await client.ttl(bucketKey);
-      // Recover if a previous expire call failed so the bucket never locks permanently.
-      if (remainingTtl === -1) {
-        await client.expire(bucketKey, ttl);
-      }
       return {
         allowed: false,
         remaining: 0,

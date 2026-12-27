@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireAal2, requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { redisRateLimit } from "./redis";
 
 async function getAdminClientIfConfigured() {
   const { hasSupabaseAdminConfig, supabaseAdmin } =
@@ -103,6 +104,22 @@ export const subscribeToProfileFn = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<{ ok: boolean; alreadySubscribed?: boolean }> => {
     const admin = await getAdminClientIfConfigured();
     if (!admin) throw new Error("Service unavailable");
+
+    // Verify target profile exists and is publicly visible before inserting.
+    const { data: pubProfile } = await admin
+      .from("public_profiles" as "profiles")
+      .select("id")
+      .eq("id", data.profileId)
+      .maybeSingle();
+    if (!pubProfile) {
+      throw new Error("Profile not found or unavailable.");
+    }
+
+    // Per-profile rate limit (fail closed when rejected).
+    const rl = await redisRateLimit(`sub:${data.profileId}`, 20, 60);
+    if (rl && !rl.allowed) {
+      throw new Error("Too many subscription requests. Please try again shortly.");
+    }
 
     const normalizedEmail = data.email.toLowerCase();
     const { error } = await admin.from("profile_subscriptions" as "profiles").insert({
