@@ -57,7 +57,7 @@ export function TestimonialsModerationCard() {
             >
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-bold text-[#17142B]">{item.author_name}</span>
+                  <span className="text-sm font-bold text-[#17142B]">{item.name}</span>
                   {item.role && <span className="text-xs text-[#4B4763]">{item.role}</span>}
                   <span
                     className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${

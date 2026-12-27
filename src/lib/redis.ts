@@ -25,7 +25,8 @@ export async function pingRedis(): Promise<"PONG" | null> {
   try {
     const res = await client.ping();
     return res === "PONG" ? "PONG" : null;
-  } catch {
+  } catch (err) {
+    console.warn("[redis] ping failed:", err instanceof Error ? err.message : String(err));
     return null;
   }
 }
@@ -34,8 +35,9 @@ export async function cacheGet<T>(key: string): Promise<T | null> {
   const client = getRedisClient();
   if (!client) return null;
   try {
-    return (await client.get<T>(key)) ?? null;
-  } catch {
+    return (await client.get<T>(`cache:${key}`)) ?? null;
+  } catch (err) {
+    console.warn("[redis] cacheGet failed:", err instanceof Error ? err.message : String(err));
     return null;
   }
 }
@@ -44,15 +46,17 @@ export async function cacheSet<T>(key: string, value: T, ttlSeconds = 60): Promi
   const client = getRedisClient();
   if (!client) return false;
   try {
-    await client.set(key, value, { ex: Math.max(1, Math.floor(ttlSeconds)) });
+    await client.set(`cache:${key}`, value, { ex: Math.max(1, Math.floor(ttlSeconds)) });
     return true;
-  } catch {
+  } catch (err) {
+    console.warn("[redis] cacheSet failed:", err instanceof Error ? err.message : String(err));
     return false;
   }
 }
 
 /**
  * Fixed-window distributed rate limiter backed by Upstash Redis.
+ * Uses a pipelined INCR + EXPIRE (NX when supported) with -1 TTL recovery.
  * Returns null when Redis is unavailable so callers can fall back cleanly.
  */
 export async function redisRateLimit(
@@ -83,7 +87,8 @@ export async function redisRateLimit(
       };
     }
     return { allowed: true, remaining: Math.max(0, maxLimit - count), retryAfterSeconds: 0 };
-  } catch {
+  } catch (err) {
+    console.warn("[redis] rateLimit failed:", err instanceof Error ? err.message : String(err));
     return null;
   }
 }

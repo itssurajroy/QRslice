@@ -190,6 +190,7 @@ export const setVerificationTierAdminFn = createServerFn({ method: "POST" })
       .select("role")
       .eq("user_id", context.userId)
       .eq("role", "admin")
+      .eq("suspended", false)
       .maybeSingle();
 
     if (!roleRow) {
@@ -317,6 +318,7 @@ export const setTestimonialApprovalAdminFn = createServerFn({ method: "POST" })
       .select("role")
       .eq("user_id", context.userId)
       .eq("role", "admin")
+      .eq("suspended", false)
       .maybeSingle();
     if (!roleRow) throw new Error("Forbidden: admin role required");
     const { error } = await admin
@@ -329,7 +331,7 @@ export const setTestimonialApprovalAdminFn = createServerFn({ method: "POST" })
 
 export interface AdminTestimonialRow {
   id: string;
-  author_name: string;
+  name: string;
   role: string | null;
   quote: string;
   approved: boolean;
@@ -350,11 +352,12 @@ export const listTestimonialsAdminFn = createServerFn({ method: "GET" })
       .select("role")
       .eq("user_id", context.userId)
       .eq("role", "admin")
+      .eq("suspended", false)
       .maybeSingle();
     if (!roleRow) throw new Error("Forbidden: admin role required");
     const { data, error } = await admin
       .from("testimonials" as "profiles")
-      .select("id, author_name, role, quote, approved, created_at")
+      .select("id, name, role, quote, approved, created_at")
       .order("created_at", { ascending: false })
       .limit(100);
     if (error) throw new Error(error.message);
