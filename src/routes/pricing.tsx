@@ -1,5 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState, Fragment } from "react";
+import { useState, useEffect, Fragment } from "react";
+import {
+  detectCurrencyClient,
+  formatPlanAmount,
+  saveCurrencyOverride,
+  type PricingCurrency,
+} from "@/lib/geo-pricing";
 import { Check, X as XIcon } from "lucide-react";
 import { MarketingNav, MarketingFooter } from "@/components/landing/MarketingNav";
 import { Button } from "@/components/ui/button";
@@ -47,6 +53,11 @@ export const Route = createFileRoute("/pricing")({
             { "@type": "Offer", name: "Pro annual", price: "1430", priceCurrency: "INR" },
             { "@type": "Offer", name: "Business monthly", price: "299", priceCurrency: "INR" },
             { "@type": "Offer", name: "Business annual", price: "2870", priceCurrency: "INR" },
+            { "@type": "Offer", name: "Free (USD)", price: "0", priceCurrency: "USD" },
+            { "@type": "Offer", name: "Pro monthly (USD)", price: "7", priceCurrency: "USD" },
+            { "@type": "Offer", name: "Pro annual (USD)", price: "67", priceCurrency: "USD" },
+            { "@type": "Offer", name: "Business monthly (USD)", price: "15", priceCurrency: "USD" },
+            { "@type": "Offer", name: "Business annual (USD)", price: "144", priceCurrency: "USD" },
           ],
         },
         breadcrumbJsonLd([
@@ -185,6 +196,16 @@ const PRICING_FAQ = [
 
 function PricingPage() {
   const [annual, setAnnual] = useState(false);
+  // Start with INR for deterministic SSR hydration, then switch automatically
+  // on the client based on saved override or timezone/locale (IN -> INR, else USD).
+  const [currency, setCurrency] = useState<PricingCurrency>("INR");
+  useEffect(() => {
+    setCurrency(detectCurrencyClient());
+  }, []);
+  const handleCurrencyChange = (next: PricingCurrency) => {
+    setCurrency(next);
+    saveCurrencyOverride(next);
+  };
   // Display prices/features are admin-managed (Admin > Integrations & Site
   // > Plans & Features); defaults match the built-in PLANS exactly.
   const { plans: planSettings } = useSiteSettings();
@@ -210,39 +231,70 @@ function PricingPage() {
             <span className="qs-eyebrow mb-4">Transparent INR pricing</span>
             <h1 className="qs-display">Pricing</h1>
             <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed font-medium text-[#4B4763] md:text-lg">
-              Free ₹0 · Pro ₹149/mo · Business ₹299/mo. 0% platform fee on UPI tips on every plan.
+              {currency === "USD"
+                ? "Free $0 · Pro $7/mo ($67/yr) · Business $15/mo ($144/yr). 0% platform fee on UPI tips."
+                : "Free ₹0 · Pro ₹149/mo · Business ₹299/mo. 0% platform fee on UPI tips on every plan."}
             </p>
 
-            {/* Billing Switch */}
-            <div className="mt-8 inline-flex max-w-full flex-wrap justify-center items-center gap-2 rounded-xl border-2 border-[#17142B] bg-white p-1.5 shadow-[3px_3px_0_#17142B]">
-              <button
-                type="button"
-                aria-pressed={!annual}
-                onClick={() => setAnnual(false)}
-                className={`min-h-11 rounded-lg px-4 py-2.5 text-[13px] font-extrabold whitespace-nowrap transition-colors sm:px-6 sm:text-sm ${
-                  !annual
-                    ? "bg-[#5738F5] text-white"
-                    : "text-[#4B4763] hover:bg-[#F4F1FF] hover:text-[#4328D9]"
-                }`}
+            {/* Billing & Currency Switches */}
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+              <div className="inline-flex max-w-full flex-wrap justify-center items-center gap-2 rounded-xl border-2 border-[#17142B] bg-white p-1.5 shadow-[3px_3px_0_#17142B]">
+                <button
+                  type="button"
+                  aria-pressed={!annual}
+                  onClick={() => setAnnual(false)}
+                  className={`min-h-11 rounded-lg px-4 py-2.5 text-[13px] font-extrabold whitespace-nowrap transition-colors sm:px-6 sm:text-sm ${
+                    !annual
+                      ? "bg-[#5738F5] text-white"
+                      : "text-[#4B4763] hover:bg-[#F4F1FF] hover:text-[#4328D9]"
+                  }`}
+                >
+                  Monthly
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={annual}
+                  onClick={() => setAnnual(true)}
+                  className={`flex min-h-11 items-center gap-2 rounded-lg px-4 py-2.5 text-[13px] font-extrabold whitespace-nowrap transition-colors sm:px-6 sm:text-sm ${
+                    annual
+                      ? "bg-[#5738F5] text-white"
+                      : "text-[#4B4763] hover:bg-[#F4F1FF] hover:text-[#4328D9]"
+                  }`}
+                >
+                  Annual
+                  <span className="rounded-full border border-current/20 bg-white/20 px-2 py-0.5 text-[11px] font-extrabold">
+                    Save 20%
+                  </span>
+                </button>
+              </div>
+              <div
+                role="group"
+                aria-label="Currency selector"
+                className="inline-flex items-center gap-1 rounded-xl border-2 border-[#17142B] bg-white p-1.5 shadow-[3px_3px_0_#17142B]"
               >
-                Monthly
-              </button>
-              <button
-                type="button"
-                aria-pressed={annual}
-                onClick={() => setAnnual(true)}
-                className={`flex min-h-11 items-center gap-2 rounded-lg px-4 py-2.5 text-[13px] font-extrabold whitespace-nowrap transition-colors sm:px-6 sm:text-sm ${
-                  annual
-                    ? "bg-[#5738F5] text-white"
-                    : "text-[#4B4763] hover:bg-[#F4F1FF] hover:text-[#4328D9]"
-                }`}
-              >
-                Annual
-                <span className="rounded-full border border-current/20 bg-white/20 px-2 py-0.5 text-[11px] font-extrabold">
-                  Save 20%
-                </span>
-              </button>
+                {(["INR", "USD"] as const).map((code) => (
+                  <button
+                    key={code}
+                    type="button"
+                    aria-pressed={currency === code}
+                    onClick={() => handleCurrencyChange(code)}
+                    className={`min-h-11 rounded-lg px-3.5 py-2 text-xs font-extrabold transition-colors ${
+                      currency === code
+                        ? "bg-[#17142B] text-white"
+                        : "text-[#4B4763] hover:bg-[#F4F1FF] hover:text-[#17142B]"
+                    }`}
+                  >
+                    {code === "INR" ? "₹ INR" : "$ USD"}
+                  </button>
+                ))}
+              </div>
             </div>
+            {currency === "USD" && (
+              <p className="mx-auto mt-3 max-w-xl text-xs font-medium text-[#4B4763]">
+                Display pricing in USD. Checkout is currently processed in INR via Razorpay until
+                international USD billing is enabled on the merchant account.
+              </p>
+            )}
           </div>
         </section>
 
@@ -273,10 +325,10 @@ function PricingPage() {
                         <div className="mt-3 flex items-baseline gap-1.5">
                           <span className="text-4xl sm:text-[2.6rem] font-bold tracking-tight text-[#17142B] tabular-nums">
                             {isFree
-                              ? "₹0"
+                              ? formatPlanAmount("free", currency, "monthly")
                               : annual
-                                ? `₹${plan.annualPrice.toLocaleString("en-IN")}/yr`
-                                : `₹${plan.monthlyPrice}/mo`}
+                                ? `${formatPlanAmount(plan.id, currency, "annual")}/yr`
+                                : `${formatPlanAmount(plan.id, currency, "monthly")}/mo`}
                           </span>
                         </div>
 
