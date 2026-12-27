@@ -513,8 +513,9 @@ export const recordEvent = createServerFn({ method: "POST" })
     const admin = await getAdminClientIfConfigured();
     const key = await ipKey(`ev:${data.profileId}`);
     const allowed = await checkRateLimit(admin, key, 60);
+    if (!allowed) return { ok: false };
     const globalAllowed = await checkRateLimit(admin, await ipKey("ev:all"), 180);
-    if (!allowed || !globalAllowed) return { ok: false };
+    if (!globalAllowed) return { ok: false };
 
     let insertedToDb = false;
     if (admin) {
@@ -637,7 +638,8 @@ export const getCreatorEvents = createServerFn({ method: "GET" })
         .select("type, block_id, created_at")
         .eq("profile_id", data.profileId)
         .gte("created_at", sinceIso)
-        .order("created_at");
+        .order("created_at")
+        .limit(5000);
       if (res.data) {
         out.push(
           ...(res.data as Array<{
@@ -681,9 +683,10 @@ export const submitLead = createServerFn({ method: "POST" })
     const admin = await getAdminClientIfConfigured();
     const key = await ipKey(`lead:${data.profileId}`);
     const allowed = await checkRateLimit(admin, key, 5);
+    if (!allowed) return { ok: false, message: "Too many tries. Wait a minute." };
     // Global per-IP cap so rotating profileIds cannot bypass the per-profile limit.
     const globalAllowed = await checkRateLimit(admin, await ipKey("lead:all"), 20);
-    if (!allowed || !globalAllowed) return { ok: false, message: "Too many tries. Wait a minute." };
+    if (!globalAllowed) return { ok: false, message: "Too many tries. Wait a minute." };
     const saveLeadToMemory = () => {
       memoryLeads.unshift({
         profile_id: data.profileId,
@@ -773,8 +776,11 @@ export const submitProfileReportFn = createServerFn({ method: "POST" })
     const admin = await getAdminClientIfConfigured();
     const rlKey = await ipKey(`report:${data.profileId}`);
     const allowed = await checkRateLimit(admin, rlKey, 5);
+    if (!allowed) {
+      throw new Error("Too many reports submitted. Please wait a minute and try again.");
+    }
     const globalAllowed = await checkRateLimit(admin, await ipKey("report:all"), 10);
-    if (!allowed || !globalAllowed) {
+    if (!globalAllowed) {
       throw new Error("Too many reports submitted. Please wait a minute and try again.");
     }
 
@@ -1026,8 +1032,11 @@ export const submitPollVoteFn = createServerFn({ method: "POST" })
     const admin = await getAdminClientIfConfigured();
     const rlKey = await ipKey(`poll:${data.blockId}`);
     const allowed = await checkRateLimit(admin, rlKey, 20);
+    if (!allowed) {
+      throw new Error("Too many poll requests. Please wait a minute.");
+    }
     const globalAllowed = await checkRateLimit(admin, await ipKey("poll:all"), 60);
-    if (!allowed || !globalAllowed) {
+    if (!globalAllowed) {
       throw new Error("Too many poll requests. Please wait a minute.");
     }
 

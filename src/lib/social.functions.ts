@@ -37,11 +37,21 @@ export const getLeaderboardFn = createServerFn({ method: "GET" }).handler(
     if (error || !profiles || profiles.length === 0) return [];
 
     const rows = profiles as unknown as Array<Record<string, unknown>>;
+    const profileIds = rows
+      .map((p) => (typeof p.id === "string" ? p.id : ""))
+      .filter((id) => id.length > 0);
+    if (profileIds.length === 0) return [];
+
     const [{ data: followRows }, { data: qrRows }] = await Promise.all([
-      admin.from("follows" as "profiles").select("profile_id" as "*"),
+      admin
+        .from("follows" as "profiles")
+        .select("profile_id" as "*")
+        .in("profile_id" as "id", profileIds)
+        .limit(5000),
       admin
         .from("dynamic_qrs")
         .select("profile_id, scan_count" as "*")
+        .in("profile_id" as "id", profileIds)
         .limit(5000),
     ]);
 
