@@ -1,7 +1,9 @@
 import { BLOG_POSTS } from "@/lib/blog-posts";
 import { QR_FRAMED_PRESETS } from "@/lib/qr-framed-presets";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import {
   QrCode,
   IndianRupee,
@@ -190,6 +192,31 @@ function Landing() {
   });
   const homeGuides = (guidesQuery.data ?? []).slice(0, 3);
   const [selectedTheme, setSelectedTheme] = useState("violet");
+  const landingRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    gsap.registerPlugin(ScrollTrigger);
+    const ctx = gsap.context(() => {
+      gsap.from("[data-gsap='hero-stagger']", {
+        y: 18,
+        opacity: 0,
+        duration: 0.55,
+        stagger: 0.08,
+        ease: "power2.out",
+        clearProps: "transform,opacity",
+      });
+      gsap.to("[data-gsap='hero-float']", {
+        y: -6,
+        duration: 2.8,
+        repeat: -1,
+        yoyo: true,
+        ease: "sine.inOut",
+      });
+    }, landingRef);
+    return () => ctx.revert();
+  }, []);
 
   const sanitizedClaim = claimInput
     .trim()
@@ -204,7 +231,10 @@ function Landing() {
         : `Ready to claim qrslice.com/${sanitizedClaim}`;
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-background text-foreground antialiased selection:bg-lavender selection:text-violet-ink">
+    <div
+      ref={landingRef}
+      className="min-h-screen overflow-x-clip bg-background text-foreground antialiased selection:bg-lavender selection:text-violet-ink"
+    >
       <MarketingNav />
 
       <main id="main-content" tabIndex={-1}>
@@ -213,7 +243,10 @@ function Landing() {
           <div className="container-app grid items-center gap-12 lg:grid-cols-12 lg:gap-10">
             {/* Left hero copy (6 cols) */}
             <div className="min-w-0 flex flex-col items-center text-center lg:col-span-6 lg:items-start lg:text-left">
-              <div className="flex flex-wrap items-center justify-center gap-2 lg:justify-start">
+              <div
+                data-gsap="hero-stagger"
+                className="flex flex-wrap items-center justify-center gap-2 lg:justify-start"
+              >
                 <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#17142B] bg-[#5738F5] px-3 py-1 text-[11px] font-extrabold tracking-[0.08em] text-white uppercase shadow-[2px_2px_0_#17142B] motion-safe:-rotate-1">
                   <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
                   QR Identity
@@ -223,12 +256,18 @@ function Landing() {
                 </span>
               </div>
 
-              <h1 className="mt-6 text-[2.75rem] leading-[0.98] font-extrabold tracking-[-0.04em] text-balance text-[#17142B] sm:text-6xl lg:text-[4.25rem]">
+              <h1
+                data-gsap="hero-stagger"
+                className="mt-6 text-[2.75rem] leading-[0.98] font-extrabold tracking-[-0.04em] text-balance text-[#17142B] sm:text-6xl lg:text-[4.25rem]"
+              >
                 One link. One QR.{" "}
                 <span className="inline-block text-[#5738F5]">Built to scan.</span>
               </h1>
 
-              <p className="mt-5 max-w-[33rem] text-base leading-[1.6] font-medium text-[#4B4763] md:text-lg">
+              <p
+                data-gsap="hero-stagger"
+                className="mt-5 max-w-[33rem] text-base leading-[1.6] font-medium text-[#4B4763] md:text-lg"
+              >
                 One page for your Instagram bio, UPI tips with 0% fee, and print-ready QR codes for
                 creators, cafes, salons, and freelancers. Change links anytime without reprinting.
               </p>
